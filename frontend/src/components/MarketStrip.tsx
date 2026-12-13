@@ -7,14 +7,24 @@ export function MarketStrip() {
   const open = isLseOpen()
   return (
     <div className="market-strip" aria-label="Market overview">
-      <span className={`lse-status ${open ? 'open' : 'closed'}`}>LSE {open ? 'open' : 'closed'}</span>
-      {isError && <span>Market data unavailable</span>}
-      {data?.map(({ symbol, label, quote }) => (
-        <span key={symbol} className="market-index">
-          <strong>{label}</strong> {formatLevel(quote?.price, symbol.endsWith('=X') ? 4 : 2)}{' '}
-          <span className={changeClass(quote?.changePercent)}>{formatPercent(quote?.changePercent)}</span>
-        </span>
-      ))}
+      <span className={`lse-status ${open ? 'open' : 'closed'}`}>
+        <span className="status-dot" aria-hidden="true" />
+        LSE {open ? 'open' : 'closed'}
+      </span>
+      {isError && <span className="market-unavailable muted">Market data unavailable</span>}
+      {data && data.length > 0 && (
+        <ul className="market-indices">
+          {data.map(({ symbol, label, quote }) => (
+            <li key={symbol} className="market-index">
+              <span className="market-label">{label}</span>{' '}
+              <span className="market-level num">{formatLevel(quote?.price, symbol.endsWith('=X') ? 4 : 2)}</span>{' '}
+              <span className={`market-change num ${changeClass(quote?.changePercent)}`}>
+                {formatPercent(quote?.changePercent)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
