@@ -16,6 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import app.newstracker.IntegrationTest;
+import app.newstracker.companieshouse.CompaniesHouseClient;
+import app.newstracker.fca.FcaNsmClient;
 import app.newstracker.company.Company;
 import app.newstracker.company.CompanyRepository;
 import app.newstracker.filing.Filing;
@@ -54,7 +56,10 @@ class IngestIntegrationTest extends IntegrationTest {
 
     @BeforeEach
     void setUp() {
-        track("VOD.L", "Vodafone Group Public Limited Company", "GBX", List.of("Vodafone Group", "Vodafone"), null);
+        Company vod = track("VOD.L", "Vodafone Group Public Limited Company", "GBX", List.of("Vodafone Group", "Vodafone"), null);
+        vod.setLei("213800TB53ELEUKM7Q61");
+        vod.setCompaniesHouseNumber("01833679");
+        companies.save(vod);
         track("AAPL", "Apple Inc.", "USD", List.of("Apple"), "0000320193");
         when(finnhub.isConfigured()).thenReturn(true);
 
@@ -93,8 +98,58 @@ class IngestIntegrationTest extends IntegrationTest {
                         List.of("2.02,9.01", "", "")))));
     }
 
+    @Test
+    void ingestsRnsAndCompaniesHouseForLondonCompanies() {
+        Instant old = Instant.now().minus(Duration.ofDays(60));
+        when(fcaNsm.byLei(org.mockito.ArgumentMatchers.eq("213800TB53ELEUKM7Q61"), org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.anyInt())).thenReturn(List.of(
+                new FcaNsmClient.Announcement("d3", "213800TB53ELEUKM7Q61", "VODAFONE", "Q3 Trading Update",
+                        "Trading Statement", "Financial Results", "RNS", recent, "NSM/RNS/d3.html"),
+                new FcaNsmClient.Announcement("d2", "213800TB53ELEUKM7Q61", "VODAFONE", "Transaction in Own Shares",
+                        "Transaction in Own Shares", "Corporate actions", "RNS", recent, "NSM/RNS/d2.html"),
+                new FcaNsmClient.Announcement("d1", "213800TB53ELEUKM7Q61", "VODAFONE", "Old news",
+                        "Miscellaneous", "Miscellaneous", "RNS", old, "NSM/RNS/d1.html")));
+        when(companiesHouse.isConfigured()).thenReturn(true);
+        when(companiesHouse.filingHistory("01833679", 50)).thenReturn(List.of(
+                new CompaniesHouseClient.FilingItem("tx1", "officers", "AP01", "appoint-person-director-company-with-name-date",
+                        java.util.Map.of("officer_name", "Ann Example"), java.time.LocalDate.now(), java.util.Map.of())));
+
+        var rns = ingest.run("fca-rns").orElseThrow();
+        assertThat(rns.targets()).isEqualTo(1);
+        assertThat(rns.created()).isEqualTo(2);
+        var ch = ingest.run("companies-house").orElseThrow();
+        assertThat(ch.created()).isEqualTo(1);
+
+        assertThat(filings.findAll()).extracting(Filing::getSource, Filing::getTitle, Filing::isNoisy)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(Filing.Source.FCA_NSM, "Q3 Trading Update", false),
+                        org.assertj.core.groups.Tuple.tuple(Filing.Source.FCA_NSM, "Transaction in Own Shares", true),
+                        org.assertj.core.groups.Tuple.tuple(Filing.Source.COMPANIES_HOUSE, "Director appointed: Ann Example", false));
+        assertThat(filings.findAll()).filteredOn(f -> f.getExternalId().equals("d3"))
+                .singleElement().extracting(Filing::getUrl).isEqualTo("https://data.fca.org.uk/artefacts/NSM/RNS/d3.html");
+    }
+
+    @Test
+    void tooManyRequestsPausesTheProviderInsteadOfHammeringIt() {
+        when(rss.fetch(any(URI.class))).thenThrow(org.springframework.web.client.HttpClientErrorException.create(
+                org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests",
+                new org.springframework.http.HttpHeaders(), "<html>Sorry...</html>".getBytes(), null));
+
+        var first = ingest.run("google-news").orElseThrow();
+        assertThat(first.failures()).isEqualTo(1);
+        assertThat(first.targets()).as("second company skipped once paused").isEqualTo(1);
+        assertThat(ingest.providers()).filteredOn(p -> p.name().equals("google-news"))
+                .singleElement().satisfies(p -> assertThat(p.pausedUntil()).isAfter(Instant.now().plus(Duration.ofMinutes(50))));
+        assertThat(ingest.run("google-news").orElseThrow().targets()).isZero();
+
+        String error = jdbc.queryForObject("select last_error from provider_cursor where provider = 'google-news' limit 1",
+                String.class);
+        assertThat(error).startsWith("Rate limited; paused until").doesNotContain("<html>");
+    }
+
     @AfterEach
     void cleanUp() {
+        ingest.providers().forEach(p -> ingest.resume(p.name()));
         jdbc.execute("TRUNCATE article_company, article, filing, provider_cursor, watchlist_item, company CASCADE");
     }
 
@@ -165,7 +220,7 @@ class IngestIntegrationTest extends IntegrationTest {
         assertThat(error).contains("429");
     }
 
-    private void track(String symbol, String name, String currency, List<String> aliases, String cik) {
+    private Company track(String symbol, String name, String currency, List<String> aliases, String cik) {
         Company company = new Company(Symbols.parse(symbol), name, currency);
         company.setAliases(aliases);
         company.setCik(cik);
@@ -173,6 +228,7 @@ class IngestIntegrationTest extends IntegrationTest {
         WatchlistItem item = new WatchlistItem(company);
         item.update(WatchlistStatus.WATCHING, null, null, null, null);
         watchlist.save(item);
+        return company;
     }
 
     private RssItem item(String title, String link, String guid) {

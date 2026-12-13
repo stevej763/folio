@@ -16,6 +16,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
 import app.newstracker.company.Company;
@@ -33,6 +35,9 @@ public class IngestService {
 
     private static final Logger log = LoggerFactory.getLogger(IngestService.class);
     private static final Duration OVERLAP = Duration.ofHours(1);
+    /** How long to leave a provider alone after it says "too many requests", unless it says otherwise. */
+    private static final Duration RATE_LIMIT_PAUSE = Duration.ofHours(1);
+    private static final int MAX_ERROR_LENGTH = 300;
 
     public enum Kind {
         COMPANY_NEWS,
@@ -50,6 +55,8 @@ public class IngestService {
     private final ProviderCursorRepository cursors;
     private final TransactionTemplate tx;
     private final Duration backfill;
+    private final Duration filingBackfill;
+    private final Map<String, Instant> pausedUntil = new ConcurrentHashMap<>();
 
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
     private final Map<String, RunSummary> lastRuns = new ConcurrentHashMap<>();
@@ -68,13 +75,14 @@ public class IngestService {
         this.cursors = cursors;
         this.tx = tx;
         this.backfill = Duration.ofDays(props.ingest().backfillDays());
+        this.filingBackfill = Duration.ofDays(Math.max(props.ingest().backfillDays(), props.ingest().filingBackfillDays()));
     }
 
     public record RunSummary(String provider, Instant startedAt, Instant finishedAt, int targets,
                              int fetched, int created, int duplicates, int irrelevant, int failures) {
     }
 
-    public record ProviderInfo(String name, Kind kind, boolean enabled, RunSummary lastRun) {
+    public record ProviderInfo(String name, Kind kind, boolean enabled, Instant pausedUntil, RunSummary lastRun) {
     }
 
     public List<ProviderInfo> providers() {
@@ -121,23 +129,23 @@ public class IngestService {
         }
         Counter counter = new Counter(provider.name());
         for (Company company : targets) {
-            if (!provider.supports(company)) {
+            if (!provider.supports(company) || isPaused(provider.name())) {
                 continue;
             }
             counter.targets++;
-            attempt(provider.name(), company.getId(), company.getSymbol(), counter,
+            attempt(provider.name(), company.getId(), company.getSymbol(), backfill, counter,
                     since -> counter.add(articleStore.store(provider.fetch(company, since), tracked)));
         }
         return Optional.of(counter.finish());
     }
 
     private Optional<RunSummary> runFeed(FeedNewsProvider provider, List<Company> tracked) {
-        if (!provider.isEnabled() || tracked.isEmpty()) {
+        if (!provider.isEnabled() || tracked.isEmpty() || isPaused(provider.name())) {
             return Optional.empty();
         }
         Counter counter = new Counter(provider.name());
         counter.targets = 1;
-        attempt(provider.name(), null, "all", counter,
+        attempt(provider.name(), null, "all", backfill, counter,
                 since -> counter.add(articleStore.store(provider.fetchAll(since), tracked)));
         return Optional.of(counter.finish());
     }
@@ -148,11 +156,11 @@ public class IngestService {
         }
         Counter counter = new Counter(provider.name());
         for (Company company : targets) {
-            if (!provider.supports(company)) {
+            if (!provider.supports(company) || isPaused(provider.name())) {
                 continue;
             }
             counter.targets++;
-            attempt(provider.name(), company.getId(), company.getSymbol(), counter, since -> {
+            attempt(provider.name(), company.getId(), company.getSymbol(), filingBackfill, counter, since -> {
                 var fetched = provider.fetch(company, since);
                 counter.fetched += fetched.size();
                 int created = filingStore.store(fetched);
@@ -163,25 +171,69 @@ public class IngestService {
         return Optional.of(counter.finish());
     }
 
-    /** Runs one fetch, recording success or failure on the cursor; a failure never stops the run. */
-    private void attempt(String provider, Long companyId, String label, Counter counter, Consumer<Instant> work) {
-        Instant since = since(provider, companyId);
+    /**
+     * Runs one fetch, recording success or failure on the cursor. A failure never stops the run, except
+     * "429 Too Many Requests", which pauses the provider (for Retry-After, or an hour) so it is not hammered.
+     */
+    private void attempt(String provider, Long companyId, String label, Duration firstBackfill, Counter counter,
+                         Consumer<Instant> work) {
+        Instant since = since(provider, companyId, firstBackfill);
         Instant attemptAt = Instant.now();
         try {
             work.accept(since);
             updateCursor(provider, companyId, c -> c.recordSuccess(attemptAt));
         } catch (RuntimeException e) {
             counter.failures++;
-            log.warn("{} ingest failed for {}: {}", provider, label, e.getMessage());
-            updateCursor(provider, companyId, c -> c.recordFailure(attemptAt, e.getMessage()));
+            String message = describe(e);
+            if (e instanceof HttpClientErrorException.TooManyRequests tooMany) {
+                Instant until = Instant.now().plus(retryAfter(tooMany));
+                pausedUntil.put(provider, until);
+                message = "Rate limited; paused until " + until;
+            }
+            log.warn("{} ingest failed for {}: {}", provider, label, message);
+            String recorded = message;
+            updateCursor(provider, companyId, c -> c.recordFailure(attemptAt, recorded));
         }
     }
 
-    private Instant since(String provider, Long companyId) {
+    /** Lifts a rate-limit pause, e.g. when a run is started by hand. */
+    public void resume(String provider) {
+        pausedUntil.remove(provider);
+    }
+
+    private boolean isPaused(String provider) {
+        Instant until = pausedUntil.get(provider);
+        if (until == null) {
+            return false;
+        }
+        if (Instant.now().isAfter(until)) {
+            pausedUntil.remove(provider, until);
+            return false;
+        }
+        return true;
+    }
+
+    private static Duration retryAfter(HttpClientErrorException e) {
+        String header = e.getResponseHeaders() == null ? null : e.getResponseHeaders().getFirst("Retry-After");
+        if (header != null && header.matches("\\d{1,6}")) {
+            return Duration.ofSeconds(Math.max(60, Long.parseLong(header)));
+        }
+        return RATE_LIMIT_PAUSE;
+    }
+
+    /** A short, readable error: HTTP status for API failures (not the HTML error page), else the message. */
+    private static String describe(RuntimeException e) {
+        String message = e instanceof RestClientResponseException http
+                ? "HTTP " + http.getStatusCode().value() + " " + http.getStatusText()
+                : e.getClass().getSimpleName() + ": " + e.getMessage();
+        return message.length() > MAX_ERROR_LENGTH ? message.substring(0, MAX_ERROR_LENGTH) : message;
+    }
+
+    private Instant since(String provider, Long companyId, Duration firstBackfill) {
         return cursors.findByProviderAndCompanyId(provider, companyId)
                 .map(ProviderCursor::getLastSuccessAt)
                 .map(last -> last.minus(OVERLAP))
-                .orElseGet(() -> Instant.now().minus(backfill));
+                .orElseGet(() -> Instant.now().minus(firstBackfill));
     }
 
     private void updateCursor(String provider, Long companyId, Consumer<ProviderCursor> change) {
@@ -209,7 +261,7 @@ public class IngestService {
     }
 
     private ProviderInfo info(String name, Kind kind, boolean enabled) {
-        return new ProviderInfo(name, kind, enabled, lastRuns.get(name));
+        return new ProviderInfo(name, kind, enabled, isPaused(name) ? pausedUntil.get(name) : null, lastRuns.get(name));
     }
 
     private static <T> void register(Map<String, T> registry, String name, T provider) {

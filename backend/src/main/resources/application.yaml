@@ -50,9 +50,19 @@ app:
       requests-per-second: 2
       yahoo-base-url: https://feeds.finance.yahoo.com
       google-news-base-url: https://news.google.com
+    fca:
+      search-url: https://api.data.fca.org.uk/search?index=nsm-search
+      artefacts-base-url: https://data.fca.org.uk/artefacts/
+      page-size: 50
+      max-pages: 4
+    companies-house:
+      api-key: ${COMPANIES_HOUSE_API_KEY:}
+      base-url: https://api.company-information.service.gov.uk
+      document-base-url: https://find-and-update.company-information.service.gov.uk
   ingest:
     enabled: ${INGEST_ENABLED:true}
     backfill-days: 7
+    filing-backfill-days: 30
     default-interval: PT15M
     intervals:
       yahoo-rss: PT10M
@@ -60,6 +70,11 @@ app:
       uk-feeds: PT10M
       finnhub: PT5M
       sec: PT10M
+      fca-rns: PT5M          # RNS goes out from 07:00 London time
+      companies-house: PT6H
+    # Slower polling outside UK business hours (weekdays 06:45-18:00 Europe/London).
+    quiet-intervals:
+      fca-rns: PT30M
   # General UK business news, matched against every tracked company by name/symbol.
   feeds:
     - { id: bbc-business, url: "https://feeds.bbci.co.uk/news/business/rss.xml", publisher: "BBC News" }

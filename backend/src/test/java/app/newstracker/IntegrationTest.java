@@ -6,6 +6,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import app.newstracker.companieshouse.CompaniesHouseClient;
+import app.newstracker.fca.FcaNsmClient;
 import app.newstracker.finnhub.FinnhubClient;
 import app.newstracker.gleif.GleifClient;
 import app.newstracker.market.FxService;
@@ -40,4 +42,10 @@ public abstract class IntegrationTest {
 
     @MockitoBean
     protected RssClient rss;
+
+    @MockitoBean
+    protected FcaNsmClient fcaNsm;
+
+    @MockitoBean
+    protected CompaniesHouseClient companiesHouse;
 }

@@ -18,8 +18,10 @@ public final class TestProps {
                         new AppProperties.Yahoo("https://yahoo.test", "test-agent", 100),
                         new AppProperties.Gleif("https://gleif.test/api/v1"),
                         new AppProperties.Frankfurter("https://fx.test/v1"),
-                        new AppProperties.Rss("test-agent", 100, "https://yahoo-rss.test", "https://gnews.test")),
-                new AppProperties.Ingest(false, 7, java.time.Duration.ofMinutes(15), java.util.Map.of()),
+                        new AppProperties.Rss("test-agent", 100, "https://yahoo-rss.test", "https://gnews.test"),
+                        new AppProperties.Fca("https://fca.test/search?index=nsm-search", "https://fca.test/artefacts/", 2, 3),
+                        new AppProperties.CompaniesHouse("ch-key", "https://ch.test", "https://ch-docs.test")),
+                new AppProperties.Ingest(false, 7, 30, java.time.Duration.ofMinutes(15), java.util.Map.of(), java.util.Map.of()),
                 new AppProperties.MarketData(List.of()),
                 List.of());
     }

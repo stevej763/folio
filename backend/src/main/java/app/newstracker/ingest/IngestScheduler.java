@@ -39,8 +39,14 @@ public class IngestScheduler implements SchedulingConfigurer {
         Duration initialDelay = FIRST_RUN;
         for (IngestService.ProviderInfo provider : ingest.providers()) {
             String name = provider.name();
-            registrar.addFixedDelayTask(new FixedDelayTask(() -> ingest.run(name),
-                    props.ingest().intervalFor(name), initialDelay));
+            Duration interval = props.ingest().intervalFor(name);
+            Runnable task = () -> ingest.run(name);
+            var quiet = props.ingest().quietIntervalFor(name);
+            if (quiet.isPresent()) {
+                registrar.addTriggerTask(task, new UkBusinessHoursTrigger(interval, quiet.get(), initialDelay));
+            } else {
+                registrar.addFixedDelayTask(new FixedDelayTask(task, interval, initialDelay));
+            }
             initialDelay = initialDelay.plus(STAGGER);
         }
     }

@@ -7,7 +7,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("app")
 public record AppProperties(Providers providers, Ingest ingest, MarketData market, List<FeedDef> feeds) {
 
-    public record Providers(Finnhub finnhub, Sec sec, Yahoo yahoo, Gleif gleif, Frankfurter frankfurter, Rss rss) {
+    public record Providers(Finnhub finnhub, Sec sec, Yahoo yahoo, Gleif gleif, Frankfurter frankfurter, Rss rss,
+                            Fca fca, CompaniesHouse companiesHouse) {
     }
 
     public record Finnhub(String apiKey, String baseUrl, int requestsPerMinute) {
@@ -37,12 +38,34 @@ public record AppProperties(Providers providers, Ingest ingest, MarketData marke
     public record Rss(String userAgent, int requestsPerSecond, String yahooBaseUrl, String googleNewsBaseUrl) {
     }
 
+    /** FCA National Storage Mechanism: RNS and other regulatory announcements, searched by LEI. */
+    public record Fca(String searchUrl, String artefactsBaseUrl, int pageSize, int maxPages) {
+    }
+
+    /** Companies House public data API (free key, 600 requests per 5 minutes). */
+    public record CompaniesHouse(String apiKey, String baseUrl, String documentBaseUrl) {
+
+        public boolean configured() {
+            return apiKey != null && !apiKey.isBlank();
+        }
+    }
+
     /** How often each provider polls, keyed by provider name; providers not listed use the default. */
-    public record Ingest(boolean enabled, int backfillDays, java.time.Duration defaultInterval,
-                         java.util.Map<String, java.time.Duration> intervals) {
+    /**
+     * {@code backfillDays} is how far back news goes for a newly added company; filings go back
+     * {@code filingBackfillDays}, as results and trading updates are quarterly.
+     */
+    public record Ingest(boolean enabled, int backfillDays, int filingBackfillDays, java.time.Duration defaultInterval,
+                         java.util.Map<String, java.time.Duration> intervals,
+                         java.util.Map<String, java.time.Duration> quietIntervals) {
 
         public java.time.Duration intervalFor(String provider) {
             return intervals == null ? defaultInterval : intervals.getOrDefault(provider, defaultInterval);
+        }
+
+        /** Interval outside UK business hours (weekdays 06:45-18:00 London), if the provider slows down then. */
+        public java.util.Optional<java.time.Duration> quietIntervalFor(String provider) {
+            return java.util.Optional.ofNullable(quietIntervals == null ? null : quietIntervals.get(provider));
         }
     }
 

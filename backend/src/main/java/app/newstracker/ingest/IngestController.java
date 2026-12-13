@@ -53,11 +53,12 @@ public class IngestController {
         return new Status(ingest.providers(), cursorDtos);
     }
 
-    /** Starts a run in the background; poll /status for the result. */
+    /** Starts a run in the background (lifting any rate-limit pause); poll /status for the result. */
     @PostMapping("/run")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Map<String, String> run(@RequestParam String provider) {
         ingest.requireKnown(provider);
+        ingest.resume(provider);
         executor.execute(() -> ingest.run(provider));
         return Map.of("provider", provider, "status", "started");
     }
