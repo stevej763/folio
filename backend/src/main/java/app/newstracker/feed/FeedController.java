@@ -1,0 +1,49 @@
+package app.newstracker.feed;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import app.newstracker.feed.FeedQuery.Cursor;
+import app.newstracker.feed.FeedQuery.Include;
+import app.newstracker.market.Symbols;
+import app.newstracker.watchlist.WatchlistStatus;
+
+@RestController
+@RequestMapping("/api/feed")
+public class FeedController {
+
+    private static final int MAX_LIMIT = 100;
+
+    private final FeedService feed;
+    private final FeedStream stream;
+
+    public FeedController(FeedService feed, FeedStream stream) {
+        this.feed = feed;
+        this.stream = stream;
+    }
+
+    /**
+     * Newest first. {@code include}: ALL, NEWS or FILINGS. Routine filings (buyback notices etc.) are
+     * hidden unless {@code includeNoisy}. Text search ({@code q}) covers news only.
+     */
+    @GetMapping
+    public FeedService.Page feed(@RequestParam(required = false) WatchlistStatus status,
+                                 @RequestParam(required = false) String symbol,
+                                 @RequestParam(defaultValue = "ALL") Include include,
+                                 @RequestParam(defaultValue = "false") boolean includeNoisy,
+                                 @RequestParam(defaultValue = "0.3") float minRelevance,
+                                 @RequestParam(required = false) String q,
+                                 @RequestParam(required = false) String cursor,
+                                 @RequestParam(defaultValue = "30") int limit) {
+        return feed.feed(new FeedQuery(status, symbol == null ? null : Symbols.parse(symbol).symbol(), include,
+                includeNoisy, minRelevance, q, Cursor.decode(cursor), Math.clamp(limit, 1, MAX_LIMIT)));
+    }
+
+    @GetMapping("/stream")
+    public SseEmitter stream() {
+        return stream.subscribe();
+    }
+}

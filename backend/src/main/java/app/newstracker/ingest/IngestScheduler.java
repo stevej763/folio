@@ -5,7 +5,6 @@ import java.time.Duration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
@@ -19,7 +18,6 @@ import app.newstracker.watchlist.WatchlistItemAdded;
  * backfills companies as they are added. Disabled with app.ingest.enabled=false.
  */
 @Configuration
-@EnableScheduling
 @ConditionalOnProperty(name = "app.ingest.enabled", havingValue = "true")
 public class IngestScheduler implements SchedulingConfigurer {
 
