@@ -1,5 +1,6 @@
 # Local development: Postgres + app, over plain HTTP. (Production is compose.yaml.)
-#   docker compose -f compose.dev.yaml up --build     -> http://localhost:8080, sign in as dev / dev-password
+#   docker compose -f compose.dev.yaml up --build     -> http://localhost:8080
+#   First sign-in: admin + APP_DEFAULT_PASSWORD from .env, then choose a password (stored in the dev database).
 # Database only (for ./gradlew bootRun + npm run dev):
 #   docker compose -f compose.dev.yaml up -d postgres
 name: newstracker-dev
@@ -33,9 +34,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/newstracker
       DB_USER: newstracker
       DB_PASSWORD: newstracker
-      # Fixed local-only login: dev / dev-password ($$ stops Compose reading the hash as variables).
-      APP_USERNAME: dev
-      APP_PASSWORD_HASH: "$$2a$$10$$31YJt7Kben6sF/SsbMWlJeWNqW.ZmrcidqKSwtyhBtO2e5rHjlK1C"
+      APP_DEFAULT_PASSWORD: ${APP_DEFAULT_PASSWORD:?APP_DEFAULT_PASSWORD must be set in .env}
       # Plain HTTP locally, so the session cookie must not be HTTPS-only.
       SESSION_COOKIE_SECURE: "false"
     ports:

@@ -149,7 +149,8 @@ td {
   padding: 0;
 }
 
-.login-page form {
+.login-page form,
+.change-password {
   display: grid;
   gap: 0.75rem;
   max-width: 20rem;

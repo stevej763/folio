@@ -7,11 +7,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -26,7 +23,8 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Single-user session login for the SPA. API calls without a session get 401 (the SPA then shows its
- * login page) rather than a redirect. The page shell and assets are public; all data is under /api.
+ * login page) rather than a redirect; a session signed in with the default password gets 403 on data
+ * until it sets a real password. The page shell and assets are public; all data is under /api.
  * CSRF uses the SPA pattern: token in the XSRF-TOKEN cookie, echoed in the X-XSRF-TOKEN header.
  */
 @Configuration
@@ -41,8 +39,9 @@ public class SecurityConfig {
         return http
                 .headers(h -> h.frameOptions(f -> f.deny()))
                 .authorizeHttpRequests(a -> a
+                        .requestMatchers("/api/auth/password").authenticated()
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers("/api/**", "/actuator/**").authenticated()
+                        .requestMatchers("/api/**", "/actuator/**").hasAuthority(AccountService.USER)
                         .anyRequest().permitAll())
                 .csrf(c -> c.spa())
                 .addFilterAfter(new CsrfCookieFilter(), UsernamePasswordAuthenticationFilter.class)
@@ -66,17 +65,6 @@ public class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
-    }
-
-    @Bean
-    UserDetailsService userDetailsService(AuthProperties auth) {
-        String hash = auth.cleanPasswordHash();
-        if (auth.username() == null || auth.username().isBlank() || hash == null || !hash.startsWith("$2")) {
-            throw new IllegalStateException("APP_USERNAME / APP_PASSWORD_HASH are not set. "
-                    + "Create a hash with `docker compose run --rm -it app hash-password` "
-                    + "(or `java -jar app.jar hash-password`) and put both in .env.");
-        }
-        return new InMemoryUserDetailsManager(User.withUsername(auth.username()).password(hash).roles("USER").build());
     }
 
     /** Makes sure the XSRF-TOKEN cookie is issued on every response, so the SPA always has one. */

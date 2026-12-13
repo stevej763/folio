@@ -13,7 +13,7 @@ Prerequisites: JDK 25, Node, Docker. Copy `.env.example` to `.env` and fill in t
 ### Full stack in Docker (dev)
 
 ```sh
-docker compose -f compose.dev.yaml up --build    # Postgres + app on http://localhost:8080, sign in as dev / dev-password
+docker compose -f compose.dev.yaml up --build    # Postgres + app on http://localhost:8080
 ```
 
 ### Hot-reload development
@@ -24,8 +24,9 @@ cd backend && ./gradlew bootRun                     # API on :8080
 cd frontend && npm install && npm run dev           # UI on http://localhost:5173 (proxies /api)
 ```
 
-`./gradlew bootRun` reads `../.env`, which must contain `APP_USERNAME` and `APP_PASSWORD_HASH` (login is
-always on). Create the hash with `cd backend && ./gradlew bootJar && java -jar build/libs/*-SNAPSHOT.jar hash-password`.
+Login is always on. Set `APP_DEFAULT_PASSWORD` in `.env` (required; the app won't start without it).
+On first start, sign in as `admin` (or `APP_USERNAME`) with it; you are then asked to choose your real
+password, which is stored (hashed) in the database. After that the default no longer signs in.
 
 Homebrew's `openjdk@25` is keg-only, so set `export JAVA_HOME=/opt/homebrew/opt/openjdk@25` (e.g. in `~/.zshrc`).
 

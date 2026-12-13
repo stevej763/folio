@@ -6,9 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -19,11 +21,28 @@ import jakarta.servlet.http.Cookie;
 
 class SecurityTest extends IntegrationTest {
 
-    /** Matches the hash in application-test.yaml. */
-    private static final String PASSWORD = "correct horse battery";
+    /** APP_DEFAULT_PASSWORD in application-test.yaml. */
+    private static final String DEFAULT = "setup-key-123";
+    private static final String NEW_PASSWORD = "correct horse battery";
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    /** Every test starts from first start: no password stored yet. */
+    @BeforeEach
+    void firstRun() {
+        jdbc.update("update app_user set password_hash = null, password_changed_at = null");
+    }
+
+    @Test
+    void accountIsCreatedOnStartupWithoutAPassword() {
+        assertThat(jdbc.queryForObject("select username from app_user", String.class)).isEqualTo("me");
+        assertThat(jdbc.queryForObject("select count(*) from app_user where password_hash is null", Integer.class))
+                .isEqualTo(1);
+    }
 
     @Test
     void dataNeedsASessionButHealthAndTheAppShellDoNot() throws Exception {
@@ -35,41 +54,80 @@ class SecurityTest extends IntegrationTest {
     }
 
     @Test
-    void spaLoginFlowWithCsrfCookieAndHeader() throws Exception {
+    void defaultPasswordOnlyAllowsChoosingARealOne() throws Exception {
+        MockHttpSession session = login("me", DEFAULT, "10.0.0.1", 204);
+
+        mvc.perform(get("/api/auth/me").session(session))
+                .andExpect(jsonPath("$.username").value("me"))
+                .andExpect(jsonPath("$.passwordChangeRequired").value(true));
+        mvc.perform(get("/api/watchlist").session(session)).andExpect(status().isForbidden());
+
+        mvc.perform(changePassword(session, "wrong", NEW_PASSWORD)).andExpect(status().isBadRequest());
+        mvc.perform(changePassword(session, DEFAULT, "short")).andExpect(status().isBadRequest());
+        mvc.perform(changePassword(session, DEFAULT, DEFAULT)).andExpect(status().isBadRequest());
+        mvc.perform(changePassword(session, DEFAULT, "me-and-my-password")).andExpect(status().isBadRequest());
+
+        MvcResult changed = mvc.perform(changePassword(session, DEFAULT, NEW_PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.passwordChangeRequired").value(false))
+                .andReturn();
+        // Same browser session, upgraded in place: no second sign-in needed.
+        MockHttpSession upgraded = (MockHttpSession) changed.getRequest().getSession();
+        mvc.perform(get("/api/watchlist").session(upgraded)).andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").session(upgraded)).andExpect(jsonPath("$.passwordChangeRequired").value(false));
+
+        assertThat(jdbc.queryForObject("select password_hash from app_user", String.class)).startsWith("$2");
+        login("me", DEFAULT, "10.0.0.1", 401);
+        MockHttpSession fresh = login("me", NEW_PASSWORD, "10.0.0.1", 204);
+        mvc.perform(get("/api/watchlist").session(fresh)).andExpect(status().isOk());
+    }
+
+    @Test
+    void loginNeedsTheCsrfHeaderAndLogoutEndsTheSession() throws Exception {
         MockHttpSession session = new MockHttpSession();
         Cookie xsrf = xsrfCookie(session);
+        mvc.perform(loginRequest(session, "me", DEFAULT, null, "10.0.0.3")).andExpect(status().isForbidden());
 
-        // Without the CSRF header the login is refused outright.
-        mvc.perform(login(session, "me", PASSWORD, null, "10.0.0.1")).andExpect(status().isForbidden());
-        mvc.perform(login(session, "me", "wrong password", xsrf, "10.0.0.1")).andExpect(status().isUnauthorized());
-
-        MvcResult ok = mvc.perform(login(session, "me", PASSWORD, xsrf, "10.0.0.1"))
-                .andExpect(status().isNoContent()).andReturn();
-        MockHttpSession loggedIn = (MockHttpSession) ok.getRequest().getSession();
-
-        mvc.perform(get("/api/auth/me").session(loggedIn))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("me"));
-        mvc.perform(get("/api/watchlist").session(loggedIn)).andExpect(status().isOk());
-
-        Cookie freshXsrf = xsrfCookie(loggedIn);
-        mvc.perform(post("/api/auth/logout").session(loggedIn).cookie(freshXsrf).header("X-XSRF-TOKEN", freshXsrf.getValue()))
+        MockHttpSession loggedIn = login("me", DEFAULT, "10.0.0.3", 204);
+        mvc.perform(changePassword(loggedIn, DEFAULT, NEW_PASSWORD)).andExpect(status().isOk());
+        MockHttpSession full = login("me", NEW_PASSWORD, "10.0.0.3", 204);
+        Cookie fresh = xsrfCookie(full);
+        mvc.perform(post("/api/auth/logout").session(full).cookie(fresh).header("X-XSRF-TOKEN", fresh.getValue()))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/api/watchlist").session(loggedIn)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/watchlist").session(full)).andExpect(status().isUnauthorized());
+        assertThat(xsrf).isNotNull();
     }
 
     @Test
     void repeatedFailuresLockOutTheAddress() throws Exception {
-        MockHttpSession session = new MockHttpSession();
-        Cookie xsrf = xsrfCookie(session);
         for (int i = 0; i < 5; i++) {
-            mvc.perform(login(session, "me", "guess " + i, xsrf, "10.0.0.66")).andExpect(status().isUnauthorized());
+            login("me", "guess " + i, "10.0.0.66", 401);
         }
         // Even the right password is refused while locked out...
-        mvc.perform(login(session, "me", PASSWORD, xsrf, "10.0.0.66")).andExpect(status().isTooManyRequests());
+        login("me", DEFAULT, "10.0.0.66", 429);
         // ...but only for that address.
-        mvc.perform(login(new MockHttpSession(), "me", PASSWORD, xsrfCookie(new MockHttpSession()), "10.0.0.67"))
-                .andExpect(status().isNoContent());
+        login("me", DEFAULT, "10.0.0.67", 204);
+    }
+
+    /** Signs in the way the SPA does and returns the resulting session. */
+    private MockHttpSession login(String user, String password, String address, int expectedStatus) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        MvcResult result = mvc.perform(loginRequest(session, user, password, xsrfCookie(session), address))
+                .andExpect(status().is(expectedStatus)).andReturn();
+        return (MockHttpSession) result.getRequest().getSession();
+    }
+
+    private MockHttpServletRequestBuilder changePassword(MockHttpSession session, String current, String next)
+            throws Exception {
+        Cookie xsrf = xsrfCookie(session);
+        return post("/api/auth/password").session(session)
+                .cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(current, next))
+                .with(r -> {
+                    r.setRemoteAddr("10.0.1.1");
+                    return r;
+                });
     }
 
     /** The SPA reads XSRF-TOKEN from a cookie set on any response, then echoes it in a header. */
@@ -80,8 +138,8 @@ class SecurityTest extends IntegrationTest {
         return cookie;
     }
 
-    private static MockHttpServletRequestBuilder login(MockHttpSession session, String user, String password,
-                                                       Cookie xsrf, String address) {
+    private static MockHttpServletRequestBuilder loginRequest(MockHttpSession session, String user, String password,
+                                                              Cookie xsrf, String address) {
         MockHttpServletRequestBuilder request = post("/api/auth/login").session(session)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("username", user)

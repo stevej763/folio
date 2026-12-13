@@ -24,8 +24,22 @@ describe('AuthGate', () => {
   })
 
   it('shows the app when logged in', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ username: 'me' }), { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ username: 'me', passwordChangeRequired: false }), { status: 200 })),
+    )
     renderGate()
     expect(await screen.findByText('Dashboard content')).toBeInTheDocument()
+  })
+
+  it('makes a first-time user choose a password before showing the app', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ username: 'admin', passwordChangeRequired: true }), { status: 200 })),
+    )
+    renderGate()
+    expect(await screen.findByRole('heading', { name: 'Choose your password' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Default password')).toBeInTheDocument()
+    expect(screen.queryByText('Dashboard content')).not.toBeInTheDocument()
   })
 })

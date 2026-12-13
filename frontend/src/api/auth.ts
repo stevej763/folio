@@ -4,6 +4,8 @@ import { ApiError, apiSend, csrfHeader } from './client'
 
 export interface Me {
   username: string
+  /** Signed in with the default password: a real one must be chosen before anything else. */
+  passwordChangeRequired: boolean
 }
 
 const ME = ['auth', 'me'] as const
@@ -52,6 +54,16 @@ export function useLogin() {
       client.clear()
       await client.invalidateQueries({ queryKey: ME })
     },
+  })
+}
+
+export function useChangePassword() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (change: { currentPassword: string; newPassword: string }) =>
+      apiSend<Me>('POST', '/api/auth/password', change),
+    // The server upgrades the session in place, so the app opens straight away.
+    onSuccess: (me) => client.setQueryData(ME, me),
   })
 }
 

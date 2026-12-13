@@ -5,17 +5,14 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Single-user login, always on. The password is stored only as a bcrypt hash; generate one with
- * {@code java -jar app.jar hash-password}.
+ * Single-user login, always on. {@code defaultPassword} has no built-in value: it must be set
+ * (APP_DEFAULT_PASSWORD) or the application refuses to start. It only gets past the login screen while
+ * no password has been stored, so that one can be set.
  */
 @ConfigurationProperties("app.auth")
 public record AuthProperties(String username,
-                             String passwordHash,
+                             String defaultPassword,
+                             int minPasswordLength,
                              int maxFailedAttempts,
                              Duration lockout) {
-
-    /** Strips quotes that .env files often need around a hash (it contains '$'). */
-    public String cleanPasswordHash() {
-        return passwordHash == null ? null : passwordHash.trim().replaceAll("^['\"]|['\"]$", "");
-    }
 }
