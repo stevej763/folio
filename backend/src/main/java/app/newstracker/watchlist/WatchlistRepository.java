@@ -7,7 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface WatchlistRepository extends JpaRepository<WatchlistItem, Long> {
 
-    @Query("select w from WatchlistItem w join fetch w.company c order by c.ticker")
+    @Query("select w from WatchlistItem w join fetch w.company c order by c.market, c.symbol")
     List<WatchlistItem> findAllWithCompany();
 
     boolean existsByCompanyId(Long companyId);

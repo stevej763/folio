@@ -17,7 +17,8 @@ import app.newstracker.finnhub.FinnhubModels.SearchResponse;
 import app.newstracker.finnhub.FinnhubModels.SymbolMatch;
 
 /**
- * Thin client for the Finnhub REST API (free tier). The API key goes in a header, not the URL,
+ * Thin client for the Finnhub REST API. The free tier gives profiles, news and quotes for US companies
+ * only; symbol search covers all exchanges. The API key goes in a header, not the URL,
  * so it never ends up in logs. All calls share one rate limiter.
  */
 @Component
@@ -41,9 +42,9 @@ public class FinnhubClient {
         return configured;
     }
 
-    /** US-listed symbols matching a free-text query (name or ticker). */
+    /** Symbols on any exchange matching a free-text query (name or ticker). Works on the free tier for London. */
     public List<SymbolMatch> search(String query) {
-        SearchResponse response = get(SearchResponse.class, "/search?q={q}&exchange=US", query);
+        SearchResponse response = get(SearchResponse.class, "/search?q={q}", query);
         return response == null || response.result() == null ? List.of() : response.result();
     }
 

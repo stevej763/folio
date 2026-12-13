@@ -7,10 +7,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import app.newstracker.finnhub.FinnhubClient;
+import app.newstracker.gleif.GleifClient;
+import app.newstracker.market.FxService;
 import app.newstracker.sec.SecClient;
+import app.newstracker.yahoo.YahooClient;
 
 /**
- * Base for tests that need the full app on a real Postgres (Testcontainers). External APIs are
+ * Base for tests that need the full app on a real Postgres (Testcontainers). Every external API is
  * mocked; keeping the same set of mocks everywhere lets Spring reuse one application context.
  */
 @SpringBootTest
@@ -24,4 +27,13 @@ public abstract class IntegrationTest {
 
     @MockitoBean
     protected SecClient sec;
+
+    @MockitoBean
+    protected YahooClient yahoo;
+
+    @MockitoBean
+    protected GleifClient gleif;
+
+    @MockitoBean
+    protected FxService fx;
 }

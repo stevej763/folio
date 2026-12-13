@@ -1,0 +1,126 @@
+package app.newstracker.portfolio;
+
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import app.newstracker.company.Company;
+import app.newstracker.market.Currencies;
+import app.newstracker.market.FxService;
+import app.newstracker.market.Quote;
+import app.newstracker.market.QuoteService;
+import app.newstracker.watchlist.WatchlistItem;
+import app.newstracker.watchlist.WatchlistRepository;
+import app.newstracker.watchlist.WatchlistStatus;
+
+/**
+ * Values owned holdings in their own currency and in GBP. London prices arrive in pence, so all
+ * arithmetic is done in major currencies (GBP, USD, ...). Fields are null when a price or FX rate
+ * is unavailable, rather than guessed.
+ */
+@Service
+public class PortfolioService {
+
+    private final WatchlistRepository watchlist;
+    private final QuoteService quotes;
+    private final FxService fx;
+
+    public PortfolioService(WatchlistRepository watchlist, QuoteService quotes, FxService fx) {
+        this.watchlist = watchlist;
+        this.quotes = quotes;
+        this.fx = fx;
+    }
+
+    /** One holding. "Native" amounts are in {@code currency}, the listing's major currency. */
+    public record Holding(String symbol, String name, BigDecimal shares,
+                          BigDecimal price, String priceCurrency, BigDecimal dayChangePercent,
+                          String currency, BigDecimal value, BigDecimal cost, BigDecimal gain, BigDecimal gainPercent,
+                          BigDecimal valueGbp, BigDecimal costGbp, BigDecimal gainGbp) {
+    }
+
+    public record Totals(BigDecimal valueGbp, BigDecimal costGbp, BigDecimal gainGbp, BigDecimal gainPercent,
+                         boolean complete) {
+    }
+
+    public record Portfolio(List<Holding> holdings, Totals totals, LocalDate fxDate) {
+    }
+
+    @Transactional(readOnly = true)
+    public Portfolio portfolio() {
+        List<Holding> holdings = new ArrayList<>();
+        for (WatchlistItem item : watchlist.findAllWithCompany()) {
+            if (item.getStatus() == WatchlistStatus.OWNED && item.getShares() != null && item.getShares().signum() > 0) {
+                holdings.add(holding(item));
+            }
+        }
+        return new Portfolio(holdings, totals(holdings), fx.rates().map(FxService.Rates::date).orElse(null));
+    }
+
+    private Holding holding(WatchlistItem item) {
+        Company company = item.getCompany();
+        BigDecimal shares = item.getShares();
+        String currency = Currencies.major(company.getCurrency());
+        Optional<Quote> quote = quotes.quote(company.parsedSymbol());
+
+        BigDecimal value = quote.map(q -> shares.multiply(Currencies.toMajor(q.price(), q.currency()))).orElse(null);
+        BigDecimal cost = costInListingCurrency(item, currency).map(shares::multiply).orElse(null);
+        BigDecimal gain = value != null && cost != null ? value.subtract(cost) : null;
+
+        BigDecimal valueGbp = value == null ? null : fx.toGbp(value, currency).orElse(null);
+        BigDecimal costGbp = cost == null ? null : fx.toGbp(cost, currency).orElse(null);
+        BigDecimal gainGbp = valueGbp != null && costGbp != null ? valueGbp.subtract(costGbp) : null;
+
+        return new Holding(company.getSymbol(), company.getName(), shares,
+                quote.map(Quote::price).orElse(null), quote.map(Quote::currency).orElse(null),
+                quote.map(Quote::changePercent).orElse(null),
+                currency, money(value), money(cost), money(gain), percent(gain, cost),
+                money(valueGbp), money(costGbp), money(gainGbp));
+    }
+
+    /** Average cost per share converted to the listing's major currency (e.g. pence -> pounds, GBP -> USD). */
+    private Optional<BigDecimal> costInListingCurrency(WatchlistItem item, String listingCurrency) {
+        if (item.getCostBasis() == null) {
+            return Optional.empty();
+        }
+        String costCurrency = item.getCostBasisCurrency();
+        BigDecimal major = Currencies.toMajor(item.getCostBasis(), costCurrency);
+        return fx.convert(major, Currencies.major(costCurrency), listingCurrency);
+    }
+
+    private static Totals totals(List<Holding> holdings) {
+        BigDecimal value = BigDecimal.ZERO;
+        BigDecimal cost = BigDecimal.ZERO;
+        boolean complete = true;
+        for (Holding h : holdings) {
+            if (h.valueGbp() == null || h.costGbp() == null) {
+                complete = false;
+            }
+            if (h.valueGbp() != null) {
+                value = value.add(h.valueGbp());
+            }
+            if (h.costGbp() != null) {
+                cost = cost.add(h.costGbp());
+            }
+        }
+        BigDecimal gain = value.subtract(cost);
+        return new Totals(money(value), money(cost), money(gain), complete ? percent(gain, cost) : null, complete);
+    }
+
+    private static BigDecimal money(BigDecimal amount) {
+        return amount == null ? null : amount.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal percent(BigDecimal gain, BigDecimal cost) {
+        if (gain == null || cost == null || cost.signum() == 0) {
+            return null;
+        }
+        return gain.multiply(BigDecimal.valueOf(100)).divide(cost, MathContext.DECIMAL64).setScale(2, RoundingMode.HALF_UP);
+    }
+}

@@ -10,6 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import app.newstracker.company.Company;
 import app.newstracker.company.CompanyService;
+import app.newstracker.market.Currencies;
 import app.newstracker.watchlist.WatchlistDtos.AddRequest;
 import app.newstracker.watchlist.WatchlistDtos.UpdateRequest;
 import app.newstracker.watchlist.WatchlistDtos.WatchlistItemDto;
@@ -41,12 +42,13 @@ public class WatchlistService {
 
     @Transactional
     public WatchlistItemDto add(AddRequest request) {
-        Company company = companies.getOrCreate(request.ticker());
+        Company company = companies.getOrCreate(request.symbol());
         if (watchlist.existsByCompanyId(company.getId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, company.getTicker() + " is already on the watchlist");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, company.getSymbol() + " is already on the watchlist");
         }
         WatchlistItem item = new WatchlistItem(company);
-        item.update(request.status(), request.shares(), request.costBasis(), request.notes());
+        item.update(request.status(), request.shares(), request.costBasis(),
+                costCurrency(request.costBasisCurrency(), company), request.notes());
         WatchlistItem saved = watchlist.save(item);
         events.publishEvent(new WatchlistItemAdded(company.getId()));
         return WatchlistItemDto.from(saved);
@@ -55,13 +57,26 @@ public class WatchlistService {
     @Transactional
     public WatchlistItemDto update(Long id, UpdateRequest request) {
         WatchlistItem item = find(id);
-        item.update(request.status(), request.shares(), request.costBasis(), request.notes());
+        item.update(request.status(), request.shares(), request.costBasis(),
+                costCurrency(request.costBasisCurrency(), item.getCompany()), request.notes());
         return WatchlistItemDto.from(item);
     }
 
     @Transactional
     public void remove(Long id) {
         watchlist.delete(find(id));
+    }
+
+    /** Validates the cost basis currency, defaulting to the listing's quote currency (GBX for London). */
+    private static String costCurrency(String requested, Company company) {
+        if (requested == null || requested.isBlank()) {
+            return company.getCurrency();
+        }
+        String normalized = Currencies.normalize(requested);
+        if (normalized == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown currency: " + requested);
+        }
+        return normalized;
     }
 
     private WatchlistItem find(Long id) {

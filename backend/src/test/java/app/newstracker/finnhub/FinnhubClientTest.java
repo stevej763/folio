@@ -13,7 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-import app.newstracker.config.AppProperties;
+import app.newstracker.TestProps;
 
 class FinnhubClientTest {
 
@@ -24,12 +24,7 @@ class FinnhubClientTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        var props = new AppProperties(
-                new AppProperties.Providers(
-                        new AppProperties.Finnhub("secret", "https://finnhub.test/api/v1", 6000),
-                        new AppProperties.Sec("ua", "https://data.sec.test", "https://www.sec.test", 10)),
-                new AppProperties.Ingest(false, 7));
-        client = new FinnhubClient(builder, props);
+        client = new FinnhubClient(builder, TestProps.create());
     }
 
     @Test

@@ -31,12 +31,26 @@ app:
     finnhub:
       api-key: ${FINNHUB_API_KEY:}
       base-url: https://finnhub.io/api/v1
-      requests-per-minute: 50   # free tier allows 60
+      requests-per-minute: 50   # free tier allows 60; free tier covers US companies (search is global)
     sec:
       user-agent: ${EDGAR_USER_AGENT:NewsTracker contact@example.com}
       data-base-url: https://data.sec.gov
       www-base-url: https://www.sec.gov
       requests-per-second: 5    # SEC allows 10
+    yahoo:
+      chart-base-url: https://query1.finance.yahoo.com
+      user-agent: "Mozilla/5.0 (compatible; NewsTracker/0.1)"
+      requests-per-second: 2    # unofficial endpoint: stay gentle
+    gleif:
+      base-url: https://api.gleif.org/api/v1
+    frankfurter:
+      base-url: https://api.frankfurter.dev/v1
   ingest:
     enabled: ${INGEST_ENABLED:true}
     backfill-days: 7
+  market:
+    indices:
+      - { symbol: "^FTSE", label: "FTSE 100" }
+      - { symbol: "^FTMC", label: "FTSE 250" }
+      - { symbol: "GBPUSD=X", label: "GBP/USD" }
+      - { symbol: "^GSPC", label: "S&P 500" }

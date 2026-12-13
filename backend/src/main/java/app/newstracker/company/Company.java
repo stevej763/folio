@@ -9,8 +9,12 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
+import app.newstracker.market.Market;
+import app.newstracker.market.Symbols.ParsedSymbol;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -24,15 +28,36 @@ public class Company {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Yahoo-style symbol: VOD.L, BT-A.L, AAPL, BRK-B. */
     @Column(nullable = false, unique = true)
-    private String ticker;
+    private String symbol;
+
+    @Column(nullable = false)
+    private String baseSymbol;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Market market;
+
+    private String exchangeMic;
+    private String exchangeName;
+
+    @Column(nullable = false)
+    private String country;
+
+    /** Quote currency: GBX (pence) for London, USD for the US. */
+    @Column(nullable = false)
+    private String currency;
 
     @Column(nullable = false)
     private String name;
 
+    private String lei;
+
+    private String companiesHouseNumber;
+
     private String cik;
-    private String exchange;
-    private String sector;
+
     private String industry;
     private String logoUrl;
 
@@ -52,21 +77,78 @@ public class Company {
     protected Company() {
     }
 
-    public Company(String ticker, String name) {
-        this.ticker = ticker;
+    public Company(ParsedSymbol symbol, String name, String currency) {
+        this.symbol = symbol.symbol();
+        this.baseSymbol = symbol.base();
+        this.market = symbol.market();
+        this.country = symbol.market().country();
+        this.exchangeMic = symbol.market().defaultMic();
         this.name = name;
+        this.currency = currency;
+    }
+
+    public ParsedSymbol parsedSymbol() {
+        return new ParsedSymbol(symbol, baseSymbol, market);
     }
 
     public Long getId() {
         return id;
     }
 
-    public String getTicker() {
-        return ticker;
+    public String getSymbol() {
+        return symbol;
+    }
+
+    public String getBaseSymbol() {
+        return baseSymbol;
+    }
+
+    public Market getMarket() {
+        return market;
+    }
+
+    public String getExchangeMic() {
+        return exchangeMic;
+    }
+
+    public void setExchangeMic(String exchangeMic) {
+        this.exchangeMic = exchangeMic;
+    }
+
+    public String getExchangeName() {
+        return exchangeName;
+    }
+
+    public void setExchangeName(String exchangeName) {
+        this.exchangeName = exchangeName;
+    }
+
+    public String getCountry() {
+        return country;
+    }
+
+    public String getCurrency() {
+        return currency;
     }
 
     public String getName() {
         return name;
+    }
+
+    public String getLei() {
+        return lei;
+    }
+
+    public void setLei(String lei) {
+        this.lei = lei;
+    }
+
+    public String getCompaniesHouseNumber() {
+        return companiesHouseNumber;
+    }
+
+    public void setCompaniesHouseNumber(String companiesHouseNumber) {
+        this.companiesHouseNumber = companiesHouseNumber;
     }
 
     public String getCik() {
@@ -75,18 +157,6 @@ public class Company {
 
     public void setCik(String cik) {
         this.cik = cik;
-    }
-
-    public String getExchange() {
-        return exchange;
-    }
-
-    public void setExchange(String exchange) {
-        this.exchange = exchange;
-    }
-
-    public String getSector() {
-        return sector;
     }
 
     public String getIndustry() {

@@ -15,18 +15,23 @@ public final class WatchlistDtos {
     }
 
     public record WatchlistItemDto(Long id, WatchlistStatus status, BigDecimal shares, BigDecimal costBasis,
-                                   String notes, Instant addedAt, CompanyDto company) {
+                                   String costBasisCurrency, String notes, Instant addedAt, CompanyDto company) {
 
         static WatchlistItemDto from(WatchlistItem item) {
             return new WatchlistItemDto(item.getId(), item.getStatus(), item.getShares(), item.getCostBasis(),
-                    item.getNotes(), item.getAddedAt(), CompanyDto.from(item.getCompany()));
+                    item.getCostBasisCurrency(), item.getNotes(), item.getAddedAt(), CompanyDto.from(item.getCompany()));
         }
     }
 
-    public record AddRequest(@NotBlank String ticker,
+    /**
+     * {@code costBasis} is the average price paid per share. {@code costBasisCurrency} defaults to the
+     * listing's quote currency (GBX, i.e. pence, for London); send "GBP" if you recorded it in pounds.
+     */
+    public record AddRequest(@NotBlank String symbol,
                              @NotNull WatchlistStatus status,
                              @PositiveOrZero BigDecimal shares,
                              @PositiveOrZero BigDecimal costBasis,
+                             String costBasisCurrency,
                              @Size(max = 2000) String notes) {
     }
 
@@ -34,6 +39,7 @@ public final class WatchlistDtos {
     public record UpdateRequest(@NotNull WatchlistStatus status,
                                 @PositiveOrZero BigDecimal shares,
                                 @PositiveOrZero BigDecimal costBasis,
+                                String costBasisCurrency,
                                 @Size(max = 2000) String notes) {
     }
 }

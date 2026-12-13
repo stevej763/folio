@@ -37,8 +37,11 @@ public class WatchlistItem {
     @Column(precision = 20, scale = 6)
     private BigDecimal shares;
 
+    /** Average price paid per share, in {@link #costBasisCurrency} (GBX for pence). */
     @Column(precision = 20, scale = 6)
     private BigDecimal costBasis;
+
+    private String costBasisCurrency;
 
     private String notes;
 
@@ -53,10 +56,12 @@ public class WatchlistItem {
         this.company = company;
     }
 
-    public void update(WatchlistStatus status, BigDecimal shares, BigDecimal costBasis, String notes) {
+    public void update(WatchlistStatus status, BigDecimal shares, BigDecimal costBasis, String costBasisCurrency,
+                       String notes) {
         this.status = status;
         this.shares = shares;
         this.costBasis = costBasis;
+        this.costBasisCurrency = costBasis == null ? null : costBasisCurrency;
         this.notes = notes;
     }
 
@@ -78,6 +83,10 @@ public class WatchlistItem {
 
     public BigDecimal getCostBasis() {
         return costBasis;
+    }
+
+    public String getCostBasisCurrency() {
+        return costBasisCurrency;
     }
 
     public String getNotes() {
