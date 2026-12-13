@@ -29,8 +29,14 @@ export interface WatchlistItem {
   costBasisCurrency: string | null
   notes: string | null
   addedAt: string
+  /** TRADING212 rows are synced: their status, shares and cost can't be edited, only the notes. */
+  source: WatchlistSource
+  /** When the Trading 212 sync last wrote this row. */
+  syncedAt: string | null
   company: Company
 }
+
+export type WatchlistSource = 'MANUAL' | 'TRADING212'
 
 export interface WatchlistItemInput {
   status: WatchlistStatus
@@ -183,4 +189,87 @@ export interface BlockedPublisher {
   id: number
   name: string
   blockedAt: string
+}
+
+export type BrokerAccount = 'ISA' | 'INVEST'
+
+/** Trading 212's own account figures, in the account's currency. */
+export interface AccountFigures {
+  currency: string
+  totalValue: number | null
+  cashAvailable: number | null
+  cashInPies: number | null
+  cashReserved: number | null
+  investedValue: number | null
+  investedCost: number | null
+  realisedProfitLoss: number | null
+  unrealisedProfitLoss: number | null
+  asOf: string
+}
+
+export interface BrokerAccountStatus {
+  account: BrokerAccount
+  lastSyncedAt: string | null
+  lastAttemptAt: string | null
+  lastError: string | null
+  positions: number
+  figures: AccountFigures | null
+  orders: HistoryStatus
+  dividends: HistoryStatus
+}
+
+export interface HistoryStatus {
+  lastSyncedAt: string | null
+  lastError: string | null
+  count: number
+}
+
+export interface Trading212Status {
+  /** False until a T212 key is set in .env. */
+  configured: boolean
+  running: boolean
+  accounts: BrokerAccountStatus[]
+  /** Held instruments that couldn't be matched to a London or US listing. */
+  unmapped: { ticker: string; name: string | null; isin: string | null }[]
+}
+
+/** A filled Trading 212 order. price is per share in priceCurrency (GBX is pence); money in walletCurrency. */
+export interface BrokerOrder {
+  account: BrokerAccount
+  /** The app's symbol, or null for a listing outside London and the US. */
+  symbol: string | null
+  name: string | null
+  ticker: string
+  side: 'BUY' | 'SELL'
+  orderType: string | null
+  quantity: number
+  price: number | null
+  priceCurrency: string | null
+  filledAt: string
+  netValue: number | null
+  walletCurrency: string | null
+  realisedProfitLoss: number | null
+  fees: number | null
+}
+
+export interface BrokerDividend {
+  account: BrokerAccount
+  symbol: string | null
+  name: string | null
+  ticker: string
+  /** What arrived, in currency (the account's). */
+  amount: number
+  currency: string
+  grossPerShare: number | null
+  tickerCurrency: string | null
+  quantity: number | null
+  paidOn: string
+}
+
+export interface DividendSummary {
+  currency: string
+  total: number
+  last12Months: number
+  byYear: { year: number; amount: number; payments: number }[]
+  byCompany: { symbol: string | null; name: string | null; ticker: string; amount: number; payments: number; lastPaidOn: string }[]
 }

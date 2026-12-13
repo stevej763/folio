@@ -89,6 +89,18 @@ app:
       api-key: ${COMPANIES_HOUSE_API_KEY:}
       base-url: https://api.company-information.service.gov.uk
       document-base-url: https://find-and-update.company-information.service.gov.uk
+    trading212:
+      base-url: https://live.trading212.com/api/v0
+      interval: PT15M         # positions, during UK business hours
+      quiet-interval: PT2H    # outside them
+      history-interval: PT1H        # orders and dividends
+      history-quiet-interval: PT6H
+      # One key and secret per T212 account. Only the Stocks ISA is wired up for now; add an INVEST
+      # entry (with its own key) to sync that account too.
+      accounts:
+        - id: ISA
+          api-key: ${T212_ISA_API_KEY:}
+          api-secret: ${T212_ISA_API_SECRET:}
   retention:
     # Articles older than this are deleted nightly (03:30 London) unless kept. Filings are not.
     article-months: ${ARTICLE_RETENTION_MONTHS:6}

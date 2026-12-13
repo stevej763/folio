@@ -5,10 +5,13 @@ import {
   useIngestStatus,
   useRunProvider,
   useStorage,
+  useTrading212Status,
+  useTrading212Sync,
   useUnblockPublisher,
 } from '../api/hooks'
 import type { ProviderInfo } from '../api/types'
-import { formatLondonTime, timeAgo } from '../lib/format'
+import { ACCOUNT_LABEL } from '../lib/broker'
+import { formatLondonTime, formatMoney, timeAgo } from '../lib/format'
 
 const KIND_LABEL: Record<ProviderInfo['kind'], string> = {
   COMPANY_NEWS: 'News (per company)',
@@ -22,8 +25,9 @@ export function StatusPage() {
     <div className="page status-page">
       <header className="page-header">
         <h1>Status</h1>
-        <p>News and filings sources, what is stored, and blocked publishers.</p>
+        <p>Broker sync, news and filings sources, what is stored, and blocked publishers.</p>
       </header>
+      <Broker />
       <Providers />
       <Problems />
       <div className="status-columns">
@@ -31,6 +35,111 @@ export function StatusPage() {
         <Blocklist />
       </div>
     </div>
+  )
+}
+
+/** Trading 212: each account's last sync and figures, and holdings that couldn't be matched. */
+function Broker() {
+  const { data } = useTrading212Status()
+  const sync = useTrading212Sync()
+  if (!data?.accounts) return null
+  return (
+    <section className="panel" aria-labelledby="broker-heading">
+      <h2 id="broker-heading" className="panel-title">
+        Trading 212
+      </h2>
+      {!data.configured ? (
+        <p className="muted">
+          Not set up. Add <code>T212_ISA_API_KEY</code> and <code>T212_ISA_API_SECRET</code> to <code>.env</code> and
+          restart to sync your holdings.
+        </p>
+      ) : (
+        <>
+          <div className="table-wrap">
+            <table className="broker data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Account</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Last synced</th>
+                  <th scope="col" className="num">Positions</th>
+                  <th scope="col" className="num">Invested</th>
+                  <th scope="col" className="num">Cash</th>
+                  <th scope="col" className="num">Total</th>
+                  <th scope="col">History</th>
+                  <th scope="col">Error</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.accounts.map((a) => {
+                  const errors = [
+                    a.lastError,
+                    a.orders.lastError && `Orders: ${a.orders.lastError}`,
+                    a.dividends.lastError && `Dividends: ${a.dividends.lastError}`,
+                  ].filter(Boolean)
+                  const state = data.running ? 'Syncing' : errors.length > 0 ? 'Errors' : a.lastSyncedAt ? 'OK' : 'Waiting'
+                  const f = a.figures
+                  return (
+                    <tr key={a.account}>
+                      <td className="source-name">{ACCOUNT_LABEL[a.account]}</td>
+                      <td>
+                        <span className="state-pill" data-state={state.toLowerCase()}>
+                          {state}
+                        </span>
+                      </td>
+                      <td className="muted">
+                        {a.lastSyncedAt ? (
+                          <time dateTime={a.lastSyncedAt} title={formatLondonTime(a.lastSyncedAt)}>
+                            {timeAgo(a.lastSyncedAt)} ago
+                          </time>
+                        ) : (
+                          'never'
+                        )}
+                      </td>
+                      <td className="num">{a.positions}</td>
+                      <td className="num">{f ? formatMoney(f.investedValue, f.currency) : '–'}</td>
+                      <td className="num">{f ? formatMoney(f.cashAvailable, f.currency) : '–'}</td>
+                      <td className="num">{f ? formatMoney(f.totalValue, f.currency) : '–'}</td>
+                      <td className="muted">
+                        {a.orders.count} orders, {a.dividends.count} dividends
+                      </td>
+                      <td className="cell-error">
+                        {errors.map((e) => (
+                          <div key={e}>{e}</div>
+                        ))}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          {data.unmapped.length > 0 && (
+            <div className="broker-unmapped">
+              <p>
+                Held in Trading 212 but not matched to a London or US listing, so not in your holdings (they still count
+                in Trading 212's totals). Matching is retried on Sync now and every 6 hours:
+              </p>
+              <ul>
+                {data.unmapped.map((u) => (
+                  <li key={u.ticker}>
+                    <span className="symbol">{u.ticker}</span> {u.name}
+                    {u.isin && <span className="muted"> ({u.isin})</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="panel-note">
+            <button type="button" onClick={() => sync.mutate()} disabled={data.running || sync.isPending}>
+              Sync now
+            </button>{' '}
+            Holdings sync every 15 minutes in UK business hours and every 2 hours outside them; orders and dividends
+            hourly. Owned holdings, their shares and average price come from Trading 212.
+          </p>
+        </>
+      )}
+    </section>
   )
 }
 

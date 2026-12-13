@@ -172,6 +172,9 @@ export function buildWatchlist(now: Date): WatchlistItem[] {
   ): WatchlistItem => ({
     id, status, shares, costBasis, costBasisCurrency, notes,
     addedAt: iso(londonAt(now, addedDaysAgo, 19, 12)),
+    // Owned holdings come from Trading 212 in the real app.
+    source: status === 'OWNED' ? 'TRADING212' : 'MANUAL',
+    syncedAt: status === 'OWNED' ? iso(new Date(now.getTime() - 4 * 60_000)) : null,
     company: findCompany(symbol)!,
   })
   return [

@@ -1,4 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { lastSynced } from '../lib/broker'
 import { apiGet, apiSend, queryString } from './client'
 import type {
   BlockedPublisher,
@@ -11,6 +13,10 @@ import type {
   Quote,
   SearchResult,
   Storage,
+  Trading212Status,
+  BrokerDividend,
+  BrokerOrder,
+  DividendSummary,
   WatchlistItem,
   WatchlistItemInput,
 } from './types'
@@ -28,6 +34,11 @@ export const keys = {
   ingestStatus: ['admin', 'ingest'] as const,
   storage: ['admin', 'storage'] as const,
   blocked: ['admin', 'blocked'] as const,
+  trading212: ['trading212'] as const,
+  broker: ['broker'] as const,
+  brokerOrders: (symbol?: string) => ['broker', 'orders', symbol ?? 'all'] as const,
+  brokerDividends: (symbol?: string) => ['broker', 'dividends', symbol ?? 'all'] as const,
+  dividendSummary: ['broker', 'dividend-summary'] as const,
 }
 
 export function useWatchlist() {
@@ -186,5 +197,64 @@ export function useUnblockPublisher() {
   return useMutation({
     mutationFn: (id: number) => apiSend<void>('DELETE', `/api/admin/blocked-publishers/${id}`),
     onSuccess: invalidate,
+  })
+}
+
+/**
+ * Trading 212 sync state and account figures. Polls quickly while a sync runs; when a sync finishes,
+ * the holdings it wrote are newer than anything cached, so those queries are refreshed.
+ */
+export function useTrading212Status() {
+  const client = useQueryClient()
+  const query = useQuery({
+    queryKey: keys.trading212,
+    queryFn: () => apiGet<Trading212Status>('/api/trading212/status'),
+    refetchInterval: (q) => (q.state.data?.running ? 2_000 : MINUTE),
+  })
+  const synced = query.data?.accounts ? lastSynced(query.data) : null
+  const seen = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (seen.current !== undefined && synced !== seen.current) {
+      void client.invalidateQueries({ queryKey: keys.watchlist })
+      void client.invalidateQueries({ queryKey: keys.portfolio })
+      void client.invalidateQueries({ queryKey: keys.broker })
+    }
+    seen.current = synced
+  }, [client, synced])
+  return query
+}
+
+export function useTrading212Sync() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiSend<{ status: string }>('POST', '/api/trading212/sync'),
+    // The sync runs in the background: mark it running so the status polls quickly until it's done.
+    onSuccess: () => {
+      client.setQueryData<Trading212Status>(keys.trading212, (s) => (s ? { ...s, running: true } : s))
+      setTimeout(() => client.invalidateQueries({ queryKey: keys.trading212 }), 1_500)
+    },
+  })
+}
+
+/** Filled Trading 212 orders, newest first: one company's, or the latest 100. */
+export function useBrokerOrders(symbol?: string) {
+  return useQuery({
+    queryKey: keys.brokerOrders(symbol),
+    queryFn: () => apiGet<BrokerOrder[]>(`/api/trading212/orders${queryString({ symbol })}`),
+  })
+}
+
+/** Dividends paid, newest first: one company's, or all. */
+export function useBrokerDividends(symbol?: string) {
+  return useQuery({
+    queryKey: keys.brokerDividends(symbol),
+    queryFn: () => apiGet<BrokerDividend[]>(`/api/trading212/dividends${queryString({ symbol })}`),
+  })
+}
+
+export function useDividendSummary() {
+  return useQuery({
+    queryKey: keys.dividendSummary,
+    queryFn: () => apiGet<DividendSummary[]>('/api/trading212/dividends/summary'),
   })
 }

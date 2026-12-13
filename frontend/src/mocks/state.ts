@@ -9,6 +9,10 @@ import type {
   Portfolio,
   ProviderInfo,
   Storage,
+  Trading212Status,
+  BrokerDividend,
+  BrokerOrder,
+  DividendSummary,
   WatchlistItem,
   WatchlistItemInput,
 } from '../api/types.ts'
@@ -70,6 +74,7 @@ export class MockApi {
   private cursors = buildCursors(this.now)
   private nextWatchlistId = 100
   private nextBlockedId = 100
+  private brokerSyncedAt = new Date(this.now.getTime() - 4 * 60_000).toISOString()
   private signedInState = true
   /** null until a permanent password is chosen: only the default password signs in. */
   private password: string | null = MOCK_PASSWORD
@@ -189,6 +194,23 @@ export class MockApi {
       return noContent
     }
 
+    if (route === 'GET /api/trading212/status') return json(this.trading212(empty))
+    if (route === 'GET /api/trading212/orders') {
+      const symbol = params.get('symbol')?.toUpperCase()
+      return json(empty ? [] : this.brokerOrders().filter((o) => !symbol || o.symbol === symbol))
+    }
+    if (route === 'GET /api/trading212/dividends') {
+      const symbol = params.get('symbol')?.toUpperCase()
+      return json(empty ? [] : this.brokerDividends().filter((d) => !symbol || d.symbol === symbol))
+    }
+    if (route === 'GET /api/trading212/dividends/summary') {
+      return json(empty ? [] : summariseDividends(this.brokerDividends(), this.now))
+    }
+    if (route === 'POST /api/trading212/sync') {
+      this.brokerSyncedAt = new Date().toISOString()
+      return json({ status: 'started' }, 202)
+    }
+
     if (route === 'GET /api/admin/ingest/status') return json({ providers: this.providers, cursors: this.cursors })
     if (route === 'POST /api/admin/ingest/run') return this.runProvider(params.get('provider') ?? '')
     if (route === 'GET /api/admin/storage') return json(this.storage())
@@ -224,6 +246,8 @@ export class MockApi {
       costBasisCurrency: input.costBasisCurrency,
       notes: input.notes,
       addedAt: new Date().toISOString(),
+      source: 'MANUAL',
+      syncedAt: null,
       company,
     }
     this.watchlist.push(item)
@@ -233,8 +257,89 @@ export class MockApi {
   private updateWatchlist(id: number, input: WatchlistItemInput): MockResponse {
     const item = this.watchlist.find((w) => w.id === id)
     if (!item) return problem(404, 'No such watchlist item')
+    if (
+      item.source === 'TRADING212' &&
+      (input.status !== item.status || input.shares !== item.shares || input.costBasis !== item.costBasis)
+    ) {
+      return problem(409, `${item.company.symbol} is synced from Trading 212: its status, shares and cost can't be edited here`)
+    }
     Object.assign(item, input)
     return json(item)
+  }
+
+  /** Trading 212 Stocks ISA, with figures roughly matching the owned holdings. */
+  private trading212(empty: boolean): Trading212Status {
+    const owned = empty ? [] : this.watchlist.filter((w) => w.source === 'TRADING212')
+    return {
+      configured: true,
+      running: false,
+      accounts: [
+        {
+          account: 'ISA',
+          lastSyncedAt: this.brokerSyncedAt,
+          lastAttemptAt: this.brokerSyncedAt,
+          lastError: null,
+          positions: owned.length,
+          orders: { lastSyncedAt: this.brokerSyncedAt, lastError: null, count: empty ? 0 : this.brokerOrders().length },
+          dividends: {
+            lastSyncedAt: this.brokerSyncedAt,
+            lastError: null,
+            count: empty ? 0 : this.brokerDividends().length,
+          },
+          figures: {
+            currency: 'GBP',
+            totalValue: empty ? 0 : 31_842.17,
+            cashAvailable: empty ? 0 : 1_204.66,
+            cashInPies: 0,
+            cashReserved: 0,
+            investedValue: empty ? 0 : 30_637.51,
+            investedCost: empty ? 0 : 27_115.2,
+            realisedProfitLoss: empty ? 0 : 812.4,
+            unrealisedProfitLoss: empty ? 0 : 3_522.31,
+            asOf: this.brokerSyncedAt,
+          },
+        },
+      ],
+      unmapped: [],
+    }
+  }
+
+  /** A buy for each synced holding at its average price, plus a part-sale of Lloyds. */
+  private brokerOrders(): BrokerOrder[] {
+    const orders: BrokerOrder[] = this.watchlist
+      .filter((w) => w.source === 'TRADING212' && w.shares && w.costBasis)
+      .map((w) => {
+        const pence = w.costBasisCurrency === 'GBX'
+        const value = w.shares! * w.costBasis! * (pence ? 0.01 : w.costBasisCurrency === 'USD' ? 0.79 : 1)
+        return {
+          account: 'ISA', symbol: w.company.symbol, name: w.company.name, ticker: t212Ticker(w.company.symbol),
+          side: 'BUY', orderType: 'MARKET', quantity: w.shares!, price: w.costBasis, priceCurrency: w.costBasisCurrency,
+          filledAt: w.addedAt, netValue: Math.round(value * 100) / 100, walletCurrency: 'GBP', realisedProfitLoss: null,
+          fees: w.company.market === 'UK' ? Math.round(value * 0.5) / 100 : null,
+        }
+      })
+    orders.push({
+      account: 'ISA', symbol: 'LLOY.L', name: 'Lloyds Banking Group plc', ticker: 'LLOYl_EQ', side: 'SELL',
+      orderType: 'LIMIT', quantity: 3000, price: 58.1, priceCurrency: 'GBX', filledAt: iso(londonAt(this.now, 90, 10, 2)),
+      netValue: 1743, walletCurrency: 'GBP', realisedProfitLoss: 171, fees: null,
+    })
+    return orders.sort((a, b) => b.filledAt.localeCompare(a.filledAt))
+  }
+
+  private brokerDividends(): BrokerDividend[] {
+    const paid = (symbol: string, name: string, daysAgo: number, perShare: number, shares: number): BrokerDividend => ({
+      account: 'ISA', symbol, name, ticker: t212Ticker(symbol), amount: Math.round(perShare * shares) / 100,
+      currency: 'GBP', grossPerShare: perShare, tickerCurrency: 'GBX', quantity: shares,
+      paidOn: iso(londonAt(this.now, daysAgo, 9, 0)),
+    })
+    return [
+      paid('VOD.L', 'Vodafone Group Plc', 20, 2.25, 4200),
+      paid('LLOY.L', 'Lloyds Banking Group plc', 75, 1.06, 12000),
+      paid('VOD.L', 'Vodafone Group Plc', 190, 2.25, 4200),
+      paid('AZN.L', 'AstraZeneca PLC', 110, 196.0, 40),
+      paid('LLOY.L', 'Lloyds Banking Group plc', 260, 2.11, 12000),
+      paid('VOD.L', 'Vodafone Group Plc', 380, 4.5, 4200),
+    ].sort((a, b) => b.paidOn.localeCompare(a.paidOn))
   }
 
   private watchedSymbols(): Set<string> {
@@ -377,4 +482,39 @@ export class MockApi {
 
 function round(n: number): number {
   return Math.round(n * 100) / 100
+}
+
+/** T212's ticker for an app symbol: VOD.L -> VODl_EQ, AAPL -> AAPL_US_EQ. */
+function t212Ticker(symbol: string): string {
+  return symbol.endsWith('.L') ? `${symbol.slice(0, -2).replace('-', '_')}l_EQ` : `${symbol.replace('-', '_')}_US_EQ`
+}
+
+function summariseDividends(all: BrokerDividend[], now: Date): DividendSummary[] {
+  if (all.length === 0) return []
+  const yearAgo = now.getTime() - 365 * 86_400_000
+  const sum = (list: BrokerDividend[]) => Math.round(list.reduce((s, d) => s + d.amount, 0) * 100) / 100
+  const groupBy = <K,>(key: (d: BrokerDividend) => K) => {
+    const groups = new Map<K, BrokerDividend[]>()
+    for (const d of all) groups.set(key(d), [...(groups.get(key(d)) ?? []), d])
+    return groups
+  }
+  const years = [...groupBy((d) => new Date(d.paidOn).getFullYear())].sort(([a], [b]) => b - a)
+  const companies = [...groupBy((d) => d.symbol ?? d.ticker).values()]
+  return [
+    {
+      currency: 'GBP',
+      total: sum(all),
+      last12Months: sum(all.filter((d) => new Date(d.paidOn).getTime() > yearAgo)),
+      byYear: years.map(([year, list]) => ({ year, amount: sum(list), payments: list.length })),
+      byCompany: companies
+        .map((list) => {
+          const latest = [...list].sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]
+          return {
+            symbol: latest.symbol, name: latest.name, ticker: latest.ticker, amount: sum(list),
+            payments: list.length, lastPaidOn: latest.paidOn,
+          }
+        })
+        .sort((a, b) => b.amount - a.amount),
+    },
+  ]
 }

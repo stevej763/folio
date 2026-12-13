@@ -228,6 +228,11 @@
   color: var(--owned);
 }
 
+/* Holdings synced from Trading 212: shares and cost come from the broker. */
+.status-badge.synced {
+  border-style: dashed;
+}
+
 .watchlist .row-owned td:first-child {
   box-shadow: inset 3px 0 0 var(--owned);
 }
@@ -351,8 +356,97 @@
   order: 1;
 }
 
-.company-body > .company-reference {
+/* Dividends page: summary figures, then by-year and by-company side by side. */
+.dividends-summary {
+  margin-bottom: var(--space-3);
+}
+
+.dividends-summary .summary-figures {
+  margin-bottom: var(--space-3);
+}
+
+.dividends-page .year {
+  font-family: var(--font-num);
+}
+
+.dividends-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .dividends-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.company-body > .company-side {
   order: 2;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Trading 212 trades and dividends for one company, in the side column. */
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+}
+
+.history-table th {
+  padding: 0 0 var(--space-1);
+  font-family: var(--font-num);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  letter-spacing: var(--label-tracking);
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.history-table th.num,
+.history-table td.num {
+  text-align: right;
+}
+
+.history-table td {
+  padding: 3px 0;
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.history-table td + td,
+.history-table th + th {
+  padding-left: var(--space-2);
+}
+
+.history-total {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-sm);
+}
+
+.history-total .num {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.trade-side {
+  font-family: var(--font-num);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.trade-side.buy {
+  color: var(--up);
+}
+
+.trade-side.sell {
+  color: var(--down);
 }
 
 .identifiers {
