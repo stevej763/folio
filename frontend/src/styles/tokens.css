@@ -1,11 +1,27 @@
 /*
- * Design tokens. Stage 2 (options): three directions share every component rule and differ only in
- * these tokens and a few layout rules in directions.css. The direction is chosen by
- * html[data-direction="terminal" | "broadsheet" | "quiet"]; no attribute means "quiet".
- * Light is the default; dark follows prefers-color-scheme.
+ * Design tokens for Folio (the "Terminal" direction). Every colour, size and font used by the
+ * components comes from here.
+ *
+ * Theme: light by default, dark when the system prefers it, unless html[data-theme] says otherwise
+ * (set by the System / Light / Dark toggle, and before first paint by the script in index.html).
+ * The dark palette is written twice below, once per way of turning it on; keep the two in step.
  */
 
 :root {
+  /* Type */
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-num: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --fs-2xs: 10.5px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 14px;
+  --fs-xl: 18px;
+  --fs-figure: 22px;
+  --lh: 1.4;
+  --label-tracking: 0.06em;
+
+  /* Space (4 px grid) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -14,116 +30,17 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  --font-ui: 'Inter Variable', system-ui, sans-serif;
-  --font-display: var(--font-ui);
-  --font-headline: var(--font-ui);
-  --font-num: var(--font-ui);
-  --font-label: var(--font-ui);
-
-  --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs-md: 14px;
-  --fs-lg: 16px;
-  --fs-xl: 22px;
-  --fs-figure: 28px;
-  --lh: 1.45;
-
-  --label-transform: none;
-  --label-tracking: 0;
-  --label-weight: 500;
-  --cell-y: 9px;
-  --cell-x: 10px;
-  --radius: 10px;
-  --radius-sm: 6px;
-  --content-max: 1600px;
-  --panel-padding: var(--space-5);
-  --panel-border: 1px solid var(--border);
-  --panel-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
-
-  /* Quiet, light. */
-  color-scheme: light;
-  --bg: #f5f6f8;
-  --surface: #ffffff;
-  --surface-2: #f0f2f5;
-  --border: #e2e5ea;
-  --border-strong: #c9ced6;
-  --text: #15181d;
-  --text-muted: #59626f;
-  --accent: #2448c4;
-  --accent-text: #ffffff;
-  --link: #2448c4;
-  --up: #0c7343;
-  --down: #c22b26;
-  --flat: var(--text-muted);
-  --focus: #2448c4;
-  --filing: #7a3cb8;
-  --filing-bg: #f2ebfa;
-  --kept: #8a5a00;
-  --kept-bg: #fdf3dc;
-  --warning-text: #7a4d00;
-  --warning-bg: #fff6e0;
-  --warning-border: #f0d9a0;
-  --header-bg: var(--surface);
-  --header-text: var(--text);
-  --header-up: var(--up);
-  --header-down: var(--down);
-  --strip-bg: var(--surface-2);
-  --ticker-bg: var(--surface);
-  --open: #0c7343;
-  --closed: #59626f;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #0f1115;
-    --surface: #161a20;
-    --surface-2: #1c2128;
-    --border: #272d36;
-    --border-strong: #3a424e;
-    --text: #e6e9ee;
-    --text-muted: #9aa3b1;
-    --accent: #8ba6ff;
-    --accent-text: #0f1115;
-    --link: #8ba6ff;
-    --up: #4fc98e;
-    --down: #ff7b73;
-    --focus: #8ba6ff;
-    --filing: #c9a2f5;
-    --filing-bg: #2a2138;
-    --kept: #f0c060;
-    --kept-bg: #33290f;
-    --warning-text: #f3cf7a;
-    --warning-bg: #2d2412;
-    --warning-border: #5a4718;
-    --panel-shadow: none;
-    --open: #4fc98e;
-    --closed: #9aa3b1;
-  }
-}
-
-/* ------------------------------------------------------------------ Terminal: dense, dark-first. */
-:root[data-direction='terminal'] {
-  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
-  --font-headline: 'IBM Plex Sans', system-ui, sans-serif;
-  --font-num: 'IBM Plex Mono', ui-monospace, monospace;
-  --font-label: 'IBM Plex Mono', ui-monospace, monospace;
-  --fs-xs: 11px;
-  --fs-sm: 12px;
-  --fs-md: 13px;
-  --fs-lg: 14px;
-  --fs-xl: 18px;
-  --fs-figure: 22px;
-  --lh: 1.35;
-  --label-transform: uppercase;
-  --label-tracking: 0.06em;
+  /* Shape and layout */
+  --radius: 2px;
   --cell-y: 5px;
   --cell-x: 10px;
-  --radius: 2px;
-  --radius-sm: 2px;
-  --panel-padding: var(--space-3);
-  --panel-shadow: none;
+  --control-h: 28px;
+  --bar-h: 40px;
+  --header-h: 64px;
+  --content-max: 1680px;
 
+  /* Light palette */
+  color-scheme: light;
   --bg: #eef0f2;
   --surface: #ffffff;
   --surface-2: #f3f4f6;
@@ -139,17 +56,75 @@
   --focus: #d98200;
   --filing: #8a4b00;
   --filing-bg: #fff0d6;
+  --kept: #7a5200;
+  --kept-bg: #fdf1d3;
+  --owned: #0b55a8;
+  --owned-bg: #e3eefb;
+  --warning-text: #6e4600;
+  --warning-bg: #fff4dc;
+  --warning-border: #e8c77a;
+  --ok: #08713b;
+  --ok-bg: #e2f4e9;
+  --bad: #be1f28;
+  --bad-bg: #fde6e6;
+  --paused: #8a4b00;
+  --paused-bg: #fff0d6;
+  --off: #525c69;
+  --off-bg: #eceef1;
+  --ticker-bg: #fffaf0;
+
+  /* The header and market strip are dark in both themes. */
   --header-bg: #11151a;
   --header-text: #e8ecf0;
+  --header-muted: #a3adb9;
+  --header-border: #2a323c;
   --header-up: #45d483;
   --header-down: #ff7a7a;
+  --header-accent: #f5a524;
   --strip-bg: #1a2027;
-  --ticker-bg: #fffaf0;
-  --open: #08713b;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #090b0e;
+  --surface: #10141a;
+  --surface-2: #161b22;
+  --border: #232a33;
+  --border-strong: #38414d;
+  --text: #d9dee5;
+  --text-muted: #8f9aa8;
+  --accent: #f5a524;
+  --accent-text: #090b0e;
+  --link: #7fc4ff;
+  --up: #45d483;
+  --down: #ff6a6a;
+  --focus: #f5a524;
+  --filing: #f5a524;
+  --filing-bg: #2b1f08;
+  --kept: #f0c060;
+  --kept-bg: #33290f;
+  --owned: #7fc4ff;
+  --owned-bg: #10273d;
+  --warning-text: #f3cf7a;
+  --warning-bg: #2a2110;
+  --warning-border: #5a4718;
+  --ok: #45d483;
+  --ok-bg: #0f2a1b;
+  --bad: #ff6a6a;
+  --bad-bg: #351515;
+  --paused: #f5a524;
+  --paused-bg: #2b1f08;
+  --off: #8f9aa8;
+  --off-bg: #1a1f26;
+  --ticker-bg: #0c0f13;
+  --header-bg: #10141a;
+  --header-border: #232a33;
+  --strip-bg: #0c0f13;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-direction='terminal'] {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
     --bg: #090b0e;
     --surface: #10141a;
     --surface-2: #161b22;
@@ -165,70 +140,24 @@
     --focus: #f5a524;
     --filing: #f5a524;
     --filing-bg: #2b1f08;
-    --header-bg: #10141a;
-    --header-text: #d9dee5;
-    --strip-bg: #0c0f13;
+    --kept: #f0c060;
+    --kept-bg: #33290f;
+    --owned: #7fc4ff;
+    --owned-bg: #10273d;
+    --warning-text: #f3cf7a;
+    --warning-bg: #2a2110;
+    --warning-border: #5a4718;
+    --ok: #45d483;
+    --ok-bg: #0f2a1b;
+    --bad: #ff6a6a;
+    --bad-bg: #351515;
+    --paused: #f5a524;
+    --paused-bg: #2b1f08;
+    --off: #8f9aa8;
+    --off-bg: #1a1f26;
     --ticker-bg: #0c0f13;
-    --open: #45d483;
-  }
-}
-
-/* ------------------------------------------------------------- Broadsheet: editorial, paper and ink. */
-:root[data-direction='broadsheet'] {
-  --font-ui: 'Inter Variable', system-ui, sans-serif;
-  --font-display: 'Source Serif 4 Variable', Georgia, serif;
-  --font-headline: 'Source Serif 4 Variable', Georgia, serif;
-  --font-num: 'Inter Variable', system-ui, sans-serif;
-  --font-label: 'Inter Variable', system-ui, sans-serif;
-  --fs-md: 14px;
-  --fs-lg: 17px;
-  --fs-xl: 26px;
-  --fs-figure: 34px;
-  --label-transform: uppercase;
-  --label-tracking: 0.08em;
-  --label-weight: 600;
-  --cell-y: 8px;
-  --radius: 0;
-  --radius-sm: 2px;
-  --panel-padding: 0;
-  --panel-border: 0;
-  --panel-shadow: none;
-
-  --bg: #f6f2ea;
-  --surface: #fbf8f2;
-  --surface-2: #efe9de;
-  --border: #dcd3c4;
-  --border-strong: #1d1a16;
-  --text: #1d1a16;
-  --text-muted: #5f574b;
-  --accent: #8b1d1d;
-  --accent-text: #fbf8f2;
-  --link: #1d1a16;
-  --up: #1b6a39;
-  --down: #a3221d;
-  --focus: #8b1d1d;
-  --filing: #8b1d1d;
-  --filing-bg: transparent;
-  --header-bg: var(--bg);
-  --strip-bg: var(--bg);
-  --ticker-bg: var(--bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root[data-direction='broadsheet'] {
-    --bg: #171512;
-    --surface: #1d1a17;
-    --surface-2: #26221d;
-    --border: #3a342c;
-    --border-strong: #e9e2d6;
-    --text: #ebe4d8;
-    --text-muted: #aca293;
-    --accent: #e8907e;
-    --accent-text: #171512;
-    --link: #ebe4d8;
-    --up: #74cf95;
-    --down: #ff8f84;
-    --focus: #e8907e;
-    --filing: #e8907e;
+    --header-bg: #10141a;
+    --header-border: #232a33;
+    --strip-bg: #0c0f13;
   }
 }

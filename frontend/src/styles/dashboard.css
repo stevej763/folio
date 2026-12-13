@@ -1,0 +1,551 @@
+/* Dashboard: news ticker, portfolio summary, holdings table, feed. */
+
+.dashboard {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+/* Wide screens: the holdings stay in view while the feed scrolls. */
+@media (min-width: 1101px) {
+  .panel-holdings {
+    position: sticky;
+    top: calc(var(--header-h) + var(--space-3));
+  }
+}
+
+@media (max-width: 1100px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------------------------------------------------------- News ticker */
+.news-ticker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  background: var(--ticker-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font-num);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+
+.news-ticker.empty {
+  color: var(--text-muted);
+}
+
+.live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding-right: var(--space-3);
+  border-right: 1px solid var(--border);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--up);
+}
+
+.live-indicator.on {
+  color: var(--up);
+}
+
+/* Disconnected: hollow dot and muted label; the strip keeps showing the last items. */
+.live-indicator.off {
+  color: var(--text-muted);
+}
+
+.live-indicator.off .live-dot {
+  background: transparent;
+  border: 1.5px solid var(--text-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-indicator.on .live-dot {
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+}
+
+.news-ticker-viewport {
+  flex: 1;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+
+.news-ticker-track {
+  display: inline-flex;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  animation: ticker-scroll 150s linear infinite;
+}
+
+.news-ticker:hover .news-ticker-track,
+.news-ticker:focus-within .news-ticker-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .news-ticker-track {
+    animation: none;
+  }
+
+  .news-ticker-viewport {
+    overflow-x: auto;
+    mask-image: none;
+  }
+}
+
+@keyframes ticker-scroll {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.ticker-symbol {
+  font-weight: 600;
+}
+
+.ticker-title {
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.ticker-title:hover {
+  text-decoration: underline;
+}
+
+.ticker-item.filing .ticker-title {
+  color: var(--filing);
+  font-weight: 600;
+}
+
+.ticker-age {
+  color: var(--text-muted);
+}
+
+/* RNS / Companies House / SEC badge, in the ticker and the feed. */
+.ticker-source,
+.source-badge {
+  padding: 0 4px;
+  border: 1px solid var(--filing);
+  border-radius: var(--radius);
+  background: var(--filing-bg);
+  color: var(--filing);
+  font-family: var(--font-num);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 15px;
+}
+
+/* ---------------------------------------------------------------- Portfolio summary */
+.portfolio-summary {
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px dashed var(--border);
+}
+
+.summary-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+
+.summary-figure dt {
+  font-family: var(--font-num);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.summary-figure dd {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.summary-value dd {
+  font-size: var(--fs-figure);
+  color: var(--text);
+}
+
+.summary-percent {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.summary-note {
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
+}
+
+/* ---------------------------------------------------------------- Holdings */
+.holdings .cell-company {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.holdings .company-name {
+  font-size: var(--fs-sm);
+}
+
+/* For London rows the listing-currency value repeats the £ value; quieten it. */
+.holdings .same-currency {
+  color: var(--text-muted);
+}
+
+.holdings tbody tr:hover {
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.holdings tfoot th,
+.holdings tfoot .total-row td {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-strong);
+  font-weight: 600;
+}
+
+.holdings tfoot th {
+  font-family: var(--font-num);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+}
+
+.holdings .table-note td {
+  padding-top: var(--space-2);
+  border: 0;
+  font-size: var(--fs-xs);
+}
+
+/* ---------------------------------------------------------------- Feed */
+.feed-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-selects,
+.filter-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.filter-selects select {
+  max-width: 200px;
+}
+
+/* A checkbox styled as a toggle chip; the real checkbox stays visible and focusable. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  font-family: var(--font-num);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
+}
+
+.chip:hover {
+  border-color: var(--text-muted);
+}
+
+.chip:has(input:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.filter-search {
+  flex: 1;
+  min-width: 160px;
+}
+
+.feed-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px var(--space-3);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.feed-item > * {
+  grid-column: 1 / -1;
+}
+
+.feed-item > .feed-meta {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.feed-item > .feed-actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.feed-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-family: var(--font-num);
+  font-size: var(--fs-xs);
+}
+
+.feed-symbol {
+  color: var(--text);
+}
+
+.feed-source {
+  font-family: var(--font-ui);
+}
+
+.feed-title {
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.feed-title:hover {
+  text-decoration: underline;
+}
+
+.feed-title:visited {
+  color: var(--text-muted);
+}
+
+.feed-item.filing .feed-title {
+  color: var(--filing);
+  font-weight: 600;
+}
+
+.feed-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+
+/* Routine filings (buybacks, voting rights): only shown on request, and clearly secondary. */
+.feed-item.noisy {
+  padding: 3px 0;
+}
+
+.feed-item.noisy .feed-title {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+.feed-item.noisy .source-badge {
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.feed-actions {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--space-1);
+}
+
+.feed-actions button {
+  min-height: 20px;
+  padding: 0 6px;
+  border-color: var(--border);
+  color: var(--text-muted);
+  font-family: var(--font-num);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.feed-actions button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+/* A kept article shows its marker all the time. */
+.feed-actions .action-keep[aria-pressed='true'] {
+  border-color: var(--kept);
+  background: var(--kept-bg);
+  color: var(--kept);
+}
+
+/* Desktop: actions appear on hover or keyboard focus. */
+@media (hover: hover) {
+  .feed-actions button {
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+
+  .feed-item:hover .feed-actions button,
+  .feed-item:focus-within .feed-actions button,
+  .feed-actions .action-keep[aria-pressed='true'] {
+    opacity: 1;
+  }
+}
+
+/* Touch: always visible, under the item, with bigger targets. */
+@media (hover: none) {
+  .feed-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feed-item > .feed-actions {
+    grid-column: 1;
+    grid-row: auto;
+    justify-content: flex-start;
+    margin-top: var(--space-1);
+  }
+
+  .feed-actions button {
+    min-height: 32px;
+    padding: 0 var(--space-3);
+  }
+}
+
+.load-more {
+  width: 100%;
+  margin-top: var(--space-3);
+}
+
+/* ---------------------------------------------------------------- Phone */
+@media (max-width: 720px) {
+  .panel {
+    padding: var(--space-2);
+  }
+
+  .panel-title {
+    margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-2);
+    padding: 6px var(--space-2);
+  }
+
+  /* Holdings: one card per row, symbol first, then labelled figures in three columns. */
+  .holdings thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .holdings,
+  .holdings tbody,
+  .holdings tfoot {
+    display: block;
+  }
+
+  .holdings tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px var(--space-3);
+    padding: var(--space-2) var(--space-1);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .holdings td,
+  .holdings th,
+  .holdings tfoot th,
+  .holdings tfoot .total-row td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .holdings td.num {
+    text-align: left;
+  }
+
+  .holdings td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 500;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .holdings .cell-company,
+  .holdings .total-row th,
+  .holdings .table-note td {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .holdings .col-native.same-currency {
+    display: none;
+  }
+
+  .holdings .total-row {
+    border-top: 1px solid var(--border-strong);
+  }
+
+  .filter-selects select {
+    flex: 1;
+    max-width: none;
+  }
+
+  .summary-figures {
+    gap: var(--space-2) var(--space-5);
+  }
+}
