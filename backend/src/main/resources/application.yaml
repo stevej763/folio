@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:../.env[.properties],optional:file:.env[.properties]
   application:
     name: news-tracker
   threads:
@@ -8,6 +10,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/newstracker}
     username: ${DB_USER:newstracker}
     password: ${DB_PASSWORD:newstracker}
+  mvc:
+    problemdetails:
+      enabled: true
   jpa:
     open-in-view: false
     hibernate:
@@ -26,12 +31,12 @@ app:
     finnhub:
       api-key: ${FINNHUB_API_KEY:}
       base-url: https://finnhub.io/api/v1
-    marketaux:
-      api-key: ${MARKETAUX_API_KEY:}
-      base-url: https://api.marketaux.com/v1
-    polygon:
-      api-key: ${POLYGON_API_KEY:}
-      base-url: https://api.polygon.io
-    edgar:
+      requests-per-minute: 50   # free tier allows 60
+    sec:
       user-agent: ${EDGAR_USER_AGENT:NewsTracker contact@example.com}
-      base-url: https://data.sec.gov
+      data-base-url: https://data.sec.gov
+      www-base-url: https://www.sec.gov
+      requests-per-second: 5    # SEC allows 10
+  ingest:
+    enabled: ${INGEST_ENABLED:true}
+    backfill-days: 7
