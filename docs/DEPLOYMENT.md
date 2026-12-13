@@ -152,6 +152,6 @@ pg_dump -Fc -h db-host -U newstracker newstracker > /backups/newstracker-$(date 
 | `COMPANIES_HOUSE_API_KEY` | – | Companies House filings for UK companies. Must be a key for the **Live** environment (a sandbox key gets 401). |
 | `MARKETAUX_API_KEY` | – | Optional. Marketaux news with per-company sentiment. Free plan: 25 requests/day, 3 articles each, so it polls hourly with all companies in one request. |
 | `GUARDIAN_API_KEY` | – | Optional. Guardian articles searched by company name (free developer key, non-commercial use: 500 calls/day). |
-| `EDGAR_USER_AGENT` | – | Contact string the SEC requires (US filings). |
+| `EDGAR_USER_AGENT` | `NewsTracker contact@example.com` | Contact string the SEC requires for US filings and the US ticker list. Set a real email: the SEC may block the placeholder. |
 
 After five failed logins from one address, logins from it are refused for 15 minutes.
