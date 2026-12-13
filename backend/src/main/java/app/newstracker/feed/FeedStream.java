@@ -25,8 +25,8 @@ public class FeedStream {
 
     private static final Logger log = LoggerFactory.getLogger(FeedStream.class);
     private static final Duration TIMEOUT = Duration.ofMinutes(30);
-    /** Same threshold the dashboard uses by default, so the ticker does not show weak matches. */
-    static final float LIVE_MIN_RELEVANCE = 0.3f;
+    /** Same threshold the feed uses by default: the article names the company. */
+    static final float LIVE_MIN_RELEVANCE = 0.6f;
 
     private final FeedService feed;
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();

@@ -5,12 +5,14 @@ import java.time.Instant;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import app.newstracker.market.Market;
 import app.newstracker.watchlist.WatchlistStatus;
 
 /**
  * Feed filters. {@code cursor} is the opaque {@code nextCursor} from the previous page.
  */
 public record FeedQuery(WatchlistStatus status,
+                        Market market,
                         String symbol,
                         Include include,
                         boolean includeNoisy,

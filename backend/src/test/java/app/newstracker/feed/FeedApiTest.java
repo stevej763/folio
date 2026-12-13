@@ -76,6 +76,7 @@ class FeedApiTest extends IntegrationTest {
     void filters() throws Exception {
         assertThat(keys(feed("status=OWNED"))).containsExactly("news-1", "filing-1");
         assertThat(keys(feed("symbol=aapl"))).containsExactly("news-2", "filing-3");
+        assertThat(keys(feed("market=UK"))).containsExactly("news-1", "filing-1");
         assertThat(keys(feed("include=FILINGS&includeNoisy=true"))).containsExactly("filing-1", "filing-2", "filing-3");
         assertThat(keys(feed("minRelevance=0"))).contains("news-3");
         assertThat(keys(feed("q=tower"))).containsExactly("news-1");

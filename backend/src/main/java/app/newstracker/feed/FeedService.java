@@ -61,7 +61,7 @@ public class FeedService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return news(new FeedQuery(null, null, Include.NEWS, false, minRelevance, null, null, ids.size()), ids);
+        return news(new FeedQuery(null, null, null, Include.NEWS, false, minRelevance, null, null, ids.size()), ids);
     }
 
     /** Specific filings (noisy ones excluded), for pushing to live clients. */
@@ -69,7 +69,7 @@ public class FeedService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return filings(new FeedQuery(null, null, Include.FILINGS, false, 0, null, null, ids.size()), ids);
+        return filings(new FeedQuery(null, null, null, Include.FILINGS, false, 0, null, null, ids.size()), ids);
     }
 
     private List<FeedItem> news(FeedQuery q, Collection<Long> ids) {
@@ -151,6 +151,10 @@ public class FeedService {
         if (q.status() != null) {
             where.append(" and w.status = :status");
             p.addValue("status", q.status().name());
+        }
+        if (q.market() != null) {
+            where.append(" and c.market = :market");
+            p.addValue("market", q.market().name());
         }
         if (q.symbol() != null) {
             where.append(" and c.symbol = :symbol");

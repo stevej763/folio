@@ -1,8 +1,12 @@
+import { AddCompanyForm } from '../components/AddCompanyForm'
+import { WatchlistTable } from '../components/WatchlistTable'
+
 export function WatchlistPage() {
   return (
-    <section>
+    <div className="watchlist-page">
       <h1>Watchlist</h1>
-      <p>Owned and watched companies will appear here.</p>
-    </section>
+      <AddCompanyForm />
+      <WatchlistTable />
+    </div>
   )
 }

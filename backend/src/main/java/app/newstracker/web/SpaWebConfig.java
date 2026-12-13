@@ -11,8 +11,8 @@ import org.springframework.web.servlet.resource.PathResourceResolver;
 
 /**
  * Serves the bundled frontend from classpath:/static and falls back to index.html
- * for client-side routes (e.g. /watchlist), so deep links and refreshes work.
- * API and actuator paths are never rewritten.
+ * for client-side routes (e.g. /watchlist, /company/VOD.L), so deep links and refreshes work.
+ * API, actuator and built-asset paths are never rewritten, so those still 404 when missing.
  */
 @Configuration
 public class SpaWebConfig implements WebMvcConfigurer {
@@ -31,7 +31,7 @@ public class SpaWebConfig implements WebMvcConfigurer {
                         if (requested.exists() && requested.isReadable()) {
                             return requested;
                         }
-                        if (isBackendPath(resourcePath) || resourcePath.contains(".") || !INDEX.exists()) {
+                        if (isBackendPath(resourcePath) || resourcePath.startsWith("assets/") || !INDEX.exists()) {
                             return null;
                         }
                         return INDEX;

@@ -8,6 +8,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import app.newstracker.feed.FeedQuery.Cursor;
 import app.newstracker.feed.FeedQuery.Include;
+import app.newstracker.market.Market;
 import app.newstracker.market.Symbols;
 import app.newstracker.watchlist.WatchlistStatus;
 
@@ -27,18 +28,21 @@ public class FeedController {
 
     /**
      * Newest first. {@code include}: ALL, NEWS or FILINGS. Routine filings (buyback notices etc.) are
-     * hidden unless {@code includeNoisy}. Text search ({@code q}) covers news only.
+     * hidden unless {@code includeNoisy}. Text search ({@code q}) covers news only. The default
+     * {@code minRelevance} keeps articles that name the company; 0.5 adds items a provider merely
+     * tagged with it, 0.3 adds summary-only mentions.
      */
     @GetMapping
     public FeedService.Page feed(@RequestParam(required = false) WatchlistStatus status,
+                                 @RequestParam(required = false) Market market,
                                  @RequestParam(required = false) String symbol,
                                  @RequestParam(defaultValue = "ALL") Include include,
                                  @RequestParam(defaultValue = "false") boolean includeNoisy,
-                                 @RequestParam(defaultValue = "0.3") float minRelevance,
+                                 @RequestParam(defaultValue = "0.6") float minRelevance,
                                  @RequestParam(required = false) String q,
                                  @RequestParam(required = false) String cursor,
                                  @RequestParam(defaultValue = "30") int limit) {
-        return feed.feed(new FeedQuery(status, symbol == null ? null : Symbols.parse(symbol).symbol(), include,
+        return feed.feed(new FeedQuery(status, market, symbol == null ? null : Symbols.parse(symbol).symbol(), include,
                 includeNoisy, minRelevance, q, Cursor.decode(cursor), Math.clamp(limit, 1, MAX_LIMIT)));
     }
 
