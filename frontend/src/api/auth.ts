@@ -44,10 +44,21 @@ export function useMe() {
   })
 }
 
+/**
+ * The server issues the XSRF-TOKEN cookie on any response, and deletes it on sign-out. If there is
+ * none yet (e.g. straight after signing out), ask for one before a request that needs it.
+ */
+async function ensureCsrfCookie() {
+  if (Object.keys(csrfHeader()).length === 0) {
+    await fetch('/api/auth/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+  }
+}
+
 export function useLogin() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async ({ username, password }: { username: string; password: string }) => {
+      await ensureCsrfCookie()
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         credentials: 'same-origin',
@@ -81,9 +92,11 @@ export function useLogout() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: () => apiSend<void>('POST', '/api/auth/logout'),
-    onSuccess: () => {
+    // Asking who is signed in shows the login page (401) and also gets a fresh CSRF cookie, which
+    // sign-out deleted and the next sign-in needs.
+    onSuccess: async () => {
       discardSessionData(client)
-      client.setQueryData(ME, null)
+      await client.refetchQueries({ queryKey: ME })
     },
   })
 }

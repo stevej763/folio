@@ -40,3 +40,9 @@ provide Postgres and a TLS reverse proxy; the app runs as one container with a s
 
 - Backend: `cd backend && ./gradlew test` (uses Testcontainers, so Docker must be running).
 - Frontend: `cd frontend && npm test`.
+- Browser smoke tests (Playwright, real app in Docker): `cd frontend && npx playwright install chromium`
+  once, then `npm run e2e`. This builds the production image, starts it with its own throwaway
+  database on port 8093 (`compose.e2e.yaml`, no API keys), seeds known data, runs the first sign-in,
+  dashboard, keep/block, status, watchlist and sign-out flows in Chromium, and tears everything
+  down. `E2E_KEEP=1` leaves the stack running; `E2E_REUSE=1` reruns against it without rebuilding.
+  Failures leave a screenshot and trace in `frontend/test-results/`.

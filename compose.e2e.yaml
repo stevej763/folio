@@ -1,0 +1,38 @@
+# Browser smoke tests: the production image with its own throwaway database, on port 8093.
+# Started and stopped by `npm run e2e` in frontend/ (see frontend/e2e/). Reads no .env: no API keys,
+# no background fetching, so the tests only see the data they seed.
+name: newstracker-e2e
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: newstracker
+      POSTGRES_USER: newstracker
+      POSTGRES_PASSWORD: newstracker
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U newstracker -d newstracker']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/newstracker
+      DB_USER: newstracker
+      DB_PASSWORD: newstracker
+      APP_USERNAME: e2e-user
+      APP_DEFAULT_PASSWORD: e2e-first-login
+      SESSION_COOKIE_SECURE: "false"
+      INGEST_ENABLED: "false"
+    ports:
+      - "${E2E_PORT:-8093}:8080"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 3s
+      timeout: 5s
+      retries: 40

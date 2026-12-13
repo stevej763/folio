@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record AppProperties(Providers providers, Ingest ingest, MarketData market, List<FeedDef> feeds) {
 
     public record Providers(Finnhub finnhub, Sec sec, Yahoo yahoo, Gleif gleif, Frankfurter frankfurter, Rss rss,
-                            Fca fca, CompaniesHouse companiesHouse) {
+                            Fca fca, CompaniesHouse companiesHouse, Marketaux marketaux, Guardian guardian) {
     }
 
     public record Finnhub(String apiKey, String baseUrl, int requestsPerMinute) {
@@ -44,6 +44,22 @@ public record AppProperties(Providers providers, Ingest ingest, MarketData marke
 
     /** Companies House public data API (free key, 600 requests per 5 minutes). */
     public record CompaniesHouse(String apiKey, String baseUrl, String documentBaseUrl) {
+
+        public boolean configured() {
+            return apiKey != null && !apiKey.isBlank();
+        }
+    }
+
+    /** Marketaux news API: entity-tagged articles with per-company sentiment. Free plan: 25 requests/day. */
+    public record Marketaux(String apiKey, String baseUrl, int articlesPerRequest) {
+
+        public boolean configured() {
+            return apiKey != null && !apiKey.isBlank();
+        }
+    }
+
+    /** Guardian Open Platform content search. Free developer key: 1 call/second, 500/day, non-commercial. */
+    public record Guardian(String apiKey, String baseUrl, int namesPerQuery) {
 
         public boolean configured() {
             return apiKey != null && !apiKey.isBlank();

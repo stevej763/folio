@@ -146,7 +146,7 @@ public class IngestService {
         Counter counter = new Counter(provider.name());
         counter.targets = 1;
         attempt(provider.name(), null, "all", backfill, counter,
-                since -> counter.add(articleStore.store(provider.fetchAll(since), tracked)));
+                since -> counter.add(articleStore.store(provider.fetchAll(since, tracked), tracked)));
         return Optional.of(counter.finish());
     }
 

@@ -149,7 +149,9 @@ pg_dump -Fc -h db-host -U newstracker newstracker > /backups/newstracker-$(date 
 | `INGEST_ENABLED` | `true` | Background fetching of news and filings. |
 | `ARTICLE_RETENTION_MONTHS` | `6` | Articles older than this are deleted nightly (03:30 London) unless marked *Keep*. Filings are kept. |
 | `FINNHUB_API_KEY` | – | Symbol search (all markets); news and quotes for US companies. |
-| `COMPANIES_HOUSE_API_KEY` | – | Companies House filings for UK companies. |
+| `COMPANIES_HOUSE_API_KEY` | – | Companies House filings for UK companies. Must be a key for the **Live** environment (a sandbox key gets 401). |
+| `MARKETAUX_API_KEY` | – | Optional. Marketaux news with per-company sentiment. Free plan: 25 requests/day, 3 articles each, so it polls hourly with all companies in one request. |
+| `GUARDIAN_API_KEY` | – | Optional. Guardian articles searched by company name (free developer key, non-commercial use: 500 calls/day). |
 | `EDGAR_USER_AGENT` | – | Contact string the SEC requires (US filings). |
 
 After five failed logins from one address, logins from it are refused for 15 minutes.
