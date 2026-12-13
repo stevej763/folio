@@ -7,12 +7,24 @@ import { UserMenu } from './UserMenu'
 
 /**
  * A fake server: tracks whether there is a session and whether the permanent password has been set,
- * and answers /api/auth/* like the backend does.
+ * and answers /api/auth/* like the backend does, including CSRF: every response (re)issues the
+ * XSRF-TOKEN cookie, sign-out deletes it, and POSTs without the matching header are refused (403).
  */
 function fakeServer() {
   const state = { signedIn: false, passwordSet: false }
+  const TOKEN = 'csrf-123'
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
+    const headers = new Headers(init?.headers)
+    if (method === 'POST' && headers.get('X-XSRF-TOKEN') !== TOKEN) {
+      return new Response(null, { status: 403 })
+    }
+    if (url === '/api/auth/logout' && method === 'POST') {
+      state.signedIn = false
+      document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+      return new Response(null, { status: 204 })
+    }
+    document.cookie = `XSRF-TOKEN=${TOKEN}; path=/`
     if (url === '/api/auth/me') {
       return state.signedIn
         ? new Response(JSON.stringify({ username: 'stevej', passwordChangeRequired: !state.passwordSet }), { status: 200 })
@@ -27,10 +39,6 @@ function fakeServer() {
     if (url === '/api/auth/password' && method === 'POST') {
       state.passwordSet = true
       return new Response(JSON.stringify({ username: 'stevej', passwordChangeRequired: false }), { status: 200 })
-    }
-    if (url === '/api/auth/logout' && method === 'POST') {
-      state.signedIn = false
-      return new Response(null, { status: 204 })
     }
     return new Response('[]', { status: 200 })
   })
@@ -82,12 +90,25 @@ describe('first sign-in flow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Wrong username or password')
   })
 
-  it('signing out returns to the login page', async () => {
+  it('signing out returns to the login page, and signing straight back in works', async () => {
     const state = fakeServer()
     state.signedIn = true
     state.passwordSet = true
     renderApp()
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+
+    // Sign-out deleted the CSRF cookie; signing in again must still be accepted.
+    await signIn('stevej', 'first-login-key')
+    expect(await screen.findByText('Dashboard content')).toBeInTheDocument()
+  })
+
+  it('signs in even when the page has no CSRF cookie yet', async () => {
+    fakeServer()
+    renderApp()
+    await screen.findByLabelText('Username')
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+    await signIn('stevej', 'first-login-key')
+    expect(await screen.findByRole('heading', { name: 'Choose your password' })).toBeInTheDocument()
   })
 })

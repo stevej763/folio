@@ -15,5 +15,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Browser smoke tests are run by Playwright (npm run e2e), not Vitest.
+    exclude: ['e2e/**', 'node_modules/**'],
   },
 })
