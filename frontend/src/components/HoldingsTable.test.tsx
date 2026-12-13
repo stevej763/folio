@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Portfolio } from '../api/types'
 import { HoldingsTable } from './HoldingsTable'
+import { PortfolioSummary } from './PortfolioSummary'
 
 const portfolio: Portfolio = {
   holdings: [
@@ -27,6 +28,22 @@ afterEach(() => {
 })
 
 describe('HoldingsTable', () => {
+  it('shows skeleton placeholders while the portfolio is loading', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PortfolioSummary />
+          <HoldingsTable />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading holdings…')
+    expect(document.querySelector('.holdings-skeleton tbody')?.children).toHaveLength(3)
+    expect(document.querySelectorAll('.summary-skeleton .skeleton')).toHaveLength(3)
+  })
+
   it('shows pence prices, native values and pound totals', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })))
     render(

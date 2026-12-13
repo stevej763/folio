@@ -6,9 +6,23 @@ import { BrokerSyncBar } from './BrokerSyncBar'
 
 /** The headline numbers above the holdings: what it's worth, how it moved today, and the gain overall. */
 export function PortfolioSummary() {
-  const { data } = usePortfolio()
+  const { data, isPending } = usePortfolio()
   const broker = useTrading212Status().data
   const brokerConfigured = broker?.configured === true
+  if (isPending) {
+    return (
+      <div className="portfolio-summary" aria-hidden="true">
+        <dl className="summary-figures summary-skeleton">
+          {['Value', 'Today', 'Total gain'].map((label) => (
+            <div className="summary-figure" key={label}>
+              <dt>{label}</dt>
+              <dd><span className="skeleton skeleton-summary" /></dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    )
+  }
   if (!data) return null
   if (data.holdings.length === 0) {
     // Nothing held yet: with Trading 212 set up, still show when it last synced.

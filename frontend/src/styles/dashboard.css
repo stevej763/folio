@@ -245,6 +245,36 @@
   font-weight: 600;
 }
 
+.skeleton {
+  display: inline-block;
+  height: 0.9em;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--text-muted) 18%, var(--surface));
+}
+
+.skeleton-short {
+  width: 3.5em;
+}
+
+.skeleton-medium {
+  width: 5em;
+}
+
+.skeleton-long {
+  width: 8em;
+}
+
+.skeleton-summary {
+  width: 5.5em;
+  height: 1em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+}
+
 .summary-value dd {
   font-size: var(--fs-figure);
   color: var(--text);
