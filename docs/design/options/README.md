@@ -1,5 +1,10 @@
 # Visual direction options
 
+> **Decision (13 Dec 2026):** Terminal, named **Folio**. See [../design.md](../design.md). The three-direction
+> stylesheet these screenshots came from was replaced by the single Terminal token layer, so they can't be
+> re-rendered from the current code; the commit "Add design token layer and three visual direction options"
+> has it.
+
 Every screenshot is the real app in mock mode (`npm run dev:mock`), rendered at 1440×900 (dashboard and
 login) and 375 px wide (phone, 2× scale), in Chromium. All three directions use the same components and
 markup. They differ only in design tokens (`frontend/src/styles/tokens.css`) and a few layout rules
