@@ -1,0 +1,380 @@
+/**
+ * The mock API: in-memory state and request handling, independent of any HTTP server so the rules are
+ * easy to follow. The Vite plugin (plugin.ts) feeds requests in and writes the responses out.
+ */
+import type {
+  BlockedPublisher,
+  FeedItem,
+  Holding,
+  Portfolio,
+  ProviderInfo,
+  Storage,
+  WatchlistItem,
+  WatchlistItemInput,
+} from '../api/types.ts'
+import {
+  buildBlocked,
+  buildCursors,
+  buildFeed,
+  buildIndices,
+  buildProviders,
+  buildQuotes,
+  buildWatchlist,
+  findCompany,
+  FX_DATE_DAYS_AGO,
+  GBP_USD,
+  searchCatalogue,
+} from './fixtures.ts'
+import { iso, londonAt, minutesAgo } from './time.ts'
+
+/** How the signed-in state starts: chosen with ?auth=… (see the README). */
+export type AuthMode = 'signed-in' | 'signed-out' | 'first-run'
+
+/** Per-browser scenario, chosen with ?mock=… and kept in a cookie. */
+export interface Scenario {
+  /**
+   * empty: no watchlist, feed or market data. error: data endpoints fail (500). partial: a holding has
+   * no price, so totals are partial. down: every request fails, as if the server can't be reached.
+   */
+  data: 'normal' | 'empty' | 'error' | 'partial' | 'down'
+  /** Delay every API response, to see loading states. */
+  slow: boolean
+  /** Refuse the live stream, to see the disconnected ticker. */
+  offline: boolean
+}
+
+export const DEFAULT_SCENARIO: Scenario = { data: 'normal', slow: false, offline: false }
+
+export interface MockResponse {
+  status: number
+  body?: unknown
+}
+
+const json = (body: unknown, status = 200): MockResponse => ({ status, body })
+const problem = (status: number, detail: string): MockResponse => ({ status, body: { status, detail } })
+const noContent: MockResponse = { status: 204 }
+
+export const MOCK_USERNAME = 'steve'
+/** The .env default password: signs in only until a permanent password is chosen (first-run mode). */
+export const MOCK_DEFAULT_PASSWORD = 'default-password'
+/** The permanent password in signed-in and signed-out modes. */
+export const MOCK_PASSWORD = 'mock-password'
+const MAX_FAILED_LOGINS = 5
+
+export class MockApi {
+  private now = new Date()
+  private watchlist: WatchlistItem[] = []
+  private feed: FeedItem[] = []
+  private blocked: BlockedPublisher[] = []
+  private providers: ProviderInfo[] = []
+  private cursors = buildCursors(this.now)
+  private nextWatchlistId = 100
+  private nextBlockedId = 100
+  private signedInState = true
+  /** null until a permanent password is chosen: only the default password signs in. */
+  private password: string | null = MOCK_PASSWORD
+  private failedLogins = 0
+
+  constructor(auth: AuthMode = 'signed-in') {
+    this.reset(auth)
+  }
+
+  /** Back to the starting data, with fresh times. */
+  reset(auth: AuthMode) {
+    this.now = new Date()
+    this.watchlist = buildWatchlist(this.now)
+    this.feed = buildFeed(this.now)
+    this.blocked = buildBlocked(this.now)
+    this.providers = buildProviders(this.now)
+    this.cursors = buildCursors(this.now)
+    this.failedLogins = 0
+    this.password = auth === 'first-run' ? null : MOCK_PASSWORD
+    this.signedInState = auth !== 'signed-out'
+  }
+
+  /** A new item from the live stream: it is stored, so the feed shows it after its refresh too. */
+  addLiveItem(item: FeedItem) {
+    this.feed.unshift(item)
+  }
+
+  /** Whether the stream should push this item (it must match the default feed: relevant, not routine, not blocked). */
+  isTickerWorthy(item: FeedItem): boolean {
+    return !item.noisy && !this.isBlocked(item) && this.watchedSymbols().has(item.companies[0]?.symbol ?? '')
+  }
+
+  /** Signed in with full access (not just to choose a password): the live stream needs this. */
+  get signedIn() {
+    return this.signedInState && this.password !== null
+  }
+
+  handle(method: string, url: URL, body: unknown, scenario: Scenario): MockResponse {
+    const path = url.pathname
+    if (scenario.data === 'down') return problem(503, 'Service Unavailable')
+    if (path.startsWith('/api/auth/')) return this.auth(method, path, body)
+    if (!this.signedIn) return problem(401, 'Unauthorized')
+    if (scenario.data === 'error') return problem(500, 'Mock server error (scenario "error")')
+    return this.data(method, path, url.searchParams, body, scenario)
+  }
+
+  private auth(method: string, path: string, body: unknown): MockResponse {
+    const me = () => ({ username: MOCK_USERNAME, passwordChangeRequired: this.password === null })
+    if (path === '/api/auth/me' && method === 'GET') {
+      return this.signedInState ? json(me()) : { status: 401 }
+    }
+    if (path === '/api/auth/login' && method === 'POST') {
+      if (this.failedLogins >= MAX_FAILED_LOGINS) return { status: 429 }
+      const form = body as URLSearchParams
+      const expected = this.password ?? MOCK_DEFAULT_PASSWORD
+      if (form.get('username') === MOCK_USERNAME && form.get('password') === expected) {
+        this.failedLogins = 0
+        this.signedInState = true
+        return noContent
+      }
+      this.failedLogins++
+      return { status: 401 }
+    }
+    if (path === '/api/auth/password' && method === 'POST') {
+      if (!this.signedInState) return { status: 401 }
+      const change = body as { currentPassword: string; newPassword: string }
+      if (change.currentPassword !== (this.password ?? MOCK_DEFAULT_PASSWORD)) {
+        return problem(400, 'Current password is wrong.')
+      }
+      if ((change.newPassword ?? '').length < 10) return problem(400, 'The new password must be at least 10 characters.')
+      this.password = change.newPassword
+      return json(me())
+    }
+    if (path === '/api/auth/logout' && method === 'POST') {
+      this.signedInState = false
+      return noContent
+    }
+    return problem(404, 'Not found')
+  }
+
+  private data(method: string, path: string, params: URLSearchParams, body: unknown, scenario: Scenario): MockResponse {
+    const empty = scenario.data === 'empty'
+    const route = `${method} ${path}`
+    let m: RegExpMatchArray | null
+
+    if (route === 'GET /api/watchlist') return json(empty ? [] : this.watchlist)
+    if (route === 'POST /api/watchlist') return this.addToWatchlist(body as WatchlistItemInput & { symbol: string })
+    if ((m = path.match(/^\/api\/watchlist\/(\d+)$/))) {
+      const id = Number(m[1])
+      if (method === 'PUT') return this.updateWatchlist(id, body as WatchlistItemInput)
+      if (method === 'DELETE') {
+        this.watchlist = this.watchlist.filter((w) => w.id !== id)
+        return noContent
+      }
+    }
+
+    if (route === 'GET /api/companies/search') return json(searchCatalogue(params.get('q') ?? ''))
+    if ((m = path.match(/^\/api\/companies\/([^/]+)$/)) && method === 'GET') {
+      const company = findCompany(decodeURIComponent(m[1]))
+      return company ? json(company) : problem(404, `Unknown company: ${decodeURIComponent(m[1])}`)
+    }
+
+    if (route === 'GET /api/quotes') {
+      const all = buildQuotes(this.now)
+      const wanted = (params.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase())
+      return json(Object.fromEntries(wanted.filter((s) => all[s]).map((s) => [s, all[s]])))
+    }
+    if (route === 'GET /api/portfolio') return json(this.portfolio(empty, scenario.data === 'partial'))
+    if (route === 'GET /api/market/indices') return json(empty ? [] : buildIndices(new Date()))
+
+    if (route === 'GET /api/feed') return json(empty ? { items: [], nextCursor: null } : this.feedPage(params))
+    if ((m = path.match(/^\/api\/articles\/(\d+)\/keep$/))) {
+      const article = this.feed.find((f) => f.kind === 'NEWS' && f.id === Number(m![1]))
+      if (!article) return problem(404, 'No such article')
+      if (method === 'PUT') article.kept = true
+      else if (method === 'DELETE') article.kept = false
+      return noContent
+    }
+
+    if (route === 'GET /api/admin/ingest/status') return json({ providers: this.providers, cursors: this.cursors })
+    if (route === 'POST /api/admin/ingest/run') return this.runProvider(params.get('provider') ?? '')
+    if (route === 'GET /api/admin/storage') return json(this.storage())
+    if (route === 'GET /api/admin/blocked-publishers') return json(this.blocked)
+    if (route === 'POST /api/admin/blocked-publishers') {
+      const name = String((body as { name?: string })?.name ?? '').trim()
+      if (!name) return problem(400, 'A publisher name is required.')
+      const existing = this.blocked.find((b) => b.name.toLowerCase() === name.toLowerCase())
+      if (existing) return json(existing, 201)
+      const added = { id: this.nextBlockedId++, name, blockedAt: new Date().toISOString() }
+      this.blocked.push(added)
+      return json(added, 201)
+    }
+    if ((m = path.match(/^\/api\/admin\/blocked-publishers\/(\d+)$/)) && method === 'DELETE') {
+      this.blocked = this.blocked.filter((b) => b.id !== Number(m![1]))
+      return noContent
+    }
+
+    return problem(404, `No mock for ${route}`)
+  }
+
+  private addToWatchlist(input: WatchlistItemInput & { symbol: string }): MockResponse {
+    const company = findCompany(input.symbol)
+    if (!company) return problem(404, `Unknown company: ${input.symbol}`)
+    if (this.watchlist.some((w) => w.company.symbol === company.symbol)) {
+      return problem(409, `${company.symbol} is already on your watchlist.`)
+    }
+    const item: WatchlistItem = {
+      id: this.nextWatchlistId++,
+      status: input.status,
+      shares: input.shares,
+      costBasis: input.costBasis,
+      costBasisCurrency: input.costBasisCurrency,
+      notes: input.notes,
+      addedAt: new Date().toISOString(),
+      company,
+    }
+    this.watchlist.push(item)
+    return json(item, 201)
+  }
+
+  private updateWatchlist(id: number, input: WatchlistItemInput): MockResponse {
+    const item = this.watchlist.find((w) => w.id === id)
+    if (!item) return problem(404, 'No such watchlist item')
+    Object.assign(item, input)
+    return json(item)
+  }
+
+  private watchedSymbols(): Set<string> {
+    return new Set(this.watchlist.map((w) => w.company.symbol))
+  }
+
+  private isBlocked(item: FeedItem): boolean {
+    return item.kind === 'NEWS' && this.blocked.some((b) => b.name.toLowerCase() === (item.source ?? '').toLowerCase())
+  }
+
+  /** Mirrors FeedController/FeedService: filters, then newest-first keyset paging (the cursor is an offset here). */
+  private feedPage(params: URLSearchParams) {
+    const status = params.get('status')
+    const market = params.get('market')
+    const symbol = params.get('symbol')?.toUpperCase()
+    const include = params.get('include') ?? 'ALL'
+    const includeNoisy = params.get('includeNoisy') === 'true'
+    const keptOnly = params.get('keptOnly') === 'true'
+    const minRelevance = Number(params.get('minRelevance') ?? 0.6)
+    const q = params.get('q')?.trim().toLowerCase()
+    const limit = Math.min(Math.max(Number(params.get('limit') ?? 30), 1), 100)
+    const offset = Number(params.get('cursor') ? atob(params.get('cursor')!) : 0)
+
+    const bySymbol = new Map(this.watchlist.map((w) => [w.company.symbol, w]))
+    const matches = (item: FeedItem) => {
+      // Text search and "kept only" cover news only, as on the server.
+      if (item.kind === 'FILING' && (include === 'NEWS' || q || keptOnly)) return false
+      if (item.kind === 'NEWS' && include === 'FILINGS') return false
+      if (item.noisy && !includeNoisy) return false
+      if (this.isBlocked(item)) return false
+      if (keptOnly && !item.kept) return false
+      if (q && !`${item.title} ${item.summary ?? ''}`.toLowerCase().includes(q)) return false
+      return item.companies.some((c) => {
+        const watched = bySymbol.get(c.symbol)
+        if (!watched) return false
+        if (symbol && c.symbol !== symbol) return false
+        if (status && watched.status !== status) return false
+        if (market && watched.company.market !== market) return false
+        return item.kind === 'FILING' || keptOnly || (c.relevance ?? 0) >= minRelevance
+      })
+    }
+    const all = this.feed.filter(matches)
+    const items = all.slice(offset, offset + limit)
+    const next = offset + limit < all.length ? btoa(String(offset + limit)) : null
+    return { items, nextCursor: next }
+  }
+
+  private portfolio(empty: boolean, partial: boolean): Portfolio {
+    const quotes = buildQuotes(this.now)
+    const owned = empty ? [] : this.watchlist.filter((w) => w.status === 'OWNED' && w.shares)
+    const holdings: Holding[] = owned.map((w) => {
+      const c = w.company
+      const quote = partial && c.symbol === 'LLOY.L' ? undefined : quotes[c.symbol]
+      const shares = w.shares!
+      const uk = c.market === 'UK'
+      const currency = uk ? 'GBP' : 'USD'
+      // Price per share in the listing's major currency (pounds for London).
+      const major = quote ? (uk ? quote.price / 100 : quote.price) : null
+      const value = major === null ? null : round(shares * major)
+      // Cost per share in pounds and in the listing currency.
+      const basis = w.costBasis
+      const costGbpPerShare =
+        basis === null ? null : w.costBasisCurrency === 'GBX' ? basis / 100 : w.costBasisCurrency === 'USD' ? basis / GBP_USD : basis
+      const costGbp = costGbpPerShare === null ? null : round(shares * costGbpPerShare)
+      const cost = costGbp === null ? null : uk ? costGbp : w.costBasisCurrency === 'USD' ? round(shares * basis!) : round(costGbp * GBP_USD)
+      const valueGbp = value === null ? null : uk ? value : round(value / GBP_USD)
+      const gain = value !== null && cost !== null ? round(value - cost) : null
+      const gainGbp = valueGbp !== null && costGbp !== null ? round(valueGbp - costGbp) : null
+      return {
+        symbol: c.symbol,
+        name: c.name,
+        shares,
+        price: quote?.price ?? null,
+        priceCurrency: quote?.currency ?? null,
+        dayChangePercent: quote?.changePercent ?? null,
+        currency,
+        value,
+        cost,
+        gain,
+        gainPercent: gain !== null && cost ? +((gain / cost) * 100).toFixed(2) : null,
+        valueGbp,
+        costGbp,
+        gainGbp,
+      }
+    })
+    const complete = holdings.every((h) => h.valueGbp !== null && h.costGbp !== null)
+    const sum = (pick: (h: Holding) => number | null) => round(holdings.reduce((t, h) => t + (pick(h) ?? 0), 0))
+    const counted = holdings.filter((h) => h.valueGbp !== null && h.costGbp !== null)
+    const countedCost = counted.reduce((t, h) => t + h.costGbp!, 0)
+    const countedGain = counted.reduce((t, h) => t + h.gainGbp!, 0)
+    return {
+      holdings,
+      totals: {
+        valueGbp: sum((h) => h.valueGbp),
+        costGbp: sum((h) => h.costGbp),
+        gainGbp: round(countedGain),
+        gainPercent: countedCost ? +((countedGain / countedCost) * 100).toFixed(2) : null,
+        complete,
+      },
+      fxDate: holdings.length ? londonAt(this.now, FX_DATE_DAYS_AGO, 12).toISOString().slice(0, 10) : null,
+    }
+  }
+
+  private runProvider(name: string): MockResponse {
+    const provider = this.providers.find((p) => p.name === name)
+    if (!provider) return problem(400, `Unknown provider: ${name}`)
+    provider.pausedUntil = null
+    const finishedAt = new Date()
+    provider.lastRun = {
+      provider: name,
+      startedAt: iso(minutesAgo(finishedAt, 0.5)),
+      finishedAt: iso(finishedAt),
+      targets: provider.kind === 'FEED_NEWS' ? 6 : this.watchlist.length,
+      fetched: 24, created: 0, duplicates: 22, irrelevant: 2, blocked: 0, failures: 0,
+    }
+    this.cursors = this.cursors.map((c) =>
+      c.provider === name ? { ...c, lastError: null, lastFetchedAt: iso(finishedAt), lastSuccessAt: iso(finishedAt) } : c,
+    )
+    return json({ provider: name, status: 'started' }, 202)
+  }
+
+  private storage(): Storage {
+    const news = this.feed.filter((f) => f.kind === 'NEWS')
+    const oldest = news.reduce<string | null>((min, f) => (!min || f.publishedAt < min ? f.publishedAt : min), null)
+    const cutoff = londonAt(this.now, 183, 3, 30)
+    return {
+      articles: news.length,
+      keptArticles: news.filter((f) => f.kept).length,
+      filings: this.feed.length - news.length,
+      oldestArticle: oldest,
+      blockedArticlesStored: news.filter((f) => this.isBlocked(f)).length,
+      retention: {
+        months: 6,
+        cutoff: iso(cutoff),
+        lastRun: { at: iso(londonAt(this.now, 0, 3, 30)), cutoff: iso(cutoff), deleted: 17 },
+      },
+    }
+  }
+}
+
+function round(n: number): number {
+  return Math.round(n * 100) / 100
+}
