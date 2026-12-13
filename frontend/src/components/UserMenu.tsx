@@ -6,11 +6,13 @@ export function UserMenu() {
   const logout = useLogout()
   if (!me.data) return null
   return (
-    <span className="user-menu">
-      <Link to="/account">{me.data.username}</Link>{' '}
-      <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
+    <div className="user-menu">
+      <Link to="/account" className="user-name">
+        {me.data.username}
+      </Link>
+      <button type="button" className="button-quiet" onClick={() => logout.mutate()} disabled={logout.isPending}>
         Sign out
       </button>
-    </span>
+    </div>
   )
 }

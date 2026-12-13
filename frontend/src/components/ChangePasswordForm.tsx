@@ -26,12 +26,12 @@ export function ChangePasswordForm({ currentLabel = 'Current password', onDone }
   }
 
   return (
-    <form onSubmit={submit} className="change-password">
-      <label>
+    <form onSubmit={submit} className="change-password auth-form">
+      <label className="field">
         {currentLabel}
         <input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
       </label>
-      <label>
+      <label className="field">
         New password (at least {MIN_LENGTH} characters)
         <input
           type="password"
@@ -42,20 +42,24 @@ export function ChangePasswordForm({ currentLabel = 'Current password', onDone }
           required
         />
       </label>
-      <label>
+      <label className="field">
         Repeat new password
         <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
       </label>
-      {mismatch && <p className="error">The new passwords don’t match.</p>}
-      <button type="submit" disabled={change.isPending || mismatch}>
+      {mismatch && <p className="error form-error">The new passwords don’t match.</p>}
+      <button type="submit" className="button-primary" disabled={change.isPending || mismatch}>
         {change.isPending ? 'Saving…' : 'Save password'}
       </button>
       {change.isError && (
-        <p className="error" role="alert">
+        <p className="error form-error" role="alert">
           {change.error.message}
         </p>
       )}
-      {change.isSuccess && <p role="status">Password changed.</p>}
+      {change.isSuccess && (
+        <p role="status" className="form-success">
+          Password changed.
+        </p>
+      )}
     </form>
   )
 }

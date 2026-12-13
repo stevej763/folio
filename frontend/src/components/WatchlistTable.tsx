@@ -6,28 +6,36 @@ import { currencyLabel, formatPrice } from '../lib/format'
 
 export function WatchlistTable() {
   const { data, isPending, isError } = useWatchlist()
-  if (isPending) return <p>Loading…</p>
-  if (isError) return <p>Could not load the watchlist.</p>
-  if (data.length === 0) return <p>Your watchlist is empty.</p>
+  if (isPending) return <p className="state state-loading">Loading…</p>
+  if (isError) return <p className="state state-error">Could not load the watchlist.</p>
+  if (data.length === 0) return <p className="state state-empty">Your watchlist is empty. Search above to add a company.</p>
+  // Owned first, then watching, each alphabetical: the two groups are easy to tell apart.
+  const sorted = [...data].sort(
+    (a, b) => a.status.localeCompare(b.status) || a.company.symbol.localeCompare(b.company.symbol),
+  )
   return (
-    <table className="watchlist">
-      <thead>
-        <tr>
-          <th>Company</th>
-          <th>Market</th>
-          <th>Status</th>
-          <th>Shares</th>
-          <th>Average price</th>
-          <th>Notes</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {data.map((item) => (
-          <WatchlistRow key={item.id} item={item} />
-        ))}
-      </tbody>
-    </table>
+    <div className="table-wrap">
+      <table className="watchlist">
+        <thead>
+          <tr>
+            <th scope="col">Company</th>
+            <th scope="col">Market</th>
+            <th scope="col">Status</th>
+            <th scope="col" className="num">Shares</th>
+            <th scope="col" className="num">Average price</th>
+            <th scope="col">Notes</th>
+            <th scope="col">
+              <span className="visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((item) => (
+            <WatchlistRow key={item.id} item={item} />
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -57,57 +65,93 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
 
   const { company } = item
   return (
-    <tr>
-      <td>
-        <Link to={`/company/${company.symbol}`}>{company.symbol}</Link> <span className="muted">{company.name}</span>
+    <tr className={`${item.status === 'OWNED' ? 'row-owned' : 'row-watching'}${editing ? ' editing' : ''}`}>
+      <td className="company-name-cell">
+        <Link to={`/company/${company.symbol}`} className="symbol">
+          {company.symbol}
+        </Link>{' '}
+        <span className="muted">{company.name}</span>
       </td>
-      <td>{company.market === 'UK' ? 'London' : 'US'}</td>
+      <td className="muted">{company.market === 'UK' ? 'London' : 'US'}</td>
       {editing ? (
         <>
           <td>
-            <select value={status} onChange={(e) => setStatus(e.target.value as WatchlistStatus)}>
+            <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as WatchlistStatus)}>
               <option value="OWNED">Owned</option>
               <option value="WATCHING">Watching</option>
             </select>
           </td>
-          <td>
-            <input type="number" min="0" step="any" value={shares} onChange={(e) => setShares(e.target.value)} disabled={status !== 'OWNED'} />
+          <td className="num">
+            <input
+              type="number"
+              min="0"
+              step="any"
+              aria-label="Shares"
+              value={shares}
+              onChange={(e) => setShares(e.target.value)}
+              disabled={status !== 'OWNED'}
+            />
           </td>
-          <td>
-            <input type="number" min="0" step="any" value={costBasis} onChange={(e) => setCostBasis(e.target.value)} disabled={status !== 'OWNED'} />
-            <select value={costCurrency} onChange={(e) => setCostCurrency(e.target.value)} disabled={status !== 'OWNED'}>
-              {currencies.map((c) => (
-                <option key={c} value={c}>
-                  {currencyLabel(c)}
-                </option>
-              ))}
-            </select>
+          <td className="num">
+            <div className="price-input">
+              <input
+                type="number"
+                min="0"
+                step="any"
+                aria-label="Average price"
+                value={costBasis}
+                onChange={(e) => setCostBasis(e.target.value)}
+                disabled={status !== 'OWNED'}
+              />
+              <select
+                aria-label="Price currency"
+                value={costCurrency}
+                onChange={(e) => setCostCurrency(e.target.value)}
+                disabled={status !== 'OWNED'}
+              >
+                {currencies.map((c) => (
+                  <option key={c} value={c}>
+                    {currencyLabel(c)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </td>
-          <td>
-            <input value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <td className="cell-notes">
+            <input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </td>
-          <td>
-            <button type="button" onClick={save} disabled={update.isPending}>
+          <td className="cell-actions">
+            <button type="button" className="button-primary" onClick={save} disabled={update.isPending}>
               Save
             </button>
             <button type="button" onClick={() => setEditing(false)}>
               Cancel
             </button>
-            {update.isError && <span className="error">{update.error.message}</span>}
+            {update.isError && (
+              <span className="error" role="alert">
+                {' '}
+                {update.error.message}
+              </span>
+            )}
           </td>
         </>
       ) : (
         <>
-          <td>{item.status === 'OWNED' ? 'Owned' : 'Watching'}</td>
-          <td>{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
-          <td>{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
-          <td>{item.notes}</td>
           <td>
+            <span className={`status-badge ${item.status === 'OWNED' ? 'owned' : 'watching'}`}>
+              {item.status === 'OWNED' ? 'Owned' : 'Watching'}
+            </span>
+          </td>
+          <td className="num">{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
+          <td className="num">{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
+          <td className="cell-notes">{item.notes}</td>
+          <td className="cell-actions">
             <button type="button" onClick={() => setEditing(true)}>
               Edit
             </button>
             <button
               type="button"
+              className="button-danger"
               onClick={() => {
                 if (confirm(`Remove ${company.symbol} from your watchlist?`)) remove.mutate(item.id)
               }}

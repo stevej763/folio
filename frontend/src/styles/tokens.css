@@ -1,0 +1,163 @@
+/*
+ * Design tokens for Folio (the "Terminal" direction). Every colour, size and font used by the
+ * components comes from here.
+ *
+ * Theme: light by default, dark when the system prefers it, unless html[data-theme] says otherwise
+ * (set by the System / Light / Dark toggle, and before first paint by the script in index.html).
+ * The dark palette is written twice below, once per way of turning it on; keep the two in step.
+ */
+
+:root {
+  /* Type */
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-num: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --fs-2xs: 10.5px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 14px;
+  --fs-xl: 18px;
+  --fs-figure: 22px;
+  --lh: 1.4;
+  --label-tracking: 0.06em;
+
+  /* Space (4 px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Shape and layout */
+  --radius: 2px;
+  --cell-y: 5px;
+  --cell-x: 10px;
+  --control-h: 28px;
+  --bar-h: 40px;
+  --header-h: 64px;
+  --content-max: 1680px;
+
+  /* Light palette */
+  color-scheme: light;
+  --bg: #eef0f2;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --border: #d3d8de;
+  --border-strong: #aab2bc;
+  --text: #0f1216;
+  --text-muted: #525c69;
+  --accent: #9a5800;
+  --accent-text: #ffffff;
+  --link: #0b55a8;
+  --up: #08713b;
+  --down: #be1f28;
+  --focus: #d98200;
+  --filing: #8a4b00;
+  --filing-bg: #fff0d6;
+  --kept: #7a5200;
+  --kept-bg: #fdf1d3;
+  --owned: #0b55a8;
+  --owned-bg: #e3eefb;
+  --warning-text: #6e4600;
+  --warning-bg: #fff4dc;
+  --warning-border: #e8c77a;
+  --ok: #08713b;
+  --ok-bg: #e2f4e9;
+  --bad: #be1f28;
+  --bad-bg: #fde6e6;
+  --paused: #8a4b00;
+  --paused-bg: #fff0d6;
+  --off: #525c69;
+  --off-bg: #eceef1;
+  --ticker-bg: #fffaf0;
+
+  /* The header and market strip are dark in both themes. */
+  --header-bg: #11151a;
+  --header-text: #e8ecf0;
+  --header-muted: #a3adb9;
+  --header-border: #2a323c;
+  --header-up: #45d483;
+  --header-down: #ff7a7a;
+  --header-accent: #f5a524;
+  --strip-bg: #1a2027;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #090b0e;
+  --surface: #10141a;
+  --surface-2: #161b22;
+  --border: #232a33;
+  --border-strong: #38414d;
+  --text: #d9dee5;
+  --text-muted: #8f9aa8;
+  --accent: #f5a524;
+  --accent-text: #090b0e;
+  --link: #7fc4ff;
+  --up: #45d483;
+  --down: #ff6a6a;
+  --focus: #f5a524;
+  --filing: #f5a524;
+  --filing-bg: #2b1f08;
+  --kept: #f0c060;
+  --kept-bg: #33290f;
+  --owned: #7fc4ff;
+  --owned-bg: #10273d;
+  --warning-text: #f3cf7a;
+  --warning-bg: #2a2110;
+  --warning-border: #5a4718;
+  --ok: #45d483;
+  --ok-bg: #0f2a1b;
+  --bad: #ff6a6a;
+  --bad-bg: #351515;
+  --paused: #f5a524;
+  --paused-bg: #2b1f08;
+  --off: #8f9aa8;
+  --off-bg: #1a1f26;
+  --ticker-bg: #0c0f13;
+  --header-bg: #10141a;
+  --header-border: #232a33;
+  --strip-bg: #0c0f13;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #090b0e;
+    --surface: #10141a;
+    --surface-2: #161b22;
+    --border: #232a33;
+    --border-strong: #38414d;
+    --text: #d9dee5;
+    --text-muted: #8f9aa8;
+    --accent: #f5a524;
+    --accent-text: #090b0e;
+    --link: #7fc4ff;
+    --up: #45d483;
+    --down: #ff6a6a;
+    --focus: #f5a524;
+    --filing: #f5a524;
+    --filing-bg: #2b1f08;
+    --kept: #f0c060;
+    --kept-bg: #33290f;
+    --owned: #7fc4ff;
+    --owned-bg: #10273d;
+    --warning-text: #f3cf7a;
+    --warning-bg: #2a2110;
+    --warning-border: #5a4718;
+    --ok: #45d483;
+    --ok-bg: #0f2a1b;
+    --bad: #ff6a6a;
+    --bad-bg: #351515;
+    --paused: #f5a524;
+    --paused-bg: #2b1f08;
+    --off: #8f9aa8;
+    --off-bg: #1a1f26;
+    --ticker-bg: #0c0f13;
+    --header-bg: #10141a;
+    --header-border: #232a33;
+    --strip-bg: #0c0f13;
+  }
+}

@@ -31,6 +31,36 @@ no longer signs in.
 
 Homebrew's `openjdk@25` is keg-only, so set `export JAVA_HOME=/opt/homebrew/opt/openjdk@25` (e.g. in `~/.zshrc`).
 
+### Mock-data mode (frontend only, for design work)
+
+```sh
+cd frontend && npm run dev:mock     # UI on http://localhost:5173 with fake data; no backend needed
+```
+
+Every `/api` call, including the live stream, is answered by in-memory mock data in `frontend/src/mocks/`
+(typed with `src/api/types.ts`). It is a Vite dev-server plugin, so it is never part of `npm run dev`,
+the production build, the e2e image or the Vitest tests. A new item arrives on the live ticker every
+10–20 seconds. Changes (watchlist edits, kept articles, blocked publishers) last until the server restarts.
+
+Pick a scenario by opening any page with a query string. `?mock=` is remembered per browser (in a cookie);
+`?auth=` restarts the mock data in that state:
+
+| Query | Effect |
+| --- | --- |
+| `?auth=signed-in` (default) | Signed in as `steve` (password `mock-password`) |
+| `?auth=signed-out` | The login page. Five wrong passwords trigger "Too many failed attempts" |
+| `?auth=first-run` | The "Choose your password" screen (default password `default-password`) |
+| `?mock=empty` | No watchlist, holdings, news or market data |
+| `?mock=partial` | One holding has no price, so the totals are partial |
+| `?mock=error` | Data requests fail with a 500, and the live stream is down |
+| `?mock=down` | Every request fails, as if the server can't be reached |
+| `?mock=slow` | Every response is delayed by 1.5 s, to see the loading states |
+| `?mock=offline` | Only the live stream is down (the ticker's disconnected state) |
+| `?mock=reset` | Back to normal data, signed in |
+
+Combine flags with commas, e.g. `?mock=empty,slow`. `MOCK_AUTH=signed-out npm run dev:mock` sets the
+starting auth state.
+
 ### Production (home server)
 
 `docker compose up -d` (the default `compose.yaml`). See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): you

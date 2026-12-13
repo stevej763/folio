@@ -38,50 +38,61 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
   return (
     <section className="feed">
       <div className="feed-filters">
-        {showStatusFilter && (
-          <select
-            aria-label="Market"
-            value={market ?? ''}
-            onChange={(e) => setMarket((e.target.value || undefined) as FeedFilters['market'])}
-          >
-            <option value="">London and US</option>
-            <option value="UK">London only</option>
-            <option value="US">US only</option>
+        <div className="filter-selects">
+          {showStatusFilter && (
+            <select
+              aria-label="Market"
+              value={market ?? ''}
+              onChange={(e) => setMarket((e.target.value || undefined) as FeedFilters['market'])}
+            >
+              <option value="">London and US</option>
+              <option value="UK">London only</option>
+              <option value="US">US only</option>
+            </select>
+          )}
+          {showStatusFilter && (
+            <select
+              aria-label="Companies"
+              value={status ?? ''}
+              onChange={(e) => setStatus((e.target.value || undefined) as FeedFilters['status'])}
+            >
+              <option value="">All companies</option>
+              <option value="OWNED">Owned</option>
+              <option value="WATCHING">Watching</option>
+            </select>
+          )}
+          <select aria-label="Type" value={include} onChange={(e) => setInclude(e.target.value as typeof include)}>
+            <option value="ALL">News and filings</option>
+            <option value="NEWS">News only</option>
+            <option value="FILINGS">Filings only (RNS, Companies House, SEC)</option>
           </select>
-        )}
-        {showStatusFilter && (
-          <select
-            aria-label="Companies"
-            value={status ?? ''}
-            onChange={(e) => setStatus((e.target.value || undefined) as FeedFilters['status'])}
-          >
-            <option value="">All companies</option>
-            <option value="OWNED">Owned</option>
-            <option value="WATCHING">Watching</option>
-          </select>
-        )}
-        <select aria-label="Type" value={include} onChange={(e) => setInclude(e.target.value as typeof include)}>
-          <option value="ALL">News and filings</option>
-          <option value="NEWS">News only</option>
-          <option value="FILINGS">Filings only (RNS, Companies House, SEC)</option>
-        </select>
-        <label>
-          <input type="checkbox" checked={includeNoisy} onChange={(e) => setIncludeNoisy(e.target.checked)} /> Show
-          routine filings
-        </label>
-        <label title="Include articles a source tagged with the company, or that mention it only in passing">
-          <input type="checkbox" checked={weakMatches} onChange={(e) => setWeakMatches(e.target.checked)} /> Weaker
-          matches
-        </label>
-        <label title="Articles you marked to keep; they are never removed by the 6-month clean-up">
-          <input type="checkbox" checked={keptOnly} onChange={(e) => setKeptOnly(e.target.checked)} /> Kept only
-        </label>
-        <input type="search" placeholder="Search news…" value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
+        <div className="filter-toggles">
+          <label className="chip">
+            <input type="checkbox" checked={includeNoisy} onChange={(e) => setIncludeNoisy(e.target.checked)} /> Show
+            routine filings
+          </label>
+          <label className="chip" title="Include articles a source tagged with the company, or that mention it only in passing">
+            <input type="checkbox" checked={weakMatches} onChange={(e) => setWeakMatches(e.target.checked)} /> Weaker
+            matches
+          </label>
+          <label className="chip" title="Articles you marked to keep; they are never removed by the 6-month clean-up">
+            <input type="checkbox" checked={keptOnly} onChange={(e) => setKeptOnly(e.target.checked)} /> Kept only
+          </label>
+        </div>
+        <input
+          type="search"
+          className="filter-search"
+          placeholder="Search news…"
+          aria-label="Search news"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
       </div>
 
-      {feed.isPending && <p>Loading…</p>}
-      {feed.isError && <p>Could not load the feed.</p>}
-      {!feed.isPending && items.length === 0 && <p>Nothing here yet.</p>}
+      {feed.isPending && <p className="state state-loading">Loading…</p>}
+      {feed.isError && <p className="state state-error">Could not load the feed.</p>}
+      {!feed.isPending && !feed.isError && items.length === 0 && <p className="state state-empty">Nothing here yet.</p>}
 
       <ul className="feed-items">
         {items.map((item) => (
@@ -90,7 +101,7 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
       </ul>
 
       {feed.hasNextPage && (
-        <button type="button" onClick={() => feed.fetchNextPage()} disabled={feed.isFetchingNextPage}>
+        <button type="button" className="load-more" onClick={() => feed.fetchNextPage()} disabled={feed.isFetchingNextPage}>
           {feed.isFetchingNextPage ? 'Loading…' : 'Load more'}
         </button>
       )}
@@ -103,16 +114,22 @@ function FeedRow({ item }: { item: FeedItem }) {
   const block = useBlockPublisher()
   const isNews = item.kind === 'NEWS'
   return (
-    <li className={`feed-item ${item.kind.toLowerCase()}${item.noisy ? ' noisy' : ''}`}>
+    <li className={`feed-item ${item.kind.toLowerCase()}${item.noisy ? ' noisy' : ''}${item.kept ? ' kept' : ''}`}>
       <div className="feed-meta">
         <time dateTime={item.publishedAt}>{formatLondonTime(item.publishedAt)}</time>
         {item.companies.map((c) => (
-          <Link key={c.symbol} to={`/company/${c.symbol}`} className="feed-symbol" title={c.name}>
+          <Link key={c.symbol} to={`/company/${c.symbol}`} className="feed-symbol symbol" title={c.name}>
             {c.symbol}
           </Link>
         ))}
         <span className="feed-source">
-          {item.kind === 'FILING' ? `${item.source} · ${item.filingType}` : item.source}
+          {item.kind === 'FILING' ? (
+            <>
+              <span className="source-badge">{item.source}</span> · {item.filingType}
+            </>
+          ) : (
+            item.source
+          )}
         </span>
       </div>
       <a href={item.url} target="_blank" rel="noopener noreferrer" className="feed-title">
@@ -123,6 +140,7 @@ function FeedRow({ item }: { item: FeedItem }) {
         <div className="feed-actions">
           <button
             type="button"
+            className="action-keep"
             aria-pressed={item.kept}
             disabled={keep.isPending}
             onClick={() => keep.mutate({ id: item.id, keep: !item.kept })}
@@ -133,6 +151,7 @@ function FeedRow({ item }: { item: FeedItem }) {
           {item.source && (
             <button
               type="button"
+              className="action-block"
               disabled={block.isPending}
               onClick={() => {
                 if (confirm(`Hide everything from ${item.source}? You can undo this on the Status page.`)) {

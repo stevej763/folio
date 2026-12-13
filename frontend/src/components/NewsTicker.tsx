@@ -16,8 +16,12 @@ export function NewsTicker({ items, connected }: Props) {
   }
   return (
     <div className="news-ticker" aria-label="Latest news" data-live={connected}>
-      <span className="live-indicator" title={connected ? 'Live updates on' : 'Reconnecting…'}>
-        {connected ? '● LIVE' : '○'}
+      <span
+        className={`live-indicator ${connected ? 'on' : 'off'}`}
+        title={connected ? 'Live updates on' : 'Reconnecting…'}
+      >
+        <span className="live-dot" aria-hidden="true" />
+        <span className="live-label">{connected ? 'Live' : 'Offline'}</span>
       </span>
       <div className="news-ticker-viewport">
         <ul className="news-ticker-track">
@@ -29,7 +33,7 @@ export function NewsTicker({ items, connected }: Props) {
                 </span>
               ))}
               {item.kind === 'FILING' && <span className="ticker-source">{item.source}</span>}
-              <a href={item.url} target="_blank" rel="noopener noreferrer">
+              <a href={item.url} target="_blank" rel="noopener noreferrer" className="ticker-title">
                 {item.title}
               </a>
               <span className="ticker-age">{timeAgo(item.publishedAt)}</span>
