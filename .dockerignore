@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+**/node_modules
+**/dist
+backend/build
+backend/.gradle
+backend/src/main/resources/static
+**/.DS_Store

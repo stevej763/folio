@@ -1,0 +1,20 @@
+# App only; the Postgres database is provided externally.
+# Set DB_URL / DB_USER / DB_PASSWORD (and API keys) in .env or the environment:
+#   docker compose -f compose.prod.yaml up -d --build
+# DB_URL example: jdbc:postgresql://db.example.com:5432/newstracker?sslmode=require
+name: newstracker-prod
+
+services:
+  app:
+    build: .
+    image: news-tracker:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_URL: ${DB_URL:?DB_URL must be set}
+      DB_USER: ${DB_USER:?DB_USER must be set}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+    ports:
+      - '8080:8080'

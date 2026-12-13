@@ -1,0 +1,5 @@
+/* Intentionally minimal: styling will be done in a later design pass. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}

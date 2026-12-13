@@ -1,0 +1,40 @@
+# Full local stack: Postgres + app.
+#   docker compose -f compose.dev.yaml up --build     -> http://localhost:8080
+# Database only (for ./gradlew bootRun + npm run dev):
+#   docker compose -f compose.dev.yaml up -d postgres
+name: newstracker-dev
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: newstracker
+      POSTGRES_USER: newstracker
+      POSTGRES_PASSWORD: newstracker
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U newstracker -d newstracker']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/newstracker
+      DB_USER: newstracker
+      DB_PASSWORD: newstracker
+    ports:
+      - '8080:8080'
+
+volumes:
+  pgdata:
