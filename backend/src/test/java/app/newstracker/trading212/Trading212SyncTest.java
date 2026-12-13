@@ -68,6 +68,12 @@ class Trading212SyncTest extends IntegrationTest {
     @Autowired
     BrokerAccountSnapshotRepository snapshots;
 
+    @Autowired
+    BrokerOrderRepository orderRepository;
+
+    @Autowired
+    BrokerDividendRepository dividendRepository;
+
     @BeforeEach
     void stubProviders() {
         when(trading212.isConfigured()).thenReturn(true);
@@ -89,6 +95,8 @@ class Trading212SyncTest extends IntegrationTest {
         companies.deleteAll();
         cursors.deleteAll();
         snapshots.deleteAll();
+        orderRepository.deleteAll();
+        dividendRepository.deleteAll();
     }
 
     @Test

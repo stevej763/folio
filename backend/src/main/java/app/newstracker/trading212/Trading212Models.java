@@ -41,4 +41,42 @@ public final class Trading212Models {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record AccountSummary(Long id, String currency, BigDecimal totalValue, Cash cash, Investments investments) {
     }
+
+    /** One page of a history list; follow {@code nextPagePath} until it is null. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Page<T>(java.util.List<T> items, String nextPagePath) {
+    }
+
+    /** A historical order and, when it executed, its fill. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record HistoricalOrder(Order order, Fill fill) {
+    }
+
+    /** {@code side} is BUY or SELL; older responses mark sells with a negative quantity instead. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Order(Long id, String ticker, Instrument instrument, String type, String side, String status,
+                        BigDecimal quantity, BigDecimal filledQuantity, BigDecimal filledValue, String currency,
+                        Instant createdAt) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Fill(Long id, Instant filledAt, BigDecimal price, BigDecimal quantity, String type,
+                       FillWalletImpact walletImpact) {
+    }
+
+    /**
+     * Amounts in the account currency. {@code taxes} is kept loose (a list of charges, each with a
+     * {@code quantity}) because its shape isn't pinned down in the docs.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record FillWalletImpact(String currency, BigDecimal fxRate, BigDecimal netValue,
+                                   BigDecimal realisedProfitLoss, Object taxes) {
+    }
+
+    /** A dividend paid out. {@code amount} is in the account currency; {@code grossAmountPerShare} in the instrument's. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Dividend(String ticker, String tickerCurrency, Instrument instrument, BigDecimal amount,
+                           String currency, BigDecimal grossAmountPerShare, BigDecimal quantity, Instant paidOn,
+                           String reference, String type) {
+    }
 }

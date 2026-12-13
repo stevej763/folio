@@ -93,6 +93,8 @@ app:
       base-url: https://live.trading212.com/api/v0
       interval: PT15M         # positions, during UK business hours
       quiet-interval: PT2H    # outside them
+      history-interval: PT1H        # orders and dividends
+      history-quiet-interval: PT6H
       # One key and secret per T212 account. Only the Stocks ISA is wired up for now; add an INVEST
       # entry (with its own key) to sync that account too.
       accounts:

@@ -70,10 +70,11 @@ public record AppProperties(Providers providers, Ingest ingest, MarketData marke
     /**
      * Trading 212 public API. Each T212 account (Stocks ISA, Invest) has its own key and secret; an account
      * whose key is blank is switched off. {@code interval} and {@code quietInterval} set how often
-     * positions sync inside and outside UK business hours.
+     * positions sync inside and outside UK business hours; the history ones do the same for orders and dividends.
      */
     public record Trading212(String baseUrl, List<Trading212Account> accounts, java.time.Duration interval,
-                             java.time.Duration quietInterval) {
+                             java.time.Duration quietInterval, java.time.Duration historyInterval,
+                             java.time.Duration historyQuietInterval) {
 
         public List<Trading212Account> configuredAccounts() {
             return accounts == null ? List.of() : accounts.stream().filter(Trading212Account::configured).toList();

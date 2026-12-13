@@ -37,6 +37,8 @@ const trading212: Trading212Status = {
         currency: 'GBP', totalValue: 1310.55, cashAvailable: 250.4, cashInPies: 0, cashReserved: 10,
         investedValue: 1050.15, investedCost: 980, realisedProfitLoss: 42.1, unrealisedProfitLoss: 70.15, asOf: now,
       },
+      orders: { lastSyncedAt: now, lastError: 'API key lacks a permission (403): history:orders', count: 0 },
+      dividends: { lastSyncedAt: now, lastError: null, count: 12 },
     },
   ],
   unmapped: [{ ticker: 'SAPd_EQ', name: 'SAP', isin: 'DE0007164600' }],
@@ -72,7 +74,9 @@ describe('StatusPage', () => {
 
     const broker = (await screen.findByRole('heading', { name: 'Trading 212' })).parentElement!
     const row = within(broker).getByText('Stocks ISA').closest('tr')!.textContent ?? ''
-    expect(row).toContain('OK')
+    expect(row).toContain('Errors')
+    expect(row).toContain('0 orders, 12 dividends')
+    expect(row).toContain('Orders: API key lacks a permission')
     expect(row).toContain('£250.40')
     expect(row).toContain('£1,310.55')
     expect(within(broker).getByText('SAPd_EQ')).toBeInTheDocument()

@@ -1,6 +1,7 @@
 import { useParams } from 'react-router'
 import { useCompany, useQuotes } from '../api/hooks'
 import type { Company } from '../api/types'
+import { CompanyDividends, CompanyTrades } from '../components/CompanyHistory'
 import { FeedList } from '../components/FeedList'
 import { changeClass, formatLondonTime, formatPercent, formatPrice } from '../lib/format'
 
@@ -52,53 +53,57 @@ export function CompanyPage() {
       )}
 
       <div className="company-body">
-        <aside className="panel company-reference" aria-labelledby="reference-heading">
-          <h2 id="reference-heading" className="panel-title">
-            Reference
-          </h2>
-          <dl className="identifiers">
-            <dt>LEI</dt>
-            <dd>
-              {c.lei ? (
-                <a href={`https://search.gleif.org/#/record/${c.lei}`} target="_blank" rel="noopener noreferrer">
-                  {c.lei}
-                </a>
-              ) : (
-                <span className="muted">{c.market === 'UK' ? 'Not found automatically' : '–'}</span>
+        <div className="company-side">
+          <CompanyTrades symbol={c.symbol} />
+          <CompanyDividends symbol={c.symbol} />
+          <aside className="panel company-reference" aria-labelledby="reference-heading">
+            <h2 id="reference-heading" className="panel-title">
+              Reference
+            </h2>
+            <dl className="identifiers">
+              <dt>LEI</dt>
+              <dd>
+                {c.lei ? (
+                  <a href={`https://search.gleif.org/#/record/${c.lei}`} target="_blank" rel="noopener noreferrer">
+                    {c.lei}
+                  </a>
+                ) : (
+                  <span className="muted">{c.market === 'UK' ? 'Not found automatically' : '–'}</span>
+                )}
+              </dd>
+              {c.companiesHouseNumber && (
+                <>
+                  <dt>Companies House</dt>
+                  <dd>
+                    <a
+                      href={`https://find-and-update.company-information.service.gov.uk/company/${c.companiesHouseNumber}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {c.companiesHouseNumber}
+                    </a>
+                  </dd>
+                </>
               )}
-            </dd>
-            {c.companiesHouseNumber && (
-              <>
-                <dt>Companies House</dt>
-                <dd>
-                  <a
-                    href={`https://find-and-update.company-information.service.gov.uk/company/${c.companiesHouseNumber}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {c.companiesHouseNumber}
-                  </a>
-                </dd>
-              </>
-            )}
-            {c.cik && (
-              <>
-                <dt>SEC CIK</dt>
-                <dd>
-                  <a
-                    href={`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${c.cik}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {c.cik}
-                  </a>
-                </dd>
-              </>
-            )}
-            <dt>Matched in headlines as</dt>
-            <dd>{[c.name, ...c.aliases].join(', ')}</dd>
-          </dl>
-        </aside>
+              {c.cik && (
+                <>
+                  <dt>SEC CIK</dt>
+                  <dd>
+                    <a
+                      href={`https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${c.cik}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {c.cik}
+                    </a>
+                  </dd>
+                </>
+              )}
+              <dt>Matched in headlines as</dt>
+              <dd>{[c.name, ...c.aliases].join(', ')}</dd>
+            </dl>
+          </aside>
+        </div>
 
         <section className="panel panel-feed" aria-labelledby="company-news-heading">
           <h2 id="company-news-heading" className="panel-title">

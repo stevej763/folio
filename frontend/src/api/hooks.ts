@@ -14,6 +14,9 @@ import type {
   SearchResult,
   Storage,
   Trading212Status,
+  BrokerDividend,
+  BrokerOrder,
+  DividendSummary,
   WatchlistItem,
   WatchlistItemInput,
 } from './types'
@@ -32,6 +35,10 @@ export const keys = {
   storage: ['admin', 'storage'] as const,
   blocked: ['admin', 'blocked'] as const,
   trading212: ['trading212'] as const,
+  broker: ['broker'] as const,
+  brokerOrders: (symbol?: string) => ['broker', 'orders', symbol ?? 'all'] as const,
+  brokerDividends: (symbol?: string) => ['broker', 'dividends', symbol ?? 'all'] as const,
+  dividendSummary: ['broker', 'dividend-summary'] as const,
 }
 
 export function useWatchlist() {
@@ -210,6 +217,7 @@ export function useTrading212Status() {
     if (seen.current !== undefined && synced !== seen.current) {
       void client.invalidateQueries({ queryKey: keys.watchlist })
       void client.invalidateQueries({ queryKey: keys.portfolio })
+      void client.invalidateQueries({ queryKey: keys.broker })
     }
     seen.current = synced
   }, [client, synced])
@@ -225,5 +233,28 @@ export function useTrading212Sync() {
       client.setQueryData<Trading212Status>(keys.trading212, (s) => (s ? { ...s, running: true } : s))
       setTimeout(() => client.invalidateQueries({ queryKey: keys.trading212 }), 1_500)
     },
+  })
+}
+
+/** Filled Trading 212 orders, newest first: one company's, or the latest 100. */
+export function useBrokerOrders(symbol?: string) {
+  return useQuery({
+    queryKey: keys.brokerOrders(symbol),
+    queryFn: () => apiGet<BrokerOrder[]>(`/api/trading212/orders${queryString({ symbol })}`),
+  })
+}
+
+/** Dividends paid, newest first: one company's, or all. */
+export function useBrokerDividends(symbol?: string) {
+  return useQuery({
+    queryKey: keys.brokerDividends(symbol),
+    queryFn: () => apiGet<BrokerDividend[]>(`/api/trading212/dividends${queryString({ symbol })}`),
+  })
+}
+
+export function useDividendSummary() {
+  return useQuery({
+    queryKey: keys.dividendSummary,
+    queryFn: () => apiGet<DividendSummary[]>('/api/trading212/dividends/summary'),
   })
 }

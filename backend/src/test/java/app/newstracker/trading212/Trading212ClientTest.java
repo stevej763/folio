@@ -84,4 +84,42 @@ class Trading212ClientTest {
         });
         server.verify();
     }
+
+    @Test
+    void pagesThroughOrderHistoryUsingNextPagePath() {
+        server.expect(requestTo("https://t212.test/api/v0/equity/history/orders?limit=50"))
+                .andRespond(withSuccess("""
+                        {"items":[{"order":{"id":101,"ticker":"VODl_EQ","side":"BUY","type":"MARKET","status":"FILLED",
+                                            "instrument":{"ticker":"VODl_EQ","name":"Vodafone","isin":"GB00BH4HKS39","currency":"GBX"},
+                                            "filledQuantity":100,"currency":"GBP","createdAt":"2026-11-02T09:00:00Z"},
+                                   "fill":{"id":9001,"filledAt":"2026-11-02T09:00:01.000+00:00","price":71.2,"quantity":100,
+                                           "walletImpact":{"currency":"GBP","fxRate":1,"netValue":71.55,"realisedProfitLoss":0,
+                                                           "taxes":[{"name":"STAMP_DUTY","quantity":0.35,"currency":"GBP"}]}}}],
+                         "nextPagePath":"/api/v0/equity/history/orders?limit=50&cursor=1730538001000"}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://t212.test/api/v0/equity/history/orders?limit=50&cursor=1730538001000"))
+                .andRespond(withSuccess("""
+                        {"items":[],"nextPagePath":null}
+                        """, MediaType.APPLICATION_JSON));
+
+        var first = client.orders(BrokerAccount.ISA, null);
+        var second = client.orders(BrokerAccount.ISA, first.nextPagePath());
+
+        assertThat(first.items()).singleElement().satisfies(h -> {
+            assertThat(h.order().id()).isEqualTo(101L);
+            assertThat(h.fill().price()).isEqualByComparingTo("71.2");
+            assertThat(HistorySyncService.fees(h.fill().walletImpact().taxes())).isEqualByComparingTo("0.35");
+        });
+        assertThat(second.items()).isEmpty();
+        assertThat(second.nextPagePath()).isNull();
+        server.verify();
+    }
+
+    @Test
+    void feesToleratesOddShapes() {
+        assertThat(HistorySyncService.fees(null)).isNull();
+        assertThat(HistorySyncService.fees("nope")).isNull();
+        assertThat(HistorySyncService.fees(java.util.List.of(java.util.Map.of("quantity", -0.5), java.util.Map.of("x", 1))))
+                .isEqualByComparingTo("0.5");
+    }
 }

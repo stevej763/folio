@@ -7,6 +7,7 @@ import { Wordmark } from './components/Wordmark'
 import { AccountPage } from './pages/AccountPage'
 import { CompanyPage } from './pages/CompanyPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { DividendsPage } from './pages/DividendsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { StatusPage } from './pages/StatusPage'
 import { WatchlistPage } from './pages/WatchlistPage'
@@ -25,6 +26,7 @@ export default function App() {
                 Dashboard
               </NavLink>
               <NavLink to="/watchlist">Watchlist</NavLink>
+              <NavLink to="/dividends">Dividends</NavLink>
               <NavLink to="/status" className="nav-utility">
                 Status
               </NavLink>
@@ -42,6 +44,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />
+            <Route path="/dividends" element={<DividendsPage />} />
             <Route path="/company/:symbol" element={<CompanyPage />} />
             <Route path="/account" element={<AccountPage />} />
             <Route path="/status" element={<StatusPage />} />

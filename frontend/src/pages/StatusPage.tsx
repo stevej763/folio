@@ -66,12 +66,18 @@ function Broker() {
                   <th scope="col" className="num">Invested</th>
                   <th scope="col" className="num">Cash</th>
                   <th scope="col" className="num">Total</th>
+                  <th scope="col">History</th>
                   <th scope="col">Error</th>
                 </tr>
               </thead>
               <tbody>
                 {data.accounts.map((a) => {
-                  const state = data.running ? 'Syncing' : a.lastError ? 'Errors' : a.lastSyncedAt ? 'OK' : 'Waiting'
+                  const errors = [
+                    a.lastError,
+                    a.orders.lastError && `Orders: ${a.orders.lastError}`,
+                    a.dividends.lastError && `Dividends: ${a.dividends.lastError}`,
+                  ].filter(Boolean)
+                  const state = data.running ? 'Syncing' : errors.length > 0 ? 'Errors' : a.lastSyncedAt ? 'OK' : 'Waiting'
                   const f = a.figures
                   return (
                     <tr key={a.account}>
@@ -94,7 +100,14 @@ function Broker() {
                       <td className="num">{f ? formatMoney(f.investedValue, f.currency) : '–'}</td>
                       <td className="num">{f ? formatMoney(f.cashAvailable, f.currency) : '–'}</td>
                       <td className="num">{f ? formatMoney(f.totalValue, f.currency) : '–'}</td>
-                      <td className="cell-error">{a.lastError}</td>
+                      <td className="muted">
+                        {a.orders.count} orders, {a.dividends.count} dividends
+                      </td>
+                      <td className="cell-error">
+                        {errors.map((e) => (
+                          <div key={e}>{e}</div>
+                        ))}
+                      </td>
                     </tr>
                   )
                 })}
@@ -121,8 +134,8 @@ function Broker() {
             <button type="button" onClick={() => sync.mutate()} disabled={data.running || sync.isPending}>
               Sync now
             </button>{' '}
-            Syncs every 15 minutes in UK business hours and every 2 hours outside them. Owned holdings, their shares
-            and average price come from Trading 212.
+            Holdings sync every 15 minutes in UK business hours and every 2 hours outside them; orders and dividends
+            hourly. Owned holdings, their shares and average price come from Trading 212.
           </p>
         </>
       )}

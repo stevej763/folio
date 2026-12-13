@@ -123,7 +123,7 @@ public class Trading212SyncService {
         }
     }
 
-    private static String describe(RuntimeException e) {
+    static String describe(RuntimeException e) {
         if (e instanceof RestClientResponseException http) {
             return switch (http.getStatusCode().value()) {
                 case 401 -> "API key or secret rejected (401)";

@@ -46,6 +46,13 @@ export function formatLondonTime(iso: string): string {
   }).format(new Date(iso))
 }
 
+/** "2 Nov 2026", in London time. */
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: LONDON, day: 'numeric', month: 'short', year: 'numeric' }).format(
+    new Date(iso),
+  )
+}
+
 /** "just now", "5m", "3h", "2d". */
 export function timeAgo(iso: string, now: Date = new Date()): string {
   const seconds = Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 1000))

@@ -1,5 +1,6 @@
 package app.newstracker.trading212;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
@@ -7,6 +8,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -15,6 +17,9 @@ import app.newstracker.common.RateLimiter;
 import app.newstracker.config.AppProperties;
 import app.newstracker.config.AppProperties.Trading212Account;
 import app.newstracker.trading212.Trading212Models.AccountSummary;
+import app.newstracker.trading212.Trading212Models.Dividend;
+import app.newstracker.trading212.Trading212Models.HistoricalOrder;
+import app.newstracker.trading212.Trading212Models.Page;
 import app.newstracker.trading212.Trading212Models.Position;
 
 /**
@@ -25,10 +30,15 @@ import app.newstracker.trading212.Trading212Models.Position;
 @Component
 public class Trading212Client {
 
+    /** The most T212 allows per history page. */
+    static final int PAGE_SIZE = 50;
+
     private final Map<BrokerAccount, Api> apis = new EnumMap<>(BrokerAccount.class);
+    private final String baseUrl;
 
     public Trading212Client(RestClient.Builder builder, AppProperties props) {
         var cfg = props.providers().trading212();
+        this.baseUrl = cfg.baseUrl().replaceAll("/+$", "");
         for (Trading212Account account : cfg.configuredAccounts()) {
             RestClient http = builder.clone()
                     .baseUrl(cfg.baseUrl())
@@ -36,7 +46,9 @@ public class Trading212Client {
                     .build();
             apis.put(account.id(), new Api(http,
                     new RateLimiter(1, Duration.ofSeconds(1)),
-                    new RateLimiter(1, Duration.ofSeconds(5))));
+                    new RateLimiter(1, Duration.ofSeconds(5)),
+                    new RateLimiter(20, Duration.ofMinutes(1)),
+                    new RateLimiter(20, Duration.ofMinutes(1))));
         }
     }
 
@@ -63,6 +75,37 @@ public class Trading212Client {
         return api.http().get().uri("/equity/account/summary").retrieve().body(AccountSummary.class);
     }
 
+    /**
+     * One page of filled and cancelled orders, newest first. Pass null for the first page, then the previous
+     * page's {@code nextPagePath}.
+     */
+    public Page<HistoricalOrder> orders(BrokerAccount account, String nextPagePath) {
+        Api api = api(account);
+        api.orders().acquire();
+        return page(api, "/equity/history/orders?limit=" + PAGE_SIZE, nextPagePath,
+                new ParameterizedTypeReference<Page<HistoricalOrder>>() { });
+    }
+
+    /** One page of dividends paid, newest first; paging as for {@link #orders}. */
+    public Page<Dividend> dividends(BrokerAccount account, String nextPagePath) {
+        Api api = api(account);
+        api.dividends().acquire();
+        return page(api, "/equity/history/dividends?limit=" + PAGE_SIZE, nextPagePath,
+                new ParameterizedTypeReference<Page<Dividend>>() { });
+    }
+
+    private <T> Page<T> page(Api api, String first, String nextPagePath, ParameterizedTypeReference<Page<T>> type) {
+        String path = nextPagePath == null ? first : relative(nextPagePath);
+        Page<T> page = api.http().get().uri(URI.create(baseUrl + path)).retrieve().body(type);
+        return page == null ? new Page<>(List.of(), null) : page;
+    }
+
+    /** T212 returns next-page paths from the host root ("/api/v0/equity/..."); the client's base URL already has /api/v0. */
+    static String relative(String nextPagePath) {
+        int at = nextPagePath.indexOf("/equity/");
+        return at >= 0 ? nextPagePath.substring(at) : nextPagePath;
+    }
+
     private Api api(BrokerAccount account) {
         Api api = apis.get(account);
         if (api == null) {
@@ -76,6 +119,7 @@ public class Trading212Client {
         return "Basic " + Base64.getEncoder().encodeToString(pair.getBytes(StandardCharsets.UTF_8));
     }
 
-    private record Api(RestClient http, RateLimiter positions, RateLimiter summary) {
+    private record Api(RestClient http, RateLimiter positions, RateLimiter summary, RateLimiter orders,
+                       RateLimiter dividends) {
     }
 }
