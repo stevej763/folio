@@ -110,6 +110,8 @@ export interface FeedItem {
   filingType: string | null
   category: string | null
   noisy: boolean
+  /** Kept articles are never removed by the 6-month retention clean-up. */
+  kept: boolean
 }
 
 export interface FeedPage {
@@ -126,5 +128,59 @@ export interface FeedFilters {
   include?: 'ALL' | 'NEWS' | 'FILINGS'
   includeNoisy?: boolean
   q?: string
+  keptOnly?: boolean
   limit?: number
+}
+
+export interface RunSummary {
+  provider: string
+  startedAt: string
+  finishedAt: string
+  targets: number
+  fetched: number
+  created: number
+  duplicates: number
+  irrelevant: number
+  blocked: number
+  failures: number
+}
+
+export interface ProviderInfo {
+  name: string
+  kind: 'COMPANY_NEWS' | 'FEED_NEWS' | 'FILINGS'
+  enabled: boolean
+  pausedUntil: string | null
+  lastRun: RunSummary | null
+}
+
+export interface ProviderCursor {
+  provider: string
+  symbol: string | null
+  lastFetchedAt: string | null
+  lastSuccessAt: string | null
+  lastError: string | null
+}
+
+export interface IngestStatus {
+  providers: ProviderInfo[]
+  cursors: ProviderCursor[]
+}
+
+export interface Storage {
+  articles: number
+  keptArticles: number
+  filings: number
+  oldestArticle: string | null
+  blockedArticlesStored: number
+  retention: {
+    months: number
+    cutoff: string
+    lastRun: { at: string; cutoff: string; deleted: number } | null
+  }
+}
+
+export interface BlockedPublisher {
+  id: number
+  name: string
+  blockedAt: string
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useFeed } from '../api/hooks'
+import { useBlockPublisher, useFeed, useKeepArticle } from '../api/hooks'
 import type { FeedFilters, FeedItem } from '../api/types'
 import { useDebounced } from '../hooks/useDebounced'
 import { formatLondonTime } from '../lib/format'
@@ -16,6 +16,7 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
   const [status, setStatus] = useState<FeedFilters['status']>()
   const [market, setMarket] = useState<FeedFilters['market']>()
   const [weakMatches, setWeakMatches] = useState(false)
+  const [keptOnly, setKeptOnly] = useState(false)
   const [include, setInclude] = useState<NonNullable<FeedFilters['include']>>('ALL')
   const [includeNoisy, setIncludeNoisy] = useState(false)
   const [text, setText] = useState('')
@@ -28,6 +29,7 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
     include,
     includeNoisy,
     minRelevance: weakMatches ? 0.3 : undefined,
+    keptOnly: keptOnly || undefined,
     q: q || undefined,
   }
   const feed = useFeed(filters)
@@ -71,6 +73,9 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
           <input type="checkbox" checked={weakMatches} onChange={(e) => setWeakMatches(e.target.checked)} /> Weaker
           matches
         </label>
+        <label title="Articles you marked to keep; they are never removed by the 6-month clean-up">
+          <input type="checkbox" checked={keptOnly} onChange={(e) => setKeptOnly(e.target.checked)} /> Kept only
+        </label>
         <input type="search" placeholder="Search news…" value={text} onChange={(e) => setText(e.target.value)} />
       </div>
 
@@ -94,6 +99,9 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
 }
 
 function FeedRow({ item }: { item: FeedItem }) {
+  const keep = useKeepArticle()
+  const block = useBlockPublisher()
+  const isNews = item.kind === 'NEWS'
   return (
     <li className={`feed-item ${item.kind.toLowerCase()}${item.noisy ? ' noisy' : ''}`}>
       <div className="feed-meta">
@@ -111,6 +119,32 @@ function FeedRow({ item }: { item: FeedItem }) {
         {item.title}
       </a>
       {item.summary && <p className="feed-summary">{truncate(item.summary, 280)}</p>}
+      {isNews && (
+        <div className="feed-actions">
+          <button
+            type="button"
+            aria-pressed={item.kept}
+            disabled={keep.isPending}
+            onClick={() => keep.mutate({ id: item.id, keep: !item.kept })}
+            title="Kept articles are never removed by the 6-month clean-up"
+          >
+            {item.kept ? 'Kept' : 'Keep'}
+          </button>
+          {item.source && (
+            <button
+              type="button"
+              disabled={block.isPending}
+              onClick={() => {
+                if (confirm(`Hide everything from ${item.source}? You can undo this on the Status page.`)) {
+                  block.mutate(item.source!)
+                }
+              }}
+            >
+              Block {item.source}
+            </button>
+          )}
+        </div>
+      )}
     </li>
   )
 }

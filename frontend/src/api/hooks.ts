@@ -1,13 +1,16 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiSend, queryString } from './client'
 import type {
+  BlockedPublisher,
   Company,
   FeedFilters,
   FeedPage,
   IndexQuote,
+  IngestStatus,
   Portfolio,
   Quote,
   SearchResult,
+  Storage,
   WatchlistItem,
   WatchlistItemInput,
 } from './types'
@@ -22,6 +25,9 @@ export const keys = {
   company: (symbol: string) => ['company', symbol] as const,
   quotes: (symbols: string[]) => ['quotes', symbols] as const,
   search: (q: string) => ['search', q] as const,
+  ingestStatus: ['admin', 'ingest'] as const,
+  storage: ['admin', 'storage'] as const,
+  blocked: ['admin', 'blocked'] as const,
 }
 
 export function useWatchlist() {
@@ -114,5 +120,71 @@ export function useFeed(filters: FeedFilters) {
       apiGet<FeedPage>(`/api/feed${queryString({ ...filters, cursor: pageParam })}`),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+  })
+}
+
+export function useKeepArticle() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, keep }: { id: number; keep: boolean }) =>
+      apiSend<void>(keep ? 'PUT' : 'DELETE', `/api/articles/${id}/keep`),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['feed'] }),
+        client.invalidateQueries({ queryKey: keys.storage }),
+      ]),
+  })
+}
+
+export function useIngestStatus() {
+  return useQuery({
+    queryKey: keys.ingestStatus,
+    queryFn: () => apiGet<IngestStatus>('/api/admin/ingest/status'),
+    refetchInterval: 15_000,
+  })
+}
+
+export function useRunProvider() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (provider: string) =>
+      apiSend<unknown>('POST', `/api/admin/ingest/run${queryString({ provider })}`),
+    // Runs happen in the background; check back shortly for the result.
+    onSuccess: () => setTimeout(() => client.invalidateQueries({ queryKey: keys.ingestStatus }), 3_000),
+  })
+}
+
+export function useStorage() {
+  return useQuery({ queryKey: keys.storage, queryFn: () => apiGet<Storage>('/api/admin/storage') })
+}
+
+export function useBlockedPublishers() {
+  return useQuery({ queryKey: keys.blocked, queryFn: () => apiGet<BlockedPublisher[]>('/api/admin/blocked-publishers') })
+}
+
+/** Blocking hides the publisher's stored articles at once, so the feed and ticker refresh too. */
+function useInvalidateBlocklist() {
+  const client = useQueryClient()
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: keys.blocked }),
+      client.invalidateQueries({ queryKey: keys.storage }),
+      client.invalidateQueries({ queryKey: ['feed'] }),
+    ])
+}
+
+export function useBlockPublisher() {
+  const invalidate = useInvalidateBlocklist()
+  return useMutation({
+    mutationFn: (name: string) => apiSend<BlockedPublisher>('POST', '/api/admin/blocked-publishers', { name }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUnblockPublisher() {
+  const invalidate = useInvalidateBlocklist()
+  return useMutation({
+    mutationFn: (id: number) => apiSend<void>('DELETE', `/api/admin/blocked-publishers/${id}`),
+    onSuccess: invalidate,
   })
 }

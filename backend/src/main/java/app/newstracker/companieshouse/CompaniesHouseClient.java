@@ -30,7 +30,7 @@ public class CompaniesHouseClient {
         var cfg = props.providers().companiesHouse();
         this.configured = cfg.configured();
         String auth = configured
-                ? "Basic " + Base64.getEncoder().encodeToString((cfg.apiKey() + ":").getBytes(StandardCharsets.UTF_8))
+                ? "Basic " + Base64.getEncoder().encodeToString((cfg.apiKey().strip() + ":").getBytes(StandardCharsets.UTF_8))
                 : "";
         this.http = builder.clone().baseUrl(cfg.baseUrl()).defaultHeader(HttpHeaders.AUTHORIZATION, auth).build();
     }
