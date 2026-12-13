@@ -23,7 +23,7 @@ Most holdings are London-listed (FTSE 100, FTSE 250, AIM); some are US. It runs 
 How it gets used:
 - **Mostly on desktop.** The dashboard stays open in a browser tab on a laptop or monitor through the day. Prices refresh every minute and new items arrive live over SSE, so it needs to be calm enough to leave open all day without being distracting. **Design desktop first**, and use wide screens well.
 - **The morning check.** RNS announcements land at 07:00 London time, so there's a burst of results, trading updates and director dealings first thing. The user wants to see quickly what's new for their companies and whether any of it matters. Sometimes this happens on a phone: the phone layout must work well, but it's secondary.
-- **Occasional upkeep.** The user adds companies, records shares and the average price paid, and edits notes.
+- **Occasional upkeep.** The user adds companies, records shares and the average price paid, and edits notes. They keep articles worth holding on to (articles are otherwise deleted after 6 months), block low-quality publishers, and now and then check the Status page to see whether the news and filings sources are healthy.
 
 The user is financially literate. Favour information density, scannability and precision over friendliness. Avoid a generic SaaS dashboard look.
 
@@ -33,7 +33,7 @@ The user is financially literate. Favour information density, scannability and p
 - **Styling approach:** plain CSS with custom properties (design tokens) is preferred. You may split it into several files or use CSS modules. Don't add a CSS framework or component library without a strong reason; if you add a dependency, say why. Self-host fonts: no CDNs, because Spring Boot serves the built app from the same origin on a LAN-only server.
 - **Don't change the behaviour of** `src/api/*` (including `auth.ts` and `client.ts`), the existing files in `src/hooks/*` and `src/lib/*`, or anything under `backend/`. Data fetching, auth, CSRF handling, formatting (`lib/format.ts`) and the ticker merge logic are tested and correct. You may add new files, such as a theme hook.
 - **You may change** the JSX markup in `src/components/*`, `src/pages/*` and `App.tsx` to restructure layout, add wrapper elements and class names, or swap native controls for better ones, as long as the behaviour stays the same.
-- **Tests must still pass:** `cd frontend && npm test`, `npm run lint` and `npm run build`. Tests look up elements by text, label and role, so keep these exactly:
+- **Tests must still pass:** in `frontend/`, `npm test`, `npm run lint` and `npm run build` at the end of every stage. At the end of stage 3, also run the Playwright browser tests, `npm run e2e` (they need Docker; see the README). The unit tests look up elements by text, label and role, so keep these exactly:
   - **Holdings:** the formatted values `115.50p`, `US$1,693.25`, `£1,306.82` and `£2,461.82`, and the text "ECB exchange rates from …".
   - **News ticker:**
     - headline links with `target="_blank"` and `rel="noopener noreferrer"`
@@ -48,6 +48,16 @@ The user is financially literate. Favour information density, scannability and p
     - errors shown with `role="alert"`
 
     Labels must stay programmatically tied to their inputs: a wrapping `<label>` or `htmlFor`/`id`, not placeholder-only fields.
+  - **Feed actions:** buttons named "Keep" (with `aria-pressed`; "Kept" once kept) and "Block {publisher}".
+
+  The Playwright tests in `frontend/e2e/` run the real app in Chromium at desktop size. Beyond the above, they rely on:
+  - **Class names:** `.feed`, `.feed-item` and `.blocked-publishers li`.
+  - **Accessible names:** the ticker's `aria-label="Latest news"`; the filters "Show routine filings", "Kept only" and "Market" (a native `<select>`, chosen by its option label "London only"); the nav links "Dashboard" and "Status"; and the headings "Holdings" and "Stored data".
+  - **Real table rows:** in the holdings, watchlist and status tables, picked with `getByRole('row')`. Watchlist rows have "Edit"/"Save" buttons and a number input.
+  - **Native `confirm()` dialogs:** "Block {publisher}" is accepted through one.
+  - **Exact text:** "Wrong username or password.", "Off (not configured)" and "No source is currently failing.".
+
+  If a design change genuinely needs one of these to change, such as a segmented control replacing the market `<select>` or an inline confirmation replacing `confirm()`, update the e2e test in the same commit so it checks the same behaviour, and say so in your summary. Don't weaken what a test checks.
 - **Accessibility:** WCAG AA contrast in both themes, visible focus states, and keyboard-usable controls. Gains and losses must not be shown by colour alone (the signs `+` and `−` already help; keep them). Respect `prefers-reduced-motion`; the ticker already stops scrolling under it.
 - **Locale:** British English and `en-GB` formatting throughout. All times show in Europe/London time.
 
@@ -55,10 +65,16 @@ The user is financially literate. Favour information density, scannability and p
 
 The real app needs the Java backend, Postgres, API keys and a sign-in, so build a dev-only mock mode first. It will be kept and reused for future design work.
 
-- **Running it:** add a script such as `npm run dev:mock`. MSW (Mock Service Worker, a dev dependency) is the suggested tool. Mocks must never be part of the production build or of `npm run dev`, and must not affect the Vitest tests (they stub `fetch` themselves).
+- **Running it:** add a script such as `npm run dev:mock`. MSW (Mock Service Worker, a dev dependency) is the suggested tool. Mocks must never be part of the production build, of `npm run dev`, or of the image the e2e tests build. They must not affect the Vitest tests either (those stub `fetch` themselves).
 - **Data:** put fixtures in one place (e.g. `src/mocks/`) and type them with `src/api/types.ts`. Cover every endpoint the app calls:
   - **Auth:** `GET /api/auth/me`, `POST /api/auth/login`, `/password` and `/logout`. Provide a way to start signed out, on the first-run "Choose your password" screen, or signed in; a query parameter or env var is fine.
-  - **Data endpoints:** `/api/watchlist` (GET/POST/PUT/DELETE), `/api/companies/search`, `/api/companies/{symbol}`, `/api/quotes`, `/api/portfolio`, `/api/market/indices` and `/api/feed`, including cursor paging and the query-string filters.
+  - **Data endpoints:**
+    - `/api/watchlist` (GET/POST/PUT/DELETE)
+    - `/api/companies/search` and `/api/companies/{symbol}`
+    - `/api/quotes`, `/api/portfolio` and `/api/market/indices`
+    - `/api/feed`, including cursor paging and the query-string filters (`keptOnly` among them)
+    - `PUT`/`DELETE /api/articles/{id}/keep`
+  - **Status page endpoints:** `/api/admin/ingest/status`, `POST /api/admin/ingest/run`, `/api/admin/storage` and `/api/admin/blocked-publishers` (GET/POST/DELETE). Blocking a publisher should hide its articles from the mocked feed.
   - **`/api/feed/stream` (SSE):** send a `ready` event, then an `item` event every 10–20 seconds, so the live ticker can be seen working.
 - **Realistic content:**
   - UK companies (e.g. `VOD.L`, `LLOY.L`, `BT-A.L`, `RR.L`, `AZN.L`) and a couple of US ones (`AAPL`, `MSFT`)
@@ -68,6 +84,8 @@ The real app needs the Java backend, Postgres, API keys and a sign-in, so build 
   - Companies House and SEC filings
   - long and short headlines, with and without summaries
   - a UK company with no LEI and one with no logo
+  - some kept articles, and a couple of blocked publishers
+  - for the Status page: sources in every state (OK, Errors, Paused (rate limited), Off (not configured), Waiting for first run), with a few per-company errors
 - **States:** make the empty, loading (artificial delay), error and partial-totals (`complete: false`) states easy to reach.
 - **README:** document it in a short section.
 
@@ -110,7 +128,7 @@ Save the screenshots under `docs/design/options/`, and the name recommendations 
 ## Stage 3: screens and components
 
 **App shell (`App.tsx`, wrapped in `AuthGate`)**
-- **Header:** the nav (Dashboard, Watchlist), `MarketStrip`, and `UserMenu` (the username links to `/account`, plus a "Sign out" button). The theme toggle goes here too.
+- **Header:** the nav (Dashboard, Watchlist, Status), `MarketStrip`, and `UserMenu` (the username links to `/account`, plus a "Sign out" button). The theme toggle goes here too. That's a lot for one bar, so give the wordmark, nav, market data and account controls a clear order. Status is a utility page, not a main destination: it can be visually quieter than Dashboard and Watchlist, but keep its link named "Status".
 - **`AuthGate` states:**
   - While it checks the session it renders nothing (`null`). Consider a minimal splash instead, so there's no blank flash.
   - When the server can't be reached it shows plain text ("Can't reach the server…"); give it a proper full-page error state.
@@ -143,8 +161,9 @@ Save the screenshots under `docs/design/options/`, and the name recommendations 
 - On a phone, switch to a card or priority-column layout.
 
 **FeedList (dashboard "Latest" and the company page)**
-- A filterable, paged list. Filters: market, owned/watching, type (news/filings), "show routine filings", "weaker matches" and a text search. They're plain `<select>`s and checkboxes today; segmented controls or chips would suit them better.
+- A filterable, paged list. Filters: market, owned/watching, type (news/filings), "Show routine filings", "Weaker matches", "Kept only" and a text search. They're plain `<select>`s and checkboxes today. Segmented controls or chips would suit them better (see the e2e note above if you change the market `<select>`).
 - Each row has the London time, symbol links, the source (for filings, "RNS · Final Results"), the headline linking out in a new tab, and an optional summary (up to 280 characters).
+- News rows also have two actions: **Keep/Kept** (a toggle; kept articles survive the 6-month clean-up) and **Block {publisher}** (asks first, then hides everything from that publisher). They're secondary to reading, so make them quiet until hover or focus on desktop, but always reachable by keyboard and on touch. A kept article should be recognisable in the list.
 - `noisy` filings appear only when "show routine filings" is on, and should look clearly de-emphasised.
 - `category` is in the data but not shown yet; you may show it as a badge.
 - Design the empty, loading and error states and the "Load more" button.
@@ -161,6 +180,21 @@ Save the screenshots under `docs/design/options/`, and the name recommendations 
 - **No-LEI warning:** when a UK company has no LEI, a warning says RNS can't be fetched. It should be noticeable but not alarming.
 - **Feed:** the company's news and announcements follow.
 - There is no price history API, so don't design a chart that needs one.
+
+**StatusPage (`/status`)**
+
+An operations page: it should look like part of the same app, but plainer. It has four sections:
+- **Sources:** a wide 12-column table, with a row for each source (yahoo-rss, google-news, uk-feeds, fca-rns, sec, companies-house, marketaux, guardian, finnhub). Each row shows:
+  - the type and state: OK / Errors / Paused until … (rate limited) / Off (not configured) / Waiting for first run
+  - when it last ran, and the counts from that run: companies, fetched, new, duplicates, not relevant, blocked, failed
+  - a "Run now" button
+
+  Make the state scannable: a status dot or pill and colour, plus the text. Rows already carry `data-state`. Consider grouping the count columns or making them less prominent.
+- **Problems:** a table of per-company errors, or "No source is currently failing.".
+- **Stored data:** a definition list of article/filing counts, the oldest article, the clean-up policy and the last run, and the number of articles hidden by the blocklist.
+- **Blocked publishers:** a list with "Unblock" buttons, plus a small form to add one.
+
+On a phone, the sources table can scroll sideways or collapse to cards.
 
 **Shared:**
 - the up/down/flat classes (`.up`, `.down`, `.flat` from `changeClass`), `.muted` and `.error`
@@ -184,6 +218,6 @@ Save the screenshots under `docs/design/options/`, and the name recommendations 
    - a layout that is designed desktop first and works down to a phone
 4. The chosen name applied in the UI (see stage 2), and a favicon that matches the new look and name (`frontend/public/favicon.svg`).
 5. A short `docs/design.md` covering the chosen direction and why, the tokens, and the component conventions, so future features can follow them.
-6. Final screenshots of the login, dashboard, watchlist, company and account pages, at 1440px and 375px wide, in both themes.
+6. Final screenshots of the login, dashboard, watchlist, company, status and account pages, at 1440px and 375px wide, in both themes.
 
-Work on the current branch, `feature/watchlist-and-ingestion`, or a branch off it. Commit in logical steps (mock mode, options, final design), but don't push until asked.
+Create a new branch off `main` (e.g. `feature/design`) and work there; never commit to `main`. Commit in logical steps (mock mode, options, final design), but don't push or open a pull request until asked.
