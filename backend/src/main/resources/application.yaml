@@ -26,6 +26,8 @@ server:
   forward-headers-strategy: native
   servlet:
     session:
+      # Sessions live in memory only: restarting the app signs you out.
+      persistent: false
       timeout: ${SESSION_TIMEOUT:14d}
       cookie:
         http-only: true
@@ -79,6 +81,9 @@ app:
       api-key: ${COMPANIES_HOUSE_API_KEY:}
       base-url: https://api.company-information.service.gov.uk
       document-base-url: https://find-and-update.company-information.service.gov.uk
+  retention:
+    # Articles older than this are deleted nightly (03:30 London) unless kept. Filings are not.
+    article-months: ${ARTICLE_RETENTION_MONTHS:6}
   ingest:
     enabled: ${INGEST_ENABLED:true}
     backfill-days: 7

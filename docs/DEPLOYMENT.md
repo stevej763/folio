@@ -123,7 +123,14 @@ server's IP and `APP_PORT`, and under *Advanced* add `proxy_buffering off; proxy
 - Some routers block DNS answers that point at private addresses ("DNS rebinding protection"). If
   the name does not resolve at home, allow the domain in the router or use a local DNS override.
 
-## 6. Backups
+## 6. Keeping an eye on it
+
+The **Status** page (top navigation) shows each news and filings source: whether it is working,
+paused after being rate-limited, or switched off for lack of an API key, what its last run found,
+and which companies are failing and why. It also shows what is stored, the clean-up policy, and the
+list of blocked publishers (add one there, or with *Block* on any article in the feed).
+
+## 7. Backups
 
 Everything (watchlist, holdings, stored news) is in Postgres. For example, nightly:
 
@@ -140,6 +147,7 @@ pg_dump -Fc -h db-host -U newstracker newstracker > /backups/newstracker-$(date 
 | `SESSION_TIMEOUT` | `14d` | How long a login lasts. Sessions are in memory: a restart signs you out. |
 | `APP_PORT` | `8080` | Port published on this server's network interfaces. |
 | `INGEST_ENABLED` | `true` | Background fetching of news and filings. |
+| `ARTICLE_RETENTION_MONTHS` | `6` | Articles older than this are deleted nightly (03:30 London) unless marked *Keep*. Filings are kept. |
 | `FINNHUB_API_KEY` | – | Symbol search (all markets); news and quotes for US companies. |
 | `COMPANIES_HOUSE_API_KEY` | – | Companies House filings for UK companies. |
 | `EDGAR_USER_AGENT` | – | Contact string the SEC requires (US filings). |

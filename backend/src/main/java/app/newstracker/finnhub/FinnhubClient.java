@@ -34,7 +34,7 @@ public class FinnhubClient {
         this.limiter = new RateLimiter(Math.max(1, cfg.requestsPerMinute()), Duration.ofMinutes(1));
         this.http = builder.clone()
                 .baseUrl(cfg.baseUrl())
-                .defaultHeader("X-Finnhub-Token", configured ? cfg.apiKey() : "")
+                .defaultHeader("X-Finnhub-Token", configured ? cfg.apiKey().strip() : "")
                 .build();
     }
 

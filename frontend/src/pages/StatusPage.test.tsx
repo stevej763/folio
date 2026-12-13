@@ -1,0 +1,90 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { BlockedPublisher, IngestStatus, Storage } from '../api/types'
+import { StatusPage } from './StatusPage'
+
+const now = new Date().toISOString()
+const run = (overrides = {}) => ({
+  provider: 'x', startedAt: now, finishedAt: now, targets: 3, fetched: 20, created: 4, duplicates: 10,
+  irrelevant: 5, blocked: 1, failures: 0, ...overrides,
+})
+
+const status: IngestStatus = {
+  providers: [
+    { name: 'yahoo-rss', kind: 'COMPANY_NEWS', enabled: true, pausedUntil: null, lastRun: run() },
+    { name: 'google-news', kind: 'COMPANY_NEWS', enabled: true, pausedUntil: '2026-12-13T17:00:00Z', lastRun: run({ failures: 1 }) },
+    { name: 'companies-house', kind: 'FILINGS', enabled: false, pausedUntil: null, lastRun: null },
+    { name: 'fca-rns', kind: 'FILINGS', enabled: true, pausedUntil: null, lastRun: run({ failures: 2 }) },
+  ],
+  cursors: [
+    { provider: 'fca-rns', symbol: 'VOD.L', lastFetchedAt: now, lastSuccessAt: null, lastError: 'HTTP 503 Service Unavailable' },
+    { provider: 'yahoo-rss', symbol: 'VOD.L', lastFetchedAt: now, lastSuccessAt: now, lastError: null },
+  ],
+}
+const storage: Storage = {
+  articles: 1234, keptArticles: 7, filings: 88, oldestArticle: '2026-06-14T08:00:00Z', blockedArticlesStored: 3,
+  retention: { months: 6, cutoff: '2026-06-13T12:00:00Z', lastRun: { at: now, cutoff: now, deleted: 42 } },
+}
+const blocked: BlockedPublisher[] = [{ id: 1, name: 'StockInvest.us', blockedAt: now }]
+
+function stubServer() {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
+    if (method !== 'GET') return new Response(method === 'DELETE' ? null : '{}', { status: method === 'DELETE' ? 204 : 202 })
+    const body = url.startsWith('/api/admin/ingest/status') ? status : url === '/api/admin/storage' ? storage : blocked
+    return new Response(JSON.stringify(body), { status: 200 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('StatusPage', () => {
+  it('shows each source state, failing companies, storage and the blocklist', async () => {
+    stubServer()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <StatusPage />
+      </QueryClientProvider>,
+    )
+
+    const rows = (await screen.findAllByRole('row')).map((r) => r.textContent ?? '')
+    expect(rows.find((r) => r.startsWith('yahoo-rss'))).toContain('OK')
+    expect(rows.find((r) => r.startsWith('google-news'))).toContain('Paused until')
+    expect(rows.find((r) => r.startsWith('companies-house'))).toContain('Off (not configured)')
+    expect(rows.find((r) => r.startsWith('fca-rns'))).toContain('Errors')
+
+    const problems = screen.getByRole('heading', { name: 'Problems' }).parentElement!
+    expect(within(problems).getByText('HTTP 503 Service Unavailable')).toBeInTheDocument()
+    expect(within(problems).queryByText('yahoo-rss')).not.toBeInTheDocument()
+
+    expect(await screen.findByText('1,234 (7 kept)')).toBeInTheDocument()
+    expect(screen.getByText(/42 deleted/)).toBeInTheDocument()
+    expect(screen.getByText('StockInvest.us')).toBeInTheDocument()
+  })
+
+  it('runs a source and blocks a publisher', async () => {
+    const fetchMock = stubServer()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <StatusPage />
+      </QueryClientProvider>,
+    )
+
+    const yahooRow = (await screen.findAllByRole('row')).find((r) => r.textContent?.startsWith('yahoo-rss'))!
+    fireEvent.click(within(yahooRow).getByRole('button', { name: 'Run now' }))
+    const offRow = screen.getAllByRole('row').find((r) => r.textContent?.startsWith('companies-house'))!
+    expect(within(offRow).getByRole('button', { name: 'Run now' })).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Publisher to block'), { target: { value: 'Traders Union' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Block' }))
+
+    await vi.waitFor(() => {
+      const calls = fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url} ${init?.body ?? ''}`)
+      expect(calls).toContain('POST /api/admin/ingest/run?provider=yahoo-rss ')
+      expect(calls).toContain('POST /api/admin/blocked-publishers {"name":"Traders Union"}')
+    })
+  })
+})

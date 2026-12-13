@@ -14,6 +14,7 @@ export function feedItem(key: string, publishedAt: string, overrides: Partial<Fe
     filingType: null,
     category: null,
     noisy: false,
+    kept: false,
     ...overrides,
   }
 }

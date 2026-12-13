@@ -5,6 +5,7 @@ import { UserMenu } from './components/UserMenu'
 import { AccountPage } from './pages/AccountPage'
 import { CompanyPage } from './pages/CompanyPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { StatusPage } from './pages/StatusPage'
 import { WatchlistPage } from './pages/WatchlistPage'
 
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
             Dashboard
           </NavLink>
           <NavLink to="/watchlist">Watchlist</NavLink>
+          <NavLink to="/status">Status</NavLink>
         </nav>
         <MarketStrip />
         <UserMenu />
@@ -26,6 +28,7 @@ export default function App() {
           <Route path="/watchlist" element={<WatchlistPage />} />
           <Route path="/company/:symbol" element={<CompanyPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/status" element={<StatusPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

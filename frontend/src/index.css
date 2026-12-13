@@ -160,3 +160,14 @@ td {
   display: grid;
   gap: 0.25rem;
 }
+
+.feed-actions {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.providers tr[data-state='errors'] td:nth-child(3),
+.providers tr[data-state='paused'] td:nth-child(3) {
+  color: #c62828;
+}

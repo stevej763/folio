@@ -18,7 +18,8 @@ public record FeedItem(String key,
                        List<CompanyRef> companies,
                        String filingType,
                        String category,
-                       boolean noisy) {
+                       boolean noisy,
+                       boolean kept) {
 
     public enum Kind {
         NEWS,

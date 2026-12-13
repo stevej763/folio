@@ -45,7 +45,7 @@ public class FeedService {
         if (query.include() != Include.FILINGS) {
             merged.addAll(news(query, null));
         }
-        if (query.include() != Include.NEWS && (query.text() == null || query.text().isBlank())) {
+        if (query.include() != Include.NEWS && (query.text() == null || query.text().isBlank()) && !query.keptOnly()) {
             merged.addAll(filings(query, null));
         }
         merged.sort(Comparator.comparing(FeedItem::publishedAt).reversed()
@@ -61,7 +61,7 @@ public class FeedService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return news(new FeedQuery(null, null, null, Include.NEWS, false, minRelevance, null, null, ids.size()), ids);
+        return news(new FeedQuery(null, null, null, Include.NEWS, false, false, minRelevance, null, null, ids.size()), ids);
     }
 
     /** Specific filings (noisy ones excluded), for pushing to live clients. */
@@ -69,14 +69,17 @@ public class FeedService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return filings(new FeedQuery(null, null, null, Include.FILINGS, false, 0, null, null, ids.size()), ids);
+        return filings(new FeedQuery(null, null, null, Include.FILINGS, false, false, 0, null, null, ids.size()), ids);
     }
 
     private List<FeedItem> news(FeedQuery q, Collection<Long> ids) {
         MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("minRelevance", q.minRelevance())
                 .addValue("limit", q.limit() + 1);
-        StringBuilder where = new StringBuilder("ac.relevance >= :minRelevance");
+        // Kept articles stay visible whatever their score; blocked publishers are hidden.
+        StringBuilder where = new StringBuilder(q.keptOnly() ? "a.kept" : "ac.relevance >= :minRelevance");
+        where.append(" and not exists (select 1 from blocked_publisher b"
+                + " where b.name_key = lower(trim(a.publisher)))");
         companyFilters(q, where, p);
         if (q.text() != null && !q.text().isBlank()) {
             where.append(" and a.search_vector @@ websearch_to_tsquery('english', :text)");
@@ -95,7 +98,7 @@ public class FeedService {
                     : " and a.published_at < :cursorAt");
         }
         String sql = """
-                select a.id, a.title, a.url, a.publisher, a.summary, a.published_at,
+                select a.id, a.title, a.url, a.publisher, a.summary, a.published_at, a.kept,
                        json_agg(json_build_object('symbol', c.symbol, 'name', c.name, 'relevance', ac.relevance)
                                 order by ac.relevance desc, c.symbol) as companies
                 from article a
@@ -109,7 +112,7 @@ public class FeedService {
                 """.formatted(where);
         return jdbc.query(sql, p, (rs, i) -> new FeedItem("news-" + rs.getLong("id"), Kind.NEWS, rs.getLong("id"),
                 rs.getString("title"), rs.getString("url"), rs.getString("publisher"), rs.getString("summary"),
-                rs.getTimestamp("published_at").toInstant(), companies(rs), null, null, false));
+                rs.getTimestamp("published_at").toInstant(), companies(rs), null, null, false, rs.getBoolean("kept")));
     }
 
     private List<FeedItem> filings(FeedQuery q, Collection<Long> ids) {
@@ -144,7 +147,7 @@ public class FeedService {
                 rs.getString("title"), rs.getString("url"), sourceLabel(rs.getString("source")), null,
                 rs.getTimestamp("filed_at").toInstant(),
                 List.of(new CompanyRef(rs.getString("symbol"), rs.getString("name"), null)),
-                rs.getString("type"), rs.getString("category"), rs.getBoolean("noisy")));
+                rs.getString("type"), rs.getString("category"), rs.getBoolean("noisy"), false));
     }
 
     private static void companyFilters(FeedQuery q, StringBuilder where, MapSqlParameterSource p) {
