@@ -1,11 +1,13 @@
 import { Link, NavLink, Route, Routes } from 'react-router'
 import { AuthGate } from './components/AuthGate'
 import { MarketStrip } from './components/MarketStrip'
+import { ThemeToggle } from './components/ThemeToggle'
 import { UserMenu } from './components/UserMenu'
 import { Wordmark } from './components/Wordmark'
 import { AccountPage } from './pages/AccountPage'
 import { CompanyPage } from './pages/CompanyPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { NotFoundPage } from './pages/NotFoundPage'
 import { StatusPage } from './pages/StatusPage'
 import { WatchlistPage } from './pages/WatchlistPage'
 
@@ -27,9 +29,14 @@ export default function App() {
                 Status
               </NavLink>
             </nav>
-            <UserMenu />
+            <div className="header-tools">
+              <ThemeToggle />
+              <UserMenu />
+            </div>
           </div>
-          <MarketStrip />
+          <div className="market-strip-row">
+            <MarketStrip />
+          </div>
         </header>
         <main className="app-main">
           <Routes>
@@ -38,7 +45,7 @@ export default function App() {
             <Route path="/company/:symbol" element={<CompanyPage />} />
             <Route path="/account" element={<AccountPage />} />
             <Route path="/status" element={<StatusPage />} />
-            <Route path="*" element={<p>Page not found.</p>} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>
       </div>

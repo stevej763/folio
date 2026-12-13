@@ -52,8 +52,10 @@ export function AddCompanyForm() {
   }
 
   return (
-    <section className="add-company">
-      <h2>Add a company</h2>
+    <section className="panel add-company" aria-labelledby="add-heading">
+      <h2 id="add-heading" className="panel-title">
+        Add a company
+      </h2>
       {!selected && (
         <>
           <input
@@ -63,8 +65,10 @@ export function AddCompanyForm() {
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Search companies"
           />
-          {search.isFetching && <p>Searching…</p>}
-          {search.data && search.data.length === 0 && debounced.length >= 2 && <p>No London or US listings found.</p>}
+          {search.isFetching && <p className="muted state-loading">Searching…</p>}
+          {search.data && search.data.length === 0 && debounced.length >= 2 && (
+            <p className="muted">No London or US listings found.</p>
+          )}
           <ul className="search-results">
             {search.data?.map((r) => (
               <li key={r.symbol}>
@@ -78,25 +82,29 @@ export function AddCompanyForm() {
       )}
 
       {selected && (
-        <form onSubmit={submit}>
-          <p>
-            <strong>{selected.symbol}</strong> {selected.name}{' '}
-            <button type="button" onClick={reset}>
+        <form onSubmit={submit} className="add-form">
+          <p className="add-selected">
+            <strong className="symbol">{selected.symbol}</strong> {selected.name}{' '}
+            <button type="button" className="button-quiet" onClick={reset}>
               Change
             </button>
           </p>
-          <label>
-            <input type="radio" checked={status === 'WATCHING'} onChange={() => setStatus('WATCHING')} /> Watching
-          </label>
-          <label>
-            <input type="radio" checked={status === 'OWNED'} onChange={() => setStatus('OWNED')} /> I own this
-          </label>
+          <div className="segmented" role="radiogroup" aria-label="Status">
+            <label>
+              <input type="radio" name="status" checked={status === 'WATCHING'} onChange={() => setStatus('WATCHING')} />{' '}
+              Watching
+            </label>
+            <label>
+              <input type="radio" name="status" checked={status === 'OWNED'} onChange={() => setStatus('OWNED')} /> I own
+              this
+            </label>
+          </div>
           {status === 'OWNED' && (
             <div className="holding-fields">
-              <label>
+              <label className="field">
                 Shares <input type="number" min="0" step="any" value={shares} onChange={(e) => setShares(e.target.value)} />
               </label>
-              <label>
+              <label className="field">
                 Average price paid{' '}
                 <input type="number" min="0" step="any" value={costBasis} onChange={(e) => setCostBasis(e.target.value)} />
               </label>
@@ -109,10 +117,14 @@ export function AddCompanyForm() {
               </select>
             </div>
           )}
-          <button type="submit" disabled={add.isPending}>
+          <button type="submit" className="button-primary" disabled={add.isPending}>
             {add.isPending ? 'Adding…' : 'Add'}
           </button>
-          {add.isError && <p className="error">{add.error.message}</p>}
+          {add.isError && (
+            <p className="error form-error" role="alert">
+              {add.error.message}
+            </p>
+          )}
         </form>
       )}
     </section>

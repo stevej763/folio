@@ -55,7 +55,11 @@ export function ChangePasswordForm({ currentLabel = 'Current password', onDone }
           {change.error.message}
         </p>
       )}
-      {change.isSuccess && <p role="status">Password changed.</p>}
+      {change.isSuccess && (
+        <p role="status" className="form-success">
+          Password changed.
+        </p>
+      )}
     </form>
   )
 }
