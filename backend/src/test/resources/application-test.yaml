@@ -1,5 +1,7 @@
 # Tests never call real providers or run the scheduler.
 app:
+  auth:
+    enabled: false
   providers:
     finnhub:
       api-key: test-key

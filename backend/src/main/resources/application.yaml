@@ -20,6 +20,18 @@ spring:
   flyway:
     enabled: true
 
+server:
+  # Behind a reverse proxy that terminates TLS: trust its X-Forwarded-* headers (from private
+  # addresses only), so the app knows requests arrived over HTTPS and sees real client addresses.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:14d}
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+
 management:
   endpoints:
     web:
@@ -27,6 +39,12 @@ management:
         include: health,info
 
 app:
+  auth:
+    enabled: ${APP_AUTH_ENABLED:true}
+    username: ${APP_USERNAME:}
+    password-hash: ${APP_PASSWORD_HASH:}
+    max-failed-attempts: 5
+    lockout: PT15M
   providers:
     finnhub:
       api-key: ${FINNHUB_API_KEY:}

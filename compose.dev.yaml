@@ -33,6 +33,9 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/newstracker
       DB_USER: newstracker
       DB_PASSWORD: newstracker
+      # Local dev runs over plain HTTP without a login; set to true to try the login page.
+      APP_AUTH_ENABLED: ${DEV_AUTH_ENABLED:-false}
+      SESSION_COOKIE_SECURE: "false"
     ports:
       - '8080:8080'
 

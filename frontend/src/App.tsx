@@ -1,13 +1,14 @@
 import { NavLink, Route, Routes } from 'react-router'
-import { BackendStatus } from './components/BackendStatus'
+import { AuthGate } from './components/AuthGate'
 import { MarketStrip } from './components/MarketStrip'
+import { UserMenu } from './components/UserMenu'
 import { CompanyPage } from './pages/CompanyPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { WatchlistPage } from './pages/WatchlistPage'
 
 export default function App() {
   return (
-    <>
+    <AuthGate>
       <header className="app-header">
         <nav>
           <NavLink to="/" end>
@@ -16,7 +17,7 @@ export default function App() {
           <NavLink to="/watchlist">Watchlist</NavLink>
         </nav>
         <MarketStrip />
-        <BackendStatus />
+        <UserMenu />
       </header>
       <main>
         <Routes>
@@ -26,6 +27,6 @@ export default function App() {
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>
-    </>
+    </AuthGate>
   )
 }

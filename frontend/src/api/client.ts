@@ -8,11 +8,12 @@ export class ApiError extends Error {
 }
 
 /** Spring Security puts its CSRF token in this cookie; it must be echoed on state-changing requests. */
-function csrfToken(): string | undefined {
-  return document.cookie
+export function csrfHeader(): Record<string, string> {
+  const token = document.cookie
     .split('; ')
     .find((c) => c.startsWith('XSRF-TOKEN='))
     ?.split('=')[1]
+  return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {}
 }
 
 async function handle<T>(res: Response, label: string): Promise<T> {
@@ -39,10 +40,8 @@ export async function apiGet<T>(path: string): Promise<T> {
 }
 
 export async function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...csrfHeader() }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const token = csrfToken()
-  if (token) headers['X-XSRF-TOKEN'] = decodeURIComponent(token)
   const res = await fetch(path, {
     method,
     headers,

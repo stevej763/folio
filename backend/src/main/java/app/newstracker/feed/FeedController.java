@@ -11,6 +11,7 @@ import app.newstracker.feed.FeedQuery.Include;
 import app.newstracker.market.Market;
 import app.newstracker.market.Symbols;
 import app.newstracker.watchlist.WatchlistStatus;
+import jakarta.servlet.http.HttpServletResponse;
 
 @RestController
 @RequestMapping("/api/feed")
@@ -47,7 +48,10 @@ public class FeedController {
     }
 
     @GetMapping("/stream")
-    public SseEmitter stream() {
+    public SseEmitter stream(HttpServletResponse response) {
+        // Tell nginx-style reverse proxies not to buffer the stream, or events arrive in bursts.
+        response.setHeader("X-Accel-Buffering", "no");
+        response.setHeader("Cache-Control", "no-cache");
         return stream.subscribe();
     }
 }
