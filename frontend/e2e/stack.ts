@@ -27,5 +27,5 @@ export function compose(args: string[], input?: string): string {
 /** Loads the known data and resets the account to first start (see seed.sql). */
 export function seed(): void {
   const sql = readFileSync(path.join(here, 'seed.sql'), 'utf8')
-  compose(['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-q', '-U', 'newstracker', '-d', 'newstracker'], sql)
+  compose(['exec', '-T', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1', '-q', '-U', 'folio', '-d', 'folio'], sql)
 }

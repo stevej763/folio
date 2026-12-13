@@ -2,14 +2,14 @@ spring:
   config:
     import: optional:file:../.env[.properties],optional:file:.env[.properties]
   application:
-    name: news-tracker
+    name: folio
   threads:
     virtual:
       enabled: true
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/newstracker}
-    username: ${DB_USER:newstracker}
-    password: ${DB_PASSWORD:newstracker}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/folio}
+    username: ${DB_USER:folio}
+    password: ${DB_PASSWORD:folio}
   mvc:
     problemdetails:
       enabled: true
@@ -55,20 +55,20 @@ app:
       base-url: https://finnhub.io/api/v1
       requests-per-minute: 50   # free tier allows 60; free tier covers US companies (search is global)
     sec:
-      user-agent: ${EDGAR_USER_AGENT:NewsTracker contact@example.com}
+      user-agent: ${EDGAR_USER_AGENT:Folio contact@example.com}
       data-base-url: https://data.sec.gov
       www-base-url: https://www.sec.gov
       requests-per-second: 5    # SEC allows 10
     yahoo:
       chart-base-url: https://query1.finance.yahoo.com
-      user-agent: "Mozilla/5.0 (compatible; NewsTracker/0.1)"
+      user-agent: "Mozilla/5.0 (compatible; Folio/0.1)"
       requests-per-second: 2    # unofficial endpoint: stay gentle
     gleif:
       base-url: https://api.gleif.org/api/v1
     frankfurter:
       base-url: https://api.frankfurter.dev/v1
     rss:
-      user-agent: "Mozilla/5.0 (compatible; NewsTracker/0.1)"
+      user-agent: "Mozilla/5.0 (compatible; Folio/0.1)"
       requests-per-second: 2
       yahoo-base-url: https://feeds.finance.yahoo.com
       google-news-base-url: https://news.google.com

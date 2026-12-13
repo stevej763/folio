@@ -2,18 +2,18 @@
 # see docs/DEPLOYMENT.md.
 #   docker compose up -d --build
 # Local development uses compose.dev.yaml instead.
-name: newstracker
+name: folio
 
 services:
   app:
     build: .
-    image: news-tracker:latest
+    image: folio:latest
     restart: unless-stopped
     env_file:
       - path: .env
         required: false
     environment:
-      DB_URL: ${DB_URL:?DB_URL must be set, e.g. jdbc:postgresql://db-host:5432/newstracker}
+      DB_URL: ${DB_URL:?DB_URL must be set, e.g. jdbc:postgresql://db-host:5432/folio}
       DB_USER: ${DB_USER:?DB_USER must be set}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
       # First-login credentials: they get you past the login screen to set your permanent password.

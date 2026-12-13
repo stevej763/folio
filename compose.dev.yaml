@@ -4,21 +4,21 @@
 #   (stored in the dev database).
 # Database only (for ./gradlew bootRun + npm run dev):
 #   docker compose -f compose.dev.yaml up -d postgres
-name: newstracker-dev
+name: folio-dev
 
 services:
   postgres:
     image: postgres:17
     environment:
-      POSTGRES_DB: newstracker
-      POSTGRES_USER: newstracker
-      POSTGRES_PASSWORD: newstracker
+      POSTGRES_DB: folio
+      POSTGRES_USER: folio
+      POSTGRES_PASSWORD: folio
     ports:
       - '5432:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U newstracker -d newstracker']
+      test: ['CMD-SHELL', 'pg_isready -U folio -d folio']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -32,9 +32,9 @@ services:
       - path: .env
         required: false
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/newstracker
-      DB_USER: newstracker
-      DB_PASSWORD: newstracker
+      DB_URL: jdbc:postgresql://postgres:5432/folio
+      DB_USER: folio
+      DB_PASSWORD: folio
       APP_USERNAME: ${APP_USERNAME:?APP_USERNAME must be set in .env}
       APP_DEFAULT_PASSWORD: ${APP_DEFAULT_PASSWORD:?APP_DEFAULT_PASSWORD must be set in .env}
       # Plain HTTP locally, so the session cookie must not be HTTPS-only.

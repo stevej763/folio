@@ -1,0 +1,156 @@
+package app.folio.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import app.folio.IntegrationTest;
+import jakarta.servlet.http.Cookie;
+
+class SecurityTest extends IntegrationTest {
+
+    /** APP_DEFAULT_PASSWORD in application-test.yaml. */
+    private static final String DEFAULT = "setup-key-123";
+    private static final String NEW_PASSWORD = "correct horse battery";
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    /** Every test starts from first start: no password stored yet. */
+    @BeforeEach
+    void firstRun() {
+        jdbc.update("update app_user set password_hash = null, password_changed_at = null");
+    }
+
+    @Test
+    void accountIsCreatedOnStartupWithoutAPassword() {
+        assertThat(jdbc.queryForObject("select username from app_user", String.class)).isEqualTo("me");
+        assertThat(jdbc.queryForObject("select count(*) from app_user where password_hash is null", Integer.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void dataNeedsASessionButHealthAndTheAppShellDoNot() throws Exception {
+        mvc.perform(get("/api/watchlist")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/feed/stream")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        mvc.perform(get("/company/VOD.L")).andExpect(status().isOk());
+    }
+
+    @Test
+    void defaultPasswordOnlyAllowsChoosingARealOne() throws Exception {
+        MockHttpSession session = login("me", DEFAULT, "10.0.0.1", 204);
+
+        mvc.perform(get("/api/auth/me").session(session))
+                .andExpect(jsonPath("$.username").value("me"))
+                .andExpect(jsonPath("$.passwordChangeRequired").value(true));
+        mvc.perform(get("/api/watchlist").session(session)).andExpect(status().isForbidden());
+
+        mvc.perform(changePassword(session, "wrong", NEW_PASSWORD)).andExpect(status().isBadRequest());
+        mvc.perform(changePassword(session, DEFAULT, "short")).andExpect(status().isBadRequest());
+        mvc.perform(changePassword(session, DEFAULT, DEFAULT)).andExpect(status().isBadRequest());
+        mvc.perform(changePassword(session, DEFAULT, "me-and-my-password")).andExpect(status().isBadRequest());
+
+        MvcResult changed = mvc.perform(changePassword(session, DEFAULT, NEW_PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.passwordChangeRequired").value(false))
+                .andReturn();
+        // Same browser session, upgraded in place: no second sign-in needed.
+        MockHttpSession upgraded = (MockHttpSession) changed.getRequest().getSession();
+        mvc.perform(get("/api/watchlist").session(upgraded)).andExpect(status().isOk());
+        mvc.perform(get("/api/auth/me").session(upgraded)).andExpect(jsonPath("$.passwordChangeRequired").value(false));
+
+        assertThat(jdbc.queryForObject("select password_hash from app_user", String.class)).startsWith("$2");
+        login("me", DEFAULT, "10.0.0.1", 401);
+        MockHttpSession fresh = login("me", NEW_PASSWORD, "10.0.0.1", 204);
+        mvc.perform(get("/api/watchlist").session(fresh)).andExpect(status().isOk());
+    }
+
+    @Test
+    void loginNeedsTheCsrfHeaderAndLogoutEndsTheSession() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        Cookie xsrf = xsrfCookie(session);
+        mvc.perform(loginRequest(session, "me", DEFAULT, null, "10.0.0.3")).andExpect(status().isForbidden());
+
+        MockHttpSession loggedIn = login("me", DEFAULT, "10.0.0.3", 204);
+        mvc.perform(changePassword(loggedIn, DEFAULT, NEW_PASSWORD)).andExpect(status().isOk());
+        MockHttpSession full = login("me", NEW_PASSWORD, "10.0.0.3", 204);
+        Cookie fresh = xsrfCookie(full);
+        mvc.perform(post("/api/auth/logout").session(full).cookie(fresh).header("X-XSRF-TOKEN", fresh.getValue()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/watchlist").session(full)).andExpect(status().isUnauthorized());
+        assertThat(xsrf).isNotNull();
+    }
+
+    @Test
+    void repeatedFailuresLockOutTheAddress() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            login("me", "guess " + i, "10.0.0.66", 401);
+        }
+        // Even the right password is refused while locked out...
+        login("me", DEFAULT, "10.0.0.66", 429);
+        // ...but only for that address.
+        login("me", DEFAULT, "10.0.0.67", 204);
+    }
+
+    /** Signs in the way the SPA does and returns the resulting session. */
+    private MockHttpSession login(String user, String password, String address, int expectedStatus) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        MvcResult result = mvc.perform(loginRequest(session, user, password, xsrfCookie(session), address))
+                .andExpect(status().is(expectedStatus)).andReturn();
+        return (MockHttpSession) result.getRequest().getSession();
+    }
+
+    private MockHttpServletRequestBuilder changePassword(MockHttpSession session, String current, String next)
+            throws Exception {
+        Cookie xsrf = xsrfCookie(session);
+        return post("/api/auth/password").session(session)
+                .cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(current, next))
+                .with(r -> {
+                    r.setRemoteAddr("10.0.1.1");
+                    return r;
+                });
+    }
+
+    /** The SPA reads XSRF-TOKEN from a cookie set on any response, then echoes it in a header. */
+    private Cookie xsrfCookie(MockHttpSession session) throws Exception {
+        Cookie cookie = mvc.perform(get("/api/auth/me").session(session)).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        assertThat(cookie).as("XSRF-TOKEN cookie").isNotNull();
+        assertThat(cookie.isHttpOnly()).isFalse();
+        return cookie;
+    }
+
+    private static MockHttpServletRequestBuilder loginRequest(MockHttpSession session, String user, String password,
+                                                              Cookie xsrf, String address) {
+        MockHttpServletRequestBuilder request = post("/api/auth/login").session(session)
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("username", user)
+                .param("password", password)
+                .with(r -> {
+                    r.setRemoteAddr(address);
+                    return r;
+                });
+        if (xsrf != null) {
+            request.cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue());
+        }
+        return request;
+    }
+}

@@ -1,17 +1,17 @@
 # Browser smoke tests: the production image with its own throwaway database, on port 8093.
 # Started and stopped by `npm run e2e` in frontend/ (see frontend/e2e/). Reads no .env: no API keys,
 # no background fetching, so the tests only see the data they seed.
-name: newstracker-e2e
+name: folio-e2e
 
 services:
   postgres:
     image: postgres:17
     environment:
-      POSTGRES_DB: newstracker
-      POSTGRES_USER: newstracker
-      POSTGRES_PASSWORD: newstracker
+      POSTGRES_DB: folio
+      POSTGRES_USER: folio
+      POSTGRES_PASSWORD: folio
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U newstracker -d newstracker']
+      test: ['CMD-SHELL', 'pg_isready -U folio -d folio']
       interval: 2s
       timeout: 3s
       retries: 30
@@ -22,9 +22,9 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DB_URL: jdbc:postgresql://postgres:5432/newstracker
-      DB_USER: newstracker
-      DB_PASSWORD: newstracker
+      DB_URL: jdbc:postgresql://postgres:5432/folio
+      DB_USER: folio
+      DB_PASSWORD: folio
       APP_USERNAME: e2e-user
       APP_DEFAULT_PASSWORD: e2e-first-login
       SESSION_COOKIE_SECURE: "false"

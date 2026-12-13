@@ -1,11 +1,11 @@
-# Design brief: share tracker frontend (working name "News Tracker")
+# Design brief: Folio share-tracker frontend
 
 You are taking on the visual design of a working React app. The features are built and tested; the styling is a placeholder (`frontend/src/index.css` says so). Your job is the look and feel: layout, typography, colour, spacing, components and states. Do not change what the app does.
 
 Work in three stages, and stop for approval after the second:
 
 1. **Mock-data mode** (see below), so you can see every screen without the backend.
-2. **Name and direction options:** recommend new names for the app, render 3 distinct visual directions, and **stop**. Wait for the owner to pick a name and a direction (or ask for a mix) before building further.
+2. **Direction options:** render 3 distinct visual directions for Folio, and **stop**. Wait for the owner to pick a direction (or ask for a mix) before building further.
 3. **Build** the chosen direction across the whole app.
 
 ## The product
@@ -91,28 +91,12 @@ The real app needs the Java backend, Postgres, API keys and a sign-in, so build 
 
 The real stack still works if you want to check against it: see `README.md` (you need `APP_USERNAME` and `APP_DEFAULT_PASSWORD` in `.env`; the first sign-in leads to the set-password screen).
 
-## Stage 2: name and direction options
+## Stage 2: visual direction options
 
-### Name
+### Product name
 
-"News Tracker" undersells the app, and the owner wants a better name. Recommend **5–8 names** that fit a personal tracker for shares owned and watched, with a UK/London-market flavour where it helps.
-
-For each name:
-- one line on why it fits
-- the tone it sets (e.g. terminal-like, editorial, understated)
-- which visual direction below it suits best
-- any obvious clash with a well-known finance product or brand; flag these rather than dropping them silently
-
-Put your top pick first. Use your favourite names as the wordmark in the direction screenshots, but don't rename anything in the code until the owner chooses.
-
-Once a name is chosen, apply it everywhere a user sees it:
-- the `<title>` in `index.html`
-- the wordmark in the header
-- the login and first-run screens
-- the favicon
-- `docs/design.md`
-
-Leave code identifiers alone: the `app.newstracker` Java package, the Docker/compose service names, database names and the repo folder stay as they are. Mention anything else you think should be renamed later, but don't do it.
+The product name is **Folio**. Use it as the wordmark in the direction screenshots; do not propose alternatives.
+The backend package and deployment identifiers also use `folio`.
 
 ### Visual directions
 

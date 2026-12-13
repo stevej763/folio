@@ -6,7 +6,7 @@ needed). You provide Postgres and an nginx reverse proxy on another machine that
 your network.
 
 ```
-browser ──https──> nginx (other machine, TLS) ──http──> this server :APP_PORT ──> news-tracker ──> Postgres
+browser ──https──> nginx (other machine, TLS) ──http──> this server :APP_PORT ──> Folio ──> Postgres
 ```
 
 ## 1. Database
@@ -14,8 +14,8 @@ browser ──https──> nginx (other machine, TLS) ──http──> this ser
 Create a database and user on your Postgres (version 15 or later):
 
 ```sql
-CREATE USER newstracker WITH PASSWORD '...';
-CREATE DATABASE newstracker OWNER newstracker;
+CREATE USER folio WITH PASSWORD '...';
+CREATE DATABASE folio OWNER folio;
 ```
 
 The app creates and upgrades its own tables (Flyway) on startup.
@@ -23,7 +23,7 @@ The app creates and upgrades its own tables (Flyway) on startup.
 ## 2. Configure
 
 ```sh
-git clone <repo> news-tracker && cd news-tracker
+git clone <repo> folio && cd folio
 cp .env.example .env
 docker compose build
 ```
@@ -50,6 +50,57 @@ sudo ufw deny 8080/tcp
 
 Docker publishes ports through its own iptables rules, which can bypass ufw. If the deny has no
 effect, add the rule to the `DOCKER-USER` chain instead, or firewall on your router.
+
+## Existing deployment: one-time rename from `newstracker`
+
+This is a one-time migration for an existing deployment. It causes app downtime while the database
+is copied. Keep the old database and backup until the new deployment has been verified.
+
+1. Stop the old app:
+
+   ```sh
+   docker compose -p newstracker stop app
+   ```
+
+2. Back up the existing database:
+
+   ```sh
+   pg_dump -Fc -h db-host -U newstracker newstracker > /backups/newstracker-pre-folio.dump
+   ```
+
+3. On Postgres, create the new role and database. Use the same secure password that you will put in
+   `.env`:
+
+   ```sql
+   CREATE ROLE folio LOGIN PASSWORD '...';
+   CREATE DATABASE folio OWNER folio;
+   ```
+
+   Restore the backup into the new database as the new owner:
+
+   ```sh
+   pg_restore -h db-host -U folio -d folio --no-owner --no-acl /backups/newstracker-pre-folio.dump
+   ```
+
+4. Update `.env` to use the new database and role:
+
+   ```dotenv
+   DB_URL=jdbc:postgresql://db-host:5432/folio
+   DB_USER=folio
+   DB_PASSWORD=<the-password-for-the-folio-role>
+   ```
+
+5. Remove the stopped old Compose project (do not add `-v`), then start Folio under the new project
+   name:
+
+   ```sh
+   docker compose -p newstracker down
+   docker compose up -d --build
+   ```
+
+   The production Compose project changes from `newstracker` to `folio`; removing the old app
+   container first avoids leaving two projects competing for `APP_PORT`. Postgres is external to
+   Compose and is not removed by these commands.
 
 ## 3. Run
 
@@ -87,7 +138,7 @@ nginx (on the proxy machine; replace 192.168.1.20 with this server's LAN IP and 
 ```nginx
 server {
     listen 443 ssl;
-    server_name news.example.home;
+    server_name folio.example.home;
     # ssl_certificate / ssl_certificate_key ...
 
     location / {
@@ -135,7 +186,7 @@ list of blocked publishers (add one there, or with *Block* on any article in the
 Everything (watchlist, holdings, stored news) is in Postgres. For example, nightly:
 
 ```sh
-pg_dump -Fc -h db-host -U newstracker newstracker > /backups/newstracker-$(date +%F).dump
+pg_dump -Fc -h db-host -U folio folio > /backups/folio-$(date +%F).dump
 ```
 
 ## Settings reference
@@ -153,6 +204,6 @@ pg_dump -Fc -h db-host -U newstracker newstracker > /backups/newstracker-$(date 
 | `MARKETAUX_API_KEY` | – | Optional. Marketaux news with per-company sentiment. Free plan: 25 requests/day, 3 articles each, so it polls hourly with all companies in one request. |
 | `GUARDIAN_API_KEY` | – | Optional. Guardian articles searched by company name (free developer key, non-commercial use: 500 calls/day). |
 | `T212_ISA_API_KEY`, `T212_ISA_API_SECRET` | – | Optional. Trading 212 Stocks ISA key pair (Settings → API in the T212 app). Owned holdings then sync from T212 every 15 minutes in UK business hours and every 2 hours outside them, and can't be edited by hand; orders and dividends sync hourly (every 6 hours outside business hours). Give the key only the read scopes `account`, `portfolio`, `metadata`, `history:orders` and `history:dividends`, and restrict it to the server's public IP. A missing history scope shows as an error on the Status page; holdings still sync. |
-| `EDGAR_USER_AGENT` | `NewsTracker contact@example.com` | Contact string the SEC requires for US filings and the US ticker list. Set a real email: the SEC may block the placeholder. |
+| `EDGAR_USER_AGENT` | `Folio contact@example.com` | Contact string the SEC requires for US filings and the US ticker list. Set a real email: the SEC may block the placeholder. |
 
 After five failed logins from one address, logins from it are refused for 15 minutes.

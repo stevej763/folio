@@ -1,7 +1,7 @@
 # Name options
 
-"News Tracker" describes one feature, not the app. These names aim at what it is: a personal tracker for
-shares owned and watched, mostly London-listed. Clash checks were quick web searches (December 2026), not a
+Folio is a personal tracker for shares owned and watched, mostly London-listed. The following names were
+considered during the original naming exercise. Clash checks were quick web searches (December 2026), not a
 trademark search. That matters little for a private, LAN-only app, but it would matter if it were ever published.
 
 | # | Name | Why it fits | Tone | Suits | Clashes |
@@ -18,8 +18,8 @@ trademark search. That matters little for a private, LAN-only app, but it would 
 The direction screenshots use **Tape** (Terminal), **Paternoster** (Broadsheet) and **Holdfast** (Quiet), so
 you can see each name as a wordmark. Any name can go with any direction.
 
-## Applying the chosen name (stage 3)
+## Chosen name
 
-The name changes in one place in the code (`frontend/src/lib/brand.ts`), plus the `<title>` in
-`frontend/index.html`, the favicon and `docs/design.md`. Code identifiers stay as they are (the
-`app.newstracker` package, compose service and database names, the repo folder).
+Folio is the chosen name. Branding, backend package, Docker image, Compose projects and database defaults
+now use `folio`. Existing production deployments must follow the one-time database and Compose migration
+in [DEPLOYMENT.md](../../DEPLOYMENT.md) before starting the renamed stack.

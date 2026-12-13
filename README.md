@@ -1,4 +1,4 @@
-# News Tracker
+# Folio
 
 Personal dashboard for news on companies I own or am watching.
 
@@ -15,6 +15,9 @@ Prerequisites: JDK 25, Node, Docker. Copy `.env.example` to `.env` and fill in t
 ```sh
 docker compose -f compose.dev.yaml up --build    # Postgres + app on http://localhost:8080
 ```
+
+The development Compose project now uses a new project/volume name. If you have data in the old
+`newstracker-dev_pgdata` volume, it remains on disk; the Folio stack starts with a fresh database.
 
 ### Hot-reload development
 

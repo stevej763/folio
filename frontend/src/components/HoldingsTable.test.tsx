@@ -59,6 +59,8 @@ describe('HoldingsTable', () => {
     )
 
     expect(screen.getByText('Cached Vodafone')).toBeInTheDocument()
+    expect(sessionStorage.getItem('folio.portfolio.v1')).toBe(JSON.stringify(cached))
+    expect(sessionStorage.getItem('newstracker.portfolio.v1')).toBeNull()
     resolveFetch?.(new Response(JSON.stringify(portfolio), { status: 200 }))
     expect(await screen.findByText('Vodafone')).toBeInTheDocument()
   })
