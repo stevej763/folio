@@ -23,6 +23,7 @@ import app.newstracker.company.CompanyRepository;
 import app.newstracker.filing.Filing;
 import app.newstracker.filing.FilingRepository;
 import app.newstracker.market.Symbols;
+import app.newstracker.news.Article;
 import app.newstracker.news.ArticleRepository;
 import app.newstracker.rss.RssItem;
 import app.newstracker.sec.SecClient.Filings;
@@ -186,6 +187,22 @@ class IngestIntegrationTest extends IntegrationTest {
     void cleanUp() {
         ingest.providers().forEach(p -> ingest.resume(p.name()));
         jdbc.execute("TRUNCATE article_company, article, filing, provider_cursor, watchlist_item, company CASCADE");
+    }
+
+    @Test
+    void storesLongProviderIdsAndPublisherNames() {
+        String providerId = "p".repeat(300);
+        String publisher = "n".repeat(300);
+        Instant now = Instant.now();
+
+        articles.saveAndFlush(new Article("test", providerId, "https://example.com/long-metadata",
+                "a".repeat(64), "Vodafone shares rise", "b".repeat(64), null, publisher, null,
+                now, now, null));
+
+        assertThat(jdbc.queryForObject("select length(provider_id) from article", Integer.class))
+                .isEqualTo(providerId.length());
+        assertThat(jdbc.queryForObject("select length(publisher) from article", Integer.class))
+                .isEqualTo(publisher.length());
     }
 
     @Test

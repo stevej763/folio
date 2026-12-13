@@ -23,6 +23,7 @@ public class Article {
     @Column(nullable = false)
     private String provider;
 
+    @Column(columnDefinition = "text")
     private String providerId;
 
     @Column(nullable = false)
@@ -38,6 +39,7 @@ public class Article {
     private String titleNormHash;
 
     private String summary;
+    @Column(columnDefinition = "text")
     private String publisher;
     private String imageUrl;
 
