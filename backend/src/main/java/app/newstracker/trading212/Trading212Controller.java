@@ -1,5 +1,6 @@
 package app.newstracker.trading212;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -29,9 +30,11 @@ public class Trading212Controller {
     private final BrokerPositionRepository positions;
     private final BrokerInstrumentRepository instruments;
     private final TaskExecutor executor;
+    private final BrokerAccountSnapshotRepository snapshots;
 
     public Trading212Controller(Trading212SyncService sync, Trading212Client client, ProviderCursorRepository cursors,
                                 BrokerPositionRepository positions, BrokerInstrumentRepository instruments,
+                                BrokerAccountSnapshotRepository snapshots,
                                 @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
         this.sync = sync;
         this.client = client;
@@ -39,10 +42,23 @@ public class Trading212Controller {
         this.positions = positions;
         this.instruments = instruments;
         this.executor = executor;
+        this.snapshots = snapshots;
+    }
+
+    /** Figures are T212's own, in {@code currency} (the account's primary currency); null before the first sync. */
+    public record AccountFigures(String currency, BigDecimal totalValue, BigDecimal cashAvailable, BigDecimal cashInPies,
+                                 BigDecimal cashReserved, BigDecimal investedValue, BigDecimal investedCost,
+                                 BigDecimal realisedProfitLoss, BigDecimal unrealisedProfitLoss, Instant asOf) {
+
+        static AccountFigures from(BrokerAccountSnapshot s) {
+            return new AccountFigures(s.getCurrency(), s.getTotalValue(), s.getCashAvailable(), s.getCashInPies(),
+                    s.getCashReserved(), s.getInvestedValue(), s.getInvestedCost(), s.getRealisedPl(),
+                    s.getUnrealisedPl(), s.getSyncedAt());
+        }
     }
 
     public record AccountStatus(BrokerAccount account, Instant lastSyncedAt, Instant lastAttemptAt, String lastError,
-                                int positions) {
+                                int positions, AccountFigures figures) {
     }
 
     public record Unmapped(String ticker, String name, String isin) {
@@ -59,7 +75,8 @@ public class Trading212Controller {
                     cursor.map(ProviderCursor::getLastSuccessAt).orElse(null),
                     cursor.map(ProviderCursor::getLastFetchedAt).orElse(null),
                     cursor.map(ProviderCursor::getLastError).orElse(null),
-                    positions.findByAccount(account).size());
+                    positions.findByAccount(account).size(),
+                    snapshots.findById(account).map(AccountFigures::from).orElse(null));
         }).toList();
         Set<String> held = positions.findAll().stream().map(BrokerPosition::getBrokerTicker).collect(Collectors.toSet());
         List<Unmapped> unmapped = instruments.findByCompanyIdIsNull().stream()

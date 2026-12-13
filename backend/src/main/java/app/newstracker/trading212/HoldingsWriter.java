@@ -24,6 +24,7 @@ import app.newstracker.company.CompanyRepository;
 import app.newstracker.ingest.ProviderCursor;
 import app.newstracker.ingest.ProviderCursorRepository;
 import app.newstracker.market.Currencies;
+import app.newstracker.trading212.Trading212Models.AccountSummary;
 import app.newstracker.trading212.Trading212Models.Position;
 import app.newstracker.watchlist.WatchlistItem;
 import app.newstracker.watchlist.WatchlistItemAdded;
@@ -47,37 +48,51 @@ public class HoldingsWriter {
     private final CompanyRepository companies;
     private final ProviderCursorRepository cursors;
     private final ApplicationEventPublisher events;
+    private final BrokerAccountSnapshotRepository snapshots;
 
     public HoldingsWriter(BrokerPositionRepository positions, WatchlistRepository watchlist,
                           CompanyRepository companies, ProviderCursorRepository cursors,
-                          ApplicationEventPublisher events) {
+                          ApplicationEventPublisher events, BrokerAccountSnapshotRepository snapshots) {
         this.positions = positions;
         this.watchlist = watchlist;
         this.companies = companies;
         this.cursors = cursors;
         this.events = events;
+        this.snapshots = snapshots;
     }
 
     /** A fetched position and the company it maps to (null if unmapped). */
     public record MappedPosition(Position position, Long companyId) {
     }
 
+    /** What one account returned: its positions and, when T212 gave one, its account summary. */
+    public record Fetched(List<MappedPosition> positions, AccountSummary summary) {
+    }
+
     public record Outcome(int holdings, int added, int sold) {
     }
 
     @Transactional
-    public Outcome apply(Map<BrokerAccount, List<MappedPosition>> fetched, Set<BrokerAccount> configured,
+    public Outcome apply(Map<BrokerAccount, Fetched> fetched, Set<BrokerAccount> configured,
                          boolean allAccountsSynced, Instant now) {
         for (BrokerAccount account : BrokerAccount.values()) {
             if (!configured.contains(account)) {
                 positions.deleteByAccount(account);   // its key was removed: stop counting its shares
+                snapshots.deleteById(account);
             }
         }
         for (var entry : fetched.entrySet()) {
             positions.deleteByAccount(entry.getKey());
             positions.flush();
-            for (MappedPosition mapped : entry.getValue()) {
+            for (MappedPosition mapped : entry.getValue().positions()) {
                 positions.save(toEntity(entry.getKey(), mapped, now));
+            }
+            AccountSummary summary = entry.getValue().summary();
+            if (summary != null && summary.currency() != null) {
+                BrokerAccountSnapshot snapshot = snapshots.findById(entry.getKey())
+                        .orElseGet(() -> new BrokerAccountSnapshot(entry.getKey()));
+                snapshot.update(summary, now);
+                snapshots.save(snapshot);
             }
             cursor(entry.getKey()).recordSuccess(now);
         }

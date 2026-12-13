@@ -215,6 +215,32 @@
   font-size: var(--fs-xs);
 }
 
+/* Trading 212 sync line under the summary figures. */
+.sync-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
+}
+
+.sync-source {
+  font-family: var(--font-num);
+  font-weight: 500;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sync-error {
+  color: var(--down);
+}
+
+.portfolio-summary > .sync-bar:only-child {
+  margin-top: 0;
+}
+
 /* ---------------------------------------------------------------- Holdings */
 .holdings .cell-company {
   max-width: 190px;

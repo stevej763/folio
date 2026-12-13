@@ -1,12 +1,26 @@
-import { usePortfolio } from '../api/hooks'
+import { usePortfolio, useTrading212Status } from '../api/hooks'
+import { sumFigure } from '../lib/broker'
 import { changeClass, formatMoney, formatPercent } from '../lib/format'
 import { signed, summarise } from '../lib/summary'
+import { BrokerSyncBar } from './BrokerSyncBar'
 
 /** The headline numbers above the holdings: what it's worth, how it moved today, and the gain overall. */
 export function PortfolioSummary() {
   const { data } = usePortfolio()
-  if (!data || data.holdings.length === 0) return null
+  const broker = useTrading212Status().data
+  const brokerConfigured = broker?.configured === true
+  if (!data) return null
+  if (data.holdings.length === 0) {
+    // Nothing held yet: with Trading 212 set up, still show when it last synced.
+    return brokerConfigured ? (
+      <div className="portfolio-summary">
+        <BrokerSyncBar />
+      </div>
+    ) : null
+  }
   const s = summarise(data)
+  const cash = brokerConfigured ? sumFigure(broker.accounts, (f) => f.cashAvailable) : null
+  const realised = brokerConfigured ? sumFigure(broker.accounts, (f) => f.realisedProfitLoss) : null
   return (
     <div className="portfolio-summary">
       <dl className="summary-figures">
@@ -28,8 +42,23 @@ export function PortfolioSummary() {
             <span className="summary-percent">{formatPercent(s.gainPercent)}</span>
           </dd>
         </div>
+        {cash && (
+          <div className="summary-figure">
+            <dt>Cash</dt>
+            <dd className="num">{formatMoney(cash.amount, cash.currency)}</dd>
+          </div>
+        )}
+        {realised && (
+          <div className="summary-figure">
+            <dt title="Profit or loss on shares already sold, from Trading 212">Realised</dt>
+            <dd className={`num ${changeClass(realised.amount)}`}>
+              {signed(formatMoney(realised.amount, realised.currency), realised.amount)}
+            </dd>
+          </div>
+        )}
       </dl>
       {!s.complete && <p className="summary-note muted">Partial: some holdings have no price yet.</p>}
+      <BrokerSyncBar />
     </div>
   )
 }

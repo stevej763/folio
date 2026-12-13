@@ -190,3 +190,37 @@ export interface BlockedPublisher {
   name: string
   blockedAt: string
 }
+
+export type BrokerAccount = 'ISA' | 'INVEST'
+
+/** Trading 212's own account figures, in the account's currency. */
+export interface AccountFigures {
+  currency: string
+  totalValue: number | null
+  cashAvailable: number | null
+  cashInPies: number | null
+  cashReserved: number | null
+  investedValue: number | null
+  investedCost: number | null
+  realisedProfitLoss: number | null
+  unrealisedProfitLoss: number | null
+  asOf: string
+}
+
+export interface BrokerAccountStatus {
+  account: BrokerAccount
+  lastSyncedAt: string | null
+  lastAttemptAt: string | null
+  lastError: string | null
+  positions: number
+  figures: AccountFigures | null
+}
+
+export interface Trading212Status {
+  /** False until a T212 key is set in .env. */
+  configured: boolean
+  running: boolean
+  accounts: BrokerAccountStatus[]
+  /** Held instruments that couldn't be matched to a London or US listing. */
+  unmapped: { ticker: string; name: string | null; isin: string | null }[]
+}

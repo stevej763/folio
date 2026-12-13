@@ -9,6 +9,7 @@ import type {
   Portfolio,
   ProviderInfo,
   Storage,
+  Trading212Status,
   WatchlistItem,
   WatchlistItemInput,
 } from '../api/types.ts'
@@ -70,6 +71,7 @@ export class MockApi {
   private cursors = buildCursors(this.now)
   private nextWatchlistId = 100
   private nextBlockedId = 100
+  private brokerSyncedAt = new Date(this.now.getTime() - 4 * 60_000).toISOString()
   private signedInState = true
   /** null until a permanent password is chosen: only the default password signs in. */
   private password: string | null = MOCK_PASSWORD
@@ -189,6 +191,12 @@ export class MockApi {
       return noContent
     }
 
+    if (route === 'GET /api/trading212/status') return json(this.trading212(empty))
+    if (route === 'POST /api/trading212/sync') {
+      this.brokerSyncedAt = new Date().toISOString()
+      return json({ status: 'started' }, 202)
+    }
+
     if (route === 'GET /api/admin/ingest/status') return json({ providers: this.providers, cursors: this.cursors })
     if (route === 'POST /api/admin/ingest/run') return this.runProvider(params.get('provider') ?? '')
     if (route === 'GET /api/admin/storage') return json(this.storage())
@@ -243,6 +251,37 @@ export class MockApi {
     }
     Object.assign(item, input)
     return json(item)
+  }
+
+  /** Trading 212 Stocks ISA, with figures roughly matching the owned holdings. */
+  private trading212(empty: boolean): Trading212Status {
+    const owned = empty ? [] : this.watchlist.filter((w) => w.source === 'TRADING212')
+    return {
+      configured: true,
+      running: false,
+      accounts: [
+        {
+          account: 'ISA',
+          lastSyncedAt: this.brokerSyncedAt,
+          lastAttemptAt: this.brokerSyncedAt,
+          lastError: null,
+          positions: owned.length,
+          figures: {
+            currency: 'GBP',
+            totalValue: empty ? 0 : 31_842.17,
+            cashAvailable: empty ? 0 : 1_204.66,
+            cashInPies: 0,
+            cashReserved: 0,
+            investedValue: empty ? 0 : 30_637.51,
+            investedCost: empty ? 0 : 27_115.2,
+            realisedProfitLoss: empty ? 0 : 812.4,
+            unrealisedProfitLoss: empty ? 0 : 3_522.31,
+            asOf: this.brokerSyncedAt,
+          },
+        },
+      ],
+      unmapped: [],
+    }
   }
 
   private watchedSymbols(): Set<string> {

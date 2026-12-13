@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientResponseException;
 
+import app.newstracker.trading212.HoldingsWriter.Fetched;
 import app.newstracker.trading212.HoldingsWriter.MappedPosition;
 import app.newstracker.trading212.Trading212Models.AccountSummary;
 import app.newstracker.trading212.Trading212Models.Position;
@@ -73,13 +74,14 @@ public class Trading212SyncService {
 
     private SyncResult run(boolean force) {
         Instant now = clock.instant();
-        Map<BrokerAccount, List<MappedPosition>> fetched = new EnumMap<>(BrokerAccount.class);
+        Map<BrokerAccount, Fetched> fetched = new EnumMap<>(BrokerAccount.class);
         List<String> errors = new ArrayList<>();
         for (BrokerAccount account : client.accounts()) {
             try {
                 List<Position> positions = client.positions(account);
+                AccountSummary summary = client.accountSummary(account);
                 if (positions.isEmpty()) {
-                    checkReallyEmpty(account);
+                    checkReallyEmpty(summary);
                 }
                 List<MappedPosition> mapped = new ArrayList<>();
                 for (Position p : positions) {
@@ -89,7 +91,7 @@ public class Trading212SyncService {
                         mapped.add(new MappedPosition(p, companyId));
                     }
                 }
-                fetched.put(account, mapped);
+                fetched.put(account, new Fetched(mapped, summary));
             } catch (RuntimeException e) {
                 String error = describe(e);
                 log.warn("Trading 212 {} sync failed: {}", account, error);
@@ -112,8 +114,7 @@ public class Trading212SyncService {
      * An empty position list would mark every holding as sold, so it is only trusted when the account
      * summary agrees that nothing is invested.
      */
-    private void checkReallyEmpty(BrokerAccount account) {
-        AccountSummary summary = client.accountSummary(account);
+    private static void checkReallyEmpty(AccountSummary summary) {
         BigDecimal invested = summary == null || summary.investments() == null ? null
                 : summary.investments().currentValue();
         if (invested == null || invested.signum() != 0) {

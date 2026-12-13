@@ -4,7 +4,9 @@ import static app.newstracker.TestCsrf.csrf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
@@ -27,6 +29,7 @@ import app.newstracker.company.CompanyRepository;
 import app.newstracker.ingest.ProviderCursorRepository;
 import app.newstracker.sec.SecClient.TickerEntry;
 import app.newstracker.trading212.Trading212Models.AccountSummary;
+import app.newstracker.trading212.Trading212Models.Cash;
 import app.newstracker.trading212.Trading212Models.Instrument;
 import app.newstracker.trading212.Trading212Models.Investments;
 import app.newstracker.trading212.Trading212Models.Position;
@@ -62,6 +65,9 @@ class Trading212SyncTest extends IntegrationTest {
     @Autowired
     MockMvc mvc;
 
+    @Autowired
+    BrokerAccountSnapshotRepository snapshots;
+
     @BeforeEach
     void stubProviders() {
         when(trading212.isConfigured()).thenReturn(true);
@@ -82,6 +88,7 @@ class Trading212SyncTest extends IntegrationTest {
         watchlist.deleteAll();
         companies.deleteAll();
         cursors.deleteAll();
+        snapshots.deleteAll();
     }
 
     @Test
@@ -182,6 +189,27 @@ class Trading212SyncTest extends IntegrationTest {
                         """))
                 .andExpect(status().isOk());
         assertThat(item("VOD.L").getNotes()).isEqualTo("long term");
+    }
+
+    @Test
+    void accountSummaryIsStoredAndShownInStatus() throws Exception {
+        when(trading212.positions(BrokerAccount.ISA)).thenReturn(List.of(position("VODl_EQ", "GBX", "100", "70")));
+        when(trading212.accountSummary(BrokerAccount.ISA)).thenReturn(new AccountSummary(12345L, "GBP",
+                new BigDecimal("1310.55"), new Cash(new BigDecimal("250.40"), BigDecimal.ZERO, new BigDecimal("10")),
+                new Investments(new BigDecimal("1050.15"), new BigDecimal("980.00"), new BigDecimal("42.10"),
+                        new BigDecimal("70.15"))));
+        sync.sync(false);
+
+        mvc.perform(get("/api/trading212/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(true))
+                .andExpect(jsonPath("$.accounts[0].account").value("ISA"))
+                .andExpect(jsonPath("$.accounts[0].positions").value(1))
+                .andExpect(jsonPath("$.accounts[0].lastError").doesNotExist())
+                .andExpect(jsonPath("$.accounts[0].figures.currency").value("GBP"))
+                .andExpect(jsonPath("$.accounts[0].figures.totalValue").value(1310.55))
+                .andExpect(jsonPath("$.accounts[0].figures.cashAvailable").value(250.40))
+                .andExpect(jsonPath("$.accounts[0].figures.realisedProfitLoss").value(42.10));
     }
 
     private WatchlistItem item(String symbol) {
