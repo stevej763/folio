@@ -54,4 +54,19 @@ class YahooClientTest {
                         """));
         assertThat(client.chart("NOPE.L")).isEmpty();
     }
+
+    @Test
+    void searchFindsListingsByIsin() {
+        server.expect(requestTo("https://yahoo.test/v1/finance/search?q=GB00B0SWJX34&quotesCount=10&newsCount=0"))
+                .andRespond(withSuccess("""
+                        {"explains":[],"count":1,"quotes":[{"exchange":"LSE","shortname":"LONDON STOCK EXCHANGE GROUP PL",
+                          "quoteType":"EQUITY","symbol":"LSEG.L","index":"quotes","score":20003.0,"typeDisp":"Equity",
+                          "longname":"London Stock Exchange Group plc","isYahooFinance":true}],"news":[]}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(client.search("GB00B0SWJX34")).singleElement().satisfies(q -> {
+            assertThat(q.symbol()).isEqualTo("LSEG.L");
+            assertThat(q.quoteType()).isEqualTo("EQUITY");
+        });
+    }
 }

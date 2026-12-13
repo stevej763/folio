@@ -40,6 +40,7 @@ import app.newstracker.watchlist.WatchlistRepository;
 import app.newstracker.watchlist.WatchlistSource;
 import app.newstracker.watchlist.WatchlistStatus;
 import app.newstracker.yahoo.YahooClient.ChartMeta;
+import app.newstracker.yahoo.YahooClient.SearchQuote;
 
 @WithMockUser
 class Trading212SyncTest extends IntegrationTest {
@@ -167,6 +168,31 @@ class Trading212SyncTest extends IntegrationTest {
         when(trading212.accountSummary(BrokerAccount.ISA)).thenReturn(summary("0"));
         assertThat(sync.sync(false).sold()).isEqualTo(1);
         assertThat(item("VOD.L").getStatus()).isEqualTo(WatchlistStatus.WATCHING);
+    }
+
+    /** T212 still calls London Stock Exchange Group LSEl_EQ; it trades as LSEG.L, found via its ISIN. */
+    @Test
+    void oldTickerFallsBackToIsinAndFixesStoredHistory() {
+        when(yahoo.chart("LSEG.L")).thenReturn(Optional.of(meta("LSEG.L", "GBp", "London Stock Exchange Group plc")));
+        when(yahoo.search("GB00B0SWJX34")).thenReturn(List.of(
+                new SearchQuote("LSEG.L", "LSE", "EQUITY", "London Stock Exchange Group plc")));
+        // History synced earlier guessed the symbol from the ticker.
+        orderRepository.save(new BrokerOrder(BrokerAccount.ISA, 1L, "LSEl_EQ", "LSE.L", null, null,
+                BrokerOrder.Side.BUY, "MARKET", BigDecimal.ONE, new BigDecimal("9000"), "GBX",
+                Instant.parse("2026-10-01T09:00:00Z"), "GBP", new BigDecimal("90"), null, null, null));
+        when(trading212.positions(BrokerAccount.ISA)).thenReturn(List.of(new Position(
+                new Instrument("LSEl_EQ", "London Stock Exchange Group", "GB00B0SWJX34", "GBX"),
+                new BigDecimal("2"), BigDecimal.ZERO, new BigDecimal("9000"), new BigDecimal("9400"),
+                Instant.parse("2026-10-01T09:00:00Z"), null)));
+
+        var result = sync.sync(false);
+
+        assertThat(result.holdings()).isEqualTo(1);
+        assertThat(item("LSEG.L").getStatus()).isEqualTo(WatchlistStatus.OWNED);
+        assertThat(item("LSEG.L").getShares()).isEqualByComparingTo("2");
+        assertThat(instruments.findByCompanyIdIsNull()).isEmpty();
+        assertThat(orderRepository.findBySymbolOrderByFilledAtDesc("LSEG.L")).hasSize(1);
+        assertThat(orderRepository.findBySymbolOrderByFilledAtDesc("LSE.L")).isEmpty();
     }
 
     @Test

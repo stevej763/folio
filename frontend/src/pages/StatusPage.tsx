@@ -117,8 +117,8 @@ function Broker() {
           {data.unmapped.length > 0 && (
             <div className="broker-unmapped">
               <p>
-                Held in Trading 212 but not tracked here (only London and US listings are supported). They count in
-                Trading 212's totals but not in your holdings:
+                Held in Trading 212 but not matched to a London or US listing, so not in your holdings (they still count
+                in Trading 212's totals). Matching is retried on Sync now and every 6 hours:
               </p>
               <ul>
                 {data.unmapped.map((u) => (

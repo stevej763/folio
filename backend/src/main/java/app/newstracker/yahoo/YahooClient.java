@@ -52,6 +52,28 @@ public class YahooClient {
         }
     }
 
+    /**
+     * Yahoo symbols matching a free-text query, best match first. Also finds listings by ISIN, which
+     * helps when a broker uses an old ticker (Trading 212's LSE for LSEG.L).
+     */
+    public List<SearchQuote> search(String query) {
+        limiter.acquire();
+        SearchResponse response = http.get()
+                .uri("/v1/finance/search?q={q}&quotesCount=10&newsCount=0", query)
+                .retrieve()
+                .body(SearchResponse.class);
+        return response == null || response.quotes() == null ? List.of() : response.quotes();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record SearchResponse(List<SearchQuote> quotes) {
+    }
+
+    /** {@code quoteType} is EQUITY, ETF, ... */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SearchQuote(String symbol, String exchange, String quoteType, String longname) {
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ChartResponse(Chart chart) {
     }
