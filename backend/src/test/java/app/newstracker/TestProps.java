@@ -17,8 +17,10 @@ public final class TestProps {
                         new AppProperties.Sec("ua", "https://data.sec.test", "https://www.sec.test", 100),
                         new AppProperties.Yahoo("https://yahoo.test", "test-agent", 100),
                         new AppProperties.Gleif("https://gleif.test/api/v1"),
-                        new AppProperties.Frankfurter("https://fx.test/v1")),
-                new AppProperties.Ingest(false, 7),
-                new AppProperties.MarketData(List.of()));
+                        new AppProperties.Frankfurter("https://fx.test/v1"),
+                        new AppProperties.Rss("test-agent", 100, "https://yahoo-rss.test", "https://gnews.test")),
+                new AppProperties.Ingest(false, 7, java.time.Duration.ofMinutes(15), java.util.Map.of()),
+                new AppProperties.MarketData(List.of()),
+                List.of());
     }
 }

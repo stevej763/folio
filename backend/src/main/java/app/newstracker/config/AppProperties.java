@@ -5,9 +5,9 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("app")
-public record AppProperties(Providers providers, Ingest ingest, MarketData market) {
+public record AppProperties(Providers providers, Ingest ingest, MarketData market, List<FeedDef> feeds) {
 
-    public record Providers(Finnhub finnhub, Sec sec, Yahoo yahoo, Gleif gleif, Frankfurter frankfurter) {
+    public record Providers(Finnhub finnhub, Sec sec, Yahoo yahoo, Gleif gleif, Frankfurter frankfurter, Rss rss) {
     }
 
     public record Finnhub(String apiKey, String baseUrl, int requestsPerMinute) {
@@ -33,7 +33,21 @@ public record AppProperties(Providers providers, Ingest ingest, MarketData marke
     public record Frankfurter(String baseUrl) {
     }
 
-    public record Ingest(boolean enabled, int backfillDays) {
+    /** RSS fetching: Yahoo Finance and Google News per company, plus general UK news feeds. */
+    public record Rss(String userAgent, int requestsPerSecond, String yahooBaseUrl, String googleNewsBaseUrl) {
+    }
+
+    /** How often each provider polls, keyed by provider name; providers not listed use the default. */
+    public record Ingest(boolean enabled, int backfillDays, java.time.Duration defaultInterval,
+                         java.util.Map<String, java.time.Duration> intervals) {
+
+        public java.time.Duration intervalFor(String provider) {
+            return intervals == null ? defaultInterval : intervals.getOrDefault(provider, defaultInterval);
+        }
+    }
+
+    /** A general news feed (e.g. BBC Business) whose items are matched against every tracked company. */
+    public record FeedDef(String id, String url, String publisher) {
     }
 
     /** Market context for the dashboard strip (indices and FX, as Yahoo symbols). */

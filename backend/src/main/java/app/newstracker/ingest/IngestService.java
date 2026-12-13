@@ -1,0 +1,242 @@
+package app.newstracker.ingest;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+import app.newstracker.company.Company;
+import app.newstracker.company.CompanyRepository;
+import app.newstracker.config.AppProperties;
+import app.newstracker.watchlist.WatchlistService;
+
+/**
+ * Runs providers over the watchlist. Company providers keep a cursor per company, feed providers one
+ * overall cursor, so each run asks only for what is new since the last success (with a little overlap
+ * that dedup absorbs). Runs of the same provider never overlap: a second run waits for the first.
+ */
+@Service
+public class IngestService {
+
+    private static final Logger log = LoggerFactory.getLogger(IngestService.class);
+    private static final Duration OVERLAP = Duration.ofHours(1);
+
+    public enum Kind {
+        COMPANY_NEWS,
+        FEED_NEWS,
+        FILINGS
+    }
+
+    private final Map<String, CompanyNewsProvider> companyNews = new LinkedHashMap<>();
+    private final Map<String, FeedNewsProvider> feedNews = new LinkedHashMap<>();
+    private final Map<String, FilingProvider> filings = new LinkedHashMap<>();
+    private final ArticleStore articleStore;
+    private final FilingStore filingStore;
+    private final WatchlistService watchlist;
+    private final CompanyRepository companies;
+    private final ProviderCursorRepository cursors;
+    private final TransactionTemplate tx;
+    private final Duration backfill;
+
+    private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+    private final Map<String, RunSummary> lastRuns = new ConcurrentHashMap<>();
+
+    public IngestService(List<CompanyNewsProvider> companyNewsProviders, List<FeedNewsProvider> feedNewsProviders,
+                         List<FilingProvider> filingProviders, ArticleStore articleStore, FilingStore filingStore,
+                         WatchlistService watchlist, CompanyRepository companies, ProviderCursorRepository cursors,
+                         TransactionTemplate tx, AppProperties props) {
+        companyNewsProviders.forEach(p -> register(companyNews, p.name(), p));
+        feedNewsProviders.forEach(p -> register(feedNews, p.name(), p));
+        filingProviders.forEach(p -> register(filings, p.name(), p));
+        this.articleStore = articleStore;
+        this.filingStore = filingStore;
+        this.watchlist = watchlist;
+        this.companies = companies;
+        this.cursors = cursors;
+        this.tx = tx;
+        this.backfill = Duration.ofDays(props.ingest().backfillDays());
+    }
+
+    public record RunSummary(String provider, Instant startedAt, Instant finishedAt, int targets,
+                             int fetched, int created, int duplicates, int irrelevant, int failures) {
+    }
+
+    public record ProviderInfo(String name, Kind kind, boolean enabled, RunSummary lastRun) {
+    }
+
+    public List<ProviderInfo> providers() {
+        List<ProviderInfo> infos = new ArrayList<>();
+        companyNews.values().forEach(p -> infos.add(info(p.name(), Kind.COMPANY_NEWS, p.isEnabled())));
+        feedNews.values().forEach(p -> infos.add(info(p.name(), Kind.FEED_NEWS, p.isEnabled())));
+        filings.values().forEach(p -> infos.add(info(p.name(), Kind.FILINGS, p.isEnabled())));
+        return infos;
+    }
+
+    public void requireKnown(String provider) {
+        if (!companyNews.containsKey(provider) && !feedNews.containsKey(provider) && !filings.containsKey(provider)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown provider: " + provider);
+        }
+    }
+
+    /** Runs one provider over the whole watchlist. Returns empty if the provider is disabled. */
+    public Optional<RunSummary> run(String provider) {
+        requireKnown(provider);
+        List<Company> tracked = watchlist.trackedCompanies();
+        return withLock(provider, () -> {
+            if (companyNews.containsKey(provider)) {
+                return runCompanyNews(companyNews.get(provider), tracked, tracked);
+            }
+            if (feedNews.containsKey(provider)) {
+                return runFeed(feedNews.get(provider), tracked);
+            }
+            return runFilings(filings.get(provider), tracked);
+        });
+    }
+
+    /** Fetches recent news and filings for one newly added company from every company-level provider. */
+    public void backfill(Long companyId) {
+        companies.findById(companyId).ifPresent(company -> {
+            List<Company> tracked = watchlist.trackedCompanies();
+            companyNews.values().forEach(p -> withLock(p.name(), () -> runCompanyNews(p, List.of(company), tracked)));
+            filings.values().forEach(p -> withLock(p.name(), () -> runFilings(p, List.of(company))));
+        });
+    }
+
+    private Optional<RunSummary> runCompanyNews(CompanyNewsProvider provider, List<Company> targets, List<Company> tracked) {
+        if (!provider.isEnabled()) {
+            return Optional.empty();
+        }
+        Counter counter = new Counter(provider.name());
+        for (Company company : targets) {
+            if (!provider.supports(company)) {
+                continue;
+            }
+            counter.targets++;
+            attempt(provider.name(), company.getId(), company.getSymbol(), counter,
+                    since -> counter.add(articleStore.store(provider.fetch(company, since), tracked)));
+        }
+        return Optional.of(counter.finish());
+    }
+
+    private Optional<RunSummary> runFeed(FeedNewsProvider provider, List<Company> tracked) {
+        if (!provider.isEnabled() || tracked.isEmpty()) {
+            return Optional.empty();
+        }
+        Counter counter = new Counter(provider.name());
+        counter.targets = 1;
+        attempt(provider.name(), null, "all", counter,
+                since -> counter.add(articleStore.store(provider.fetchAll(since), tracked)));
+        return Optional.of(counter.finish());
+    }
+
+    private Optional<RunSummary> runFilings(FilingProvider provider, List<Company> targets) {
+        if (!provider.isEnabled()) {
+            return Optional.empty();
+        }
+        Counter counter = new Counter(provider.name());
+        for (Company company : targets) {
+            if (!provider.supports(company)) {
+                continue;
+            }
+            counter.targets++;
+            attempt(provider.name(), company.getId(), company.getSymbol(), counter, since -> {
+                var fetched = provider.fetch(company, since);
+                counter.fetched += fetched.size();
+                int created = filingStore.store(fetched);
+                counter.created += created;
+                counter.duplicates += fetched.size() - created;
+            });
+        }
+        return Optional.of(counter.finish());
+    }
+
+    /** Runs one fetch, recording success or failure on the cursor; a failure never stops the run. */
+    private void attempt(String provider, Long companyId, String label, Counter counter, Consumer<Instant> work) {
+        Instant since = since(provider, companyId);
+        Instant attemptAt = Instant.now();
+        try {
+            work.accept(since);
+            updateCursor(provider, companyId, c -> c.recordSuccess(attemptAt));
+        } catch (RuntimeException e) {
+            counter.failures++;
+            log.warn("{} ingest failed for {}: {}", provider, label, e.getMessage());
+            updateCursor(provider, companyId, c -> c.recordFailure(attemptAt, e.getMessage()));
+        }
+    }
+
+    private Instant since(String provider, Long companyId) {
+        return cursors.findByProviderAndCompanyId(provider, companyId)
+                .map(ProviderCursor::getLastSuccessAt)
+                .map(last -> last.minus(OVERLAP))
+                .orElseGet(() -> Instant.now().minus(backfill));
+    }
+
+    private void updateCursor(String provider, Long companyId, Consumer<ProviderCursor> change) {
+        tx.executeWithoutResult(status -> {
+            ProviderCursor cursor = cursors.findByProviderAndCompanyId(provider, companyId)
+                    .orElseGet(() -> cursors.save(new ProviderCursor(provider, companyId)));
+            change.accept(cursor);
+        });
+    }
+
+    private Optional<RunSummary> withLock(String provider, java.util.function.Supplier<Optional<RunSummary>> work) {
+        ReentrantLock lock = locks.computeIfAbsent(provider, k -> new ReentrantLock());
+        lock.lock();
+        try {
+            Optional<RunSummary> summary = work.get();
+            summary.ifPresent(s -> {
+                lastRuns.put(provider, s);
+                log.info("Ingest {}: {} new of {} fetched ({} duplicate, {} irrelevant, {} failed) across {} target(s)",
+                        provider, s.created(), s.fetched(), s.duplicates(), s.irrelevant(), s.failures(), s.targets());
+            });
+            return summary;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private ProviderInfo info(String name, Kind kind, boolean enabled) {
+        return new ProviderInfo(name, kind, enabled, lastRuns.get(name));
+    }
+
+    private static <T> void register(Map<String, T> registry, String name, T provider) {
+        if (registry.putIfAbsent(name, provider) != null) {
+            throw new IllegalStateException("Duplicate provider name: " + name);
+        }
+    }
+
+    private static final class Counter {
+        final String provider;
+        final Instant startedAt = Instant.now();
+        int targets, fetched, created, duplicates, irrelevant, failures;
+
+        Counter(String provider) {
+            this.provider = provider;
+        }
+
+        void add(ArticleStore.Result r) {
+            fetched += r.fetched();
+            created += r.created();
+            duplicates += r.duplicates();
+            irrelevant += r.irrelevant();
+        }
+
+        RunSummary finish() {
+            return new RunSummary(provider, startedAt, Instant.now(), targets, fetched, created, duplicates,
+                    irrelevant, failures);
+        }
+    }
+}

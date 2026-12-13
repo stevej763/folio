@@ -1,0 +1,185 @@
+package app.newstracker.ingest;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import app.newstracker.IntegrationTest;
+import app.newstracker.company.Company;
+import app.newstracker.company.CompanyRepository;
+import app.newstracker.filing.Filing;
+import app.newstracker.filing.FilingRepository;
+import app.newstracker.market.Symbols;
+import app.newstracker.news.ArticleRepository;
+import app.newstracker.rss.RssItem;
+import app.newstracker.sec.SecClient.Filings;
+import app.newstracker.sec.SecClient.RecentFilings;
+import app.newstracker.sec.SecClient.Submissions;
+import app.newstracker.watchlist.WatchlistItem;
+import app.newstracker.watchlist.WatchlistRepository;
+import app.newstracker.watchlist.WatchlistStatus;
+
+class IngestIntegrationTest extends IntegrationTest {
+
+    @Autowired
+    IngestService ingest;
+
+    @Autowired
+    CompanyRepository companies;
+
+    @Autowired
+    WatchlistRepository watchlist;
+
+    @Autowired
+    ArticleRepository articles;
+
+    @Autowired
+    FilingRepository filings;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    private final Instant recent = Instant.now().minus(Duration.ofHours(2));
+
+    @BeforeEach
+    void setUp() {
+        track("VOD.L", "Vodafone Group Public Limited Company", "GBX", List.of("Vodafone Group", "Vodafone"), null);
+        track("AAPL", "Apple Inc.", "USD", List.of("Apple"), "0000320193");
+        when(finnhub.isConfigured()).thenReturn(true);
+
+        when(rss.fetch(any(URI.class))).thenAnswer(inv -> {
+            String url = inv.getArgument(0).toString();
+            if (url.contains("/rss/2.0/headline") && url.contains("s=VOD.L")) {
+                return List.of(
+                        item("Vodafone completes tower sale", "https://uk.finance.yahoo.com/news/vod-towers", "y1"),
+                        item("Old Vodafone story", "https://uk.finance.yahoo.com/news/old", "y0",
+                                Instant.now().minus(Duration.ofDays(30))));
+            }
+            if (url.contains("/rss/search") && url.contains("Vodafone")) {
+                return List.of(
+                        // Same story syndicated: same headline, different URL -> stored once.
+                        new RssItem("Vodafone completes tower sale - Reuters", "https://news.google.com/rss/articles/r1",
+                                null, recent.plusSeconds(600), "g1", "Reuters"),
+                        // Google matched something that does not name the company in the headline.
+                        new RssItem("Telecom stocks drift - FT", "https://news.google.com/rss/articles/r2",
+                                null, recent, "g2", "FT"));
+            }
+            if (url.contains("bbci")) {
+                return List.of(
+                        item("Apple faces UK competition probe", "https://www.bbc.co.uk/news/business-1", "b1"),
+                        item("Interest rates held at 4%", "https://www.bbc.co.uk/news/business-2", "b2"));
+            }
+            return List.of();
+        });
+        when(sec.submissions("0000320193")).thenReturn(new Submissions("0000320193", "Apple Inc.", new Filings(
+                new RecentFilings(
+                        List.of("0000320193-26-000101", "0000320193-26-000102", "0000320193-26-000103"),
+                        List.of("8-K", "4", "424B2"),
+                        List.of("2026-12-10", "2026-12-10", "2026-12-10"),
+                        List.of(recent.toString(), recent.toString(), recent.toString()),
+                        List.of("a8k.htm", "xslF345X06/form4.xml", "p.htm"),
+                        List.of("8-K", "FORM 4", ""),
+                        List.of("2.02,9.01", "", "")))));
+    }
+
+    @AfterEach
+    void cleanUp() {
+        jdbc.execute("TRUNCATE article_company, article, filing, provider_cursor, watchlist_item, company CASCADE");
+    }
+
+    @Test
+    void ingestsFromEveryProviderAndDedupsAcrossThem() {
+        var yahoo = ingest.run("yahoo-rss").orElseThrow();
+        assertThat(yahoo.targets()).isEqualTo(2);
+        assertThat(yahoo.created()).isEqualTo(1);
+
+        var google = ingest.run("google-news").orElseThrow();
+        assertThat(google.created()).isZero();
+        assertThat(google.duplicates()).isEqualTo(1);
+        assertThat(google.irrelevant()).isEqualTo(1);
+
+        var feeds = ingest.run("uk-feeds").orElseThrow();
+        assertThat(feeds.created()).isEqualTo(1);
+        assertThat(feeds.irrelevant()).isEqualTo(1);
+
+        // Finnhub is US-only; its client is a mock returning nothing.
+        assertThat(ingest.run("finnhub")).hasValueSatisfying(r -> assertThat(r.targets()).isEqualTo(1));
+
+        var sec = ingest.run("sec").orElseThrow();
+        assertThat(sec.targets()).isEqualTo(1);
+        assertThat(sec.created()).isEqualTo(2);
+
+        assertThat(articles.findAll()).extracting("title")
+                .containsExactlyInAnyOrder("Vodafone completes tower sale", "Apple faces UK competition probe");
+        Integer vodLinks = jdbc.queryForObject("""
+                select count(*) from article_company ac join company c on c.id = ac.company_id
+                where c.symbol = 'VOD.L' and ac.match_type = 'PROVIDER_TAG' and ac.relevance > 0.85
+                """, Integer.class);
+        assertThat(vodLinks).isEqualTo(1);
+
+        assertThat(filings.findAll()).extracting(Filing::getType, Filing::getTitle, Filing::isNoisy)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("8-K", "8-K: Results of operations", false),
+                        org.assertj.core.groups.Tuple.tuple("4", "4: Insider transaction", false));
+
+        // A second pass finds nothing new.
+        assertThat(ingest.run("yahoo-rss").orElseThrow().created()).isZero();
+        assertThat(ingest.run("sec").orElseThrow().created()).isZero();
+
+        Integer failedCursors = jdbc.queryForObject("select count(*) from provider_cursor where last_error is not null",
+                Integer.class);
+        assertThat(failedCursors).isZero();
+        Integer feedCursor = jdbc.queryForObject(
+                "select count(*) from provider_cursor where provider = 'uk-feeds' and company_id is null", Integer.class);
+        assertThat(feedCursor).isEqualTo(1);
+    }
+
+    @Test
+    void providerFailureIsRecordedOnTheCursorAndDoesNotStopOtherCompanies() {
+        when(rss.fetch(any(URI.class))).thenAnswer(inv -> {
+            if (inv.getArgument(0).toString().contains("s=VOD.L")) {
+                throw new IllegalStateException("Yahoo said 429");
+            }
+            return List.of(item("Apple unveils thing", "https://uk.finance.yahoo.com/news/aapl-1", "a1"));
+        });
+
+        var summary = ingest.run("yahoo-rss").orElseThrow();
+
+        assertThat(summary.failures()).isEqualTo(1);
+        assertThat(summary.created()).isEqualTo(1);
+        String error = jdbc.queryForObject("""
+                select pc.last_error from provider_cursor pc join company c on c.id = pc.company_id
+                where pc.provider = 'yahoo-rss' and c.symbol = 'VOD.L'
+                """, String.class);
+        assertThat(error).contains("429");
+    }
+
+    private void track(String symbol, String name, String currency, List<String> aliases, String cik) {
+        Company company = new Company(Symbols.parse(symbol), name, currency);
+        company.setAliases(aliases);
+        company.setCik(cik);
+        companies.save(company);
+        WatchlistItem item = new WatchlistItem(company);
+        item.update(WatchlistStatus.WATCHING, null, null, null, null);
+        watchlist.save(item);
+    }
+
+    private RssItem item(String title, String link, String guid) {
+        return item(title, link, guid, recent);
+    }
+
+    private static RssItem item(String title, String link, String guid, Instant at) {
+        return new RssItem(title, link, null, at, guid, null);
+    }
+}

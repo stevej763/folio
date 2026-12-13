@@ -45,9 +45,26 @@ app:
       base-url: https://api.gleif.org/api/v1
     frankfurter:
       base-url: https://api.frankfurter.dev/v1
+    rss:
+      user-agent: "Mozilla/5.0 (compatible; NewsTracker/0.1)"
+      requests-per-second: 2
+      yahoo-base-url: https://feeds.finance.yahoo.com
+      google-news-base-url: https://news.google.com
   ingest:
     enabled: ${INGEST_ENABLED:true}
     backfill-days: 7
+    default-interval: PT15M
+    intervals:
+      yahoo-rss: PT10M
+      google-news: PT15M
+      uk-feeds: PT10M
+      finnhub: PT5M
+      sec: PT10M
+  # General UK business news, matched against every tracked company by name/symbol.
+  feeds:
+    - { id: bbc-business, url: "https://feeds.bbci.co.uk/news/business/rss.xml", publisher: "BBC News" }
+    - { id: city-am, url: "https://www.cityam.com/feed/", publisher: "City A.M." }
+    - { id: motley-fool-uk, url: "https://www.fool.co.uk/feed/", publisher: "The Motley Fool UK" }
   market:
     indices:
       - { symbol: "^FTSE", label: "FTSE 100" }

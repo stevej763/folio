@@ -9,6 +9,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import app.newstracker.finnhub.FinnhubClient;
 import app.newstracker.gleif.GleifClient;
 import app.newstracker.market.FxService;
+import app.newstracker.rss.RssClient;
 import app.newstracker.sec.SecClient;
 import app.newstracker.yahoo.YahooClient;
 
@@ -36,4 +37,7 @@ public abstract class IntegrationTest {
 
     @MockitoBean
     protected FxService fx;
+
+    @MockitoBean
+    protected RssClient rss;
 }
