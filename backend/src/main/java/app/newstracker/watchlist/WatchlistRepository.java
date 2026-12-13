@@ -11,4 +11,6 @@ public interface WatchlistRepository extends JpaRepository<WatchlistItem, Long> 
     List<WatchlistItem> findAllWithCompany();
 
     boolean existsByCompanyId(Long companyId);
+
+    java.util.Optional<WatchlistItem> findByCompanyId(Long companyId);
 }

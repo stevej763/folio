@@ -29,8 +29,14 @@ export interface WatchlistItem {
   costBasisCurrency: string | null
   notes: string | null
   addedAt: string
+  /** TRADING212 rows are synced: their status, shares and cost can't be edited, only the notes. */
+  source: WatchlistSource
+  /** When the Trading 212 sync last wrote this row. */
+  syncedAt: string | null
   company: Company
 }
+
+export type WatchlistSource = 'MANUAL' | 'TRADING212'
 
 export interface WatchlistItemInput {
   status: WatchlistStatus

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useRemoveFromWatchlist, useUpdateWatchlistItem, useWatchlist } from '../api/hooks'
 import type { WatchlistItem, WatchlistStatus } from '../api/types'
-import { currencyLabel, formatPrice } from '../lib/format'
+import { currencyLabel, formatLondonTime, formatPrice } from '../lib/format'
 
 export function WatchlistTable() {
   const { data, isPending, isError } = useWatchlist()
@@ -49,6 +49,8 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
   const [costCurrency, setCostCurrency] = useState(item.costBasisCurrency ?? item.company.currency)
   const [notes, setNotes] = useState(item.notes ?? '')
   const currencies = item.company.market === 'UK' ? ['GBX', 'GBP'] : ['USD', 'GBP']
+  // Trading 212 owns the holding: only the notes can change, so the rest is shown, not edited.
+  const synced = item.source === 'TRADING212'
 
   async function save() {
     const owned = status === 'OWNED'
@@ -73,7 +75,32 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
         <span className="muted">{company.name}</span>
       </td>
       <td className="muted">{company.market === 'UK' ? 'London' : 'US'}</td>
-      {editing ? (
+      {editing && synced ? (
+        <>
+          <td>
+            <HoldingBadges item={item} />
+          </td>
+          <td className="num">{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
+          <td className="num">{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
+          <td className="cell-notes">
+            <input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </td>
+          <td className="cell-actions">
+            <button type="button" className="button-primary" onClick={save} disabled={update.isPending}>
+              Save
+            </button>
+            <button type="button" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+            {update.isError && (
+              <span className="error" role="alert">
+                {' '}
+                {update.error.message}
+              </span>
+            )}
+          </td>
+        </>
+      ) : editing ? (
         <>
           <td>
             <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as WatchlistStatus)}>
@@ -138,9 +165,7 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
       ) : (
         <>
           <td>
-            <span className={`status-badge ${item.status === 'OWNED' ? 'owned' : 'watching'}`}>
-              {item.status === 'OWNED' ? 'Owned' : 'Watching'}
-            </span>
+            <HoldingBadges item={item} />
           </td>
           <td className="num">{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
           <td className="num">{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
@@ -149,18 +174,41 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
             <button type="button" onClick={() => setEditing(true)}>
               Edit
             </button>
-            <button
-              type="button"
-              className="button-danger"
-              onClick={() => {
-                if (confirm(`Remove ${company.symbol} from your watchlist?`)) remove.mutate(item.id)
-              }}
-            >
-              Remove
-            </button>
+            {!synced && (
+              <button
+                type="button"
+                className="button-danger"
+                onClick={() => {
+                  if (confirm(`Remove ${company.symbol} from your watchlist?`)) remove.mutate(item.id)
+                }}
+              >
+                Remove
+              </button>
+            )}
           </td>
         </>
       )}
     </tr>
+  )
+}
+
+function HoldingBadges({ item }: { item: WatchlistItem }) {
+  return (
+    <>
+      <span className={`status-badge ${item.status === 'OWNED' ? 'owned' : 'watching'}`}>
+        {item.status === 'OWNED' ? 'Owned' : 'Watching'}
+      </span>
+      {item.source === 'TRADING212' && (
+        <>
+          {' '}
+          <span
+            className="status-badge synced"
+            title={`Synced from Trading 212${item.syncedAt ? ` at ${formatLondonTime(item.syncedAt)}` : ''}`}
+          >
+            T212
+          </span>
+        </>
+      )}
+    </>
   )
 }

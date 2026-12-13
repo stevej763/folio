@@ -8,7 +8,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record AppProperties(Providers providers, Ingest ingest, MarketData market, List<FeedDef> feeds) {
 
     public record Providers(Finnhub finnhub, Sec sec, Yahoo yahoo, Gleif gleif, Frankfurter frankfurter, Rss rss,
-                            Fca fca, CompaniesHouse companiesHouse, Marketaux marketaux, Guardian guardian) {
+                            Fca fca, CompaniesHouse companiesHouse, Marketaux marketaux, Guardian guardian,
+                            Trading212 trading212) {
     }
 
     public record Finnhub(String apiKey, String baseUrl, int requestsPerMinute) {
@@ -63,6 +64,26 @@ public record AppProperties(Providers providers, Ingest ingest, MarketData marke
 
         public boolean configured() {
             return apiKey != null && !apiKey.isBlank();
+        }
+    }
+
+    /**
+     * Trading 212 public API. Each T212 account (Stocks ISA, Invest) has its own key and secret; an account
+     * whose key is blank is switched off. {@code interval} and {@code quietInterval} set how often
+     * positions sync inside and outside UK business hours.
+     */
+    public record Trading212(String baseUrl, List<Trading212Account> accounts, java.time.Duration interval,
+                             java.time.Duration quietInterval) {
+
+        public List<Trading212Account> configuredAccounts() {
+            return accounts == null ? List.of() : accounts.stream().filter(Trading212Account::configured).toList();
+        }
+    }
+
+    public record Trading212Account(app.newstracker.trading212.BrokerAccount id, String apiKey, String apiSecret) {
+
+        public boolean configured() {
+            return id != null && apiKey != null && !apiKey.isBlank() && apiSecret != null && !apiSecret.isBlank();
         }
     }
 

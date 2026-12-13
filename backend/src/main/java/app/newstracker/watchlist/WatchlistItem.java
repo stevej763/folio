@@ -45,6 +45,13 @@ public class WatchlistItem {
 
     private String notes;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private WatchlistSource source = WatchlistSource.MANUAL;
+
+    /** When the Trading 212 sync last wrote this row. */
+    private Instant syncedAt;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant addedAt;
@@ -63,6 +70,34 @@ public class WatchlistItem {
         this.costBasis = costBasis;
         this.costBasisCurrency = costBasis == null ? null : costBasisCurrency;
         this.notes = notes;
+    }
+
+    /** Sets the holding from Trading 212, which then owns the shares and cost. Notes are kept. */
+    public void syncHolding(BigDecimal shares, BigDecimal costBasis, String costBasisCurrency, Instant at) {
+        this.status = WatchlistStatus.OWNED;
+        this.source = WatchlistSource.TRADING212;
+        this.shares = shares;
+        this.costBasis = costBasis;
+        this.costBasisCurrency = costBasis == null ? null : costBasisCurrency;
+        this.syncedAt = at;
+    }
+
+    /** The position was sold: keep tracking the company, as a manual WATCHING row. */
+    public void revertToWatching(Instant at) {
+        this.status = WatchlistStatus.WATCHING;
+        this.source = WatchlistSource.MANUAL;
+        this.shares = null;
+        this.costBasis = null;
+        this.costBasisCurrency = null;
+        this.syncedAt = at;
+    }
+
+    public WatchlistSource getSource() {
+        return source;
+    }
+
+    public Instant getSyncedAt() {
+        return syncedAt;
     }
 
     public Long getId() {

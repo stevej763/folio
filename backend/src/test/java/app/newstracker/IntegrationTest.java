@@ -10,6 +10,7 @@ import app.newstracker.companieshouse.CompaniesHouseClient;
 import app.newstracker.fca.FcaNsmClient;
 import app.newstracker.finnhub.FinnhubClient;
 import app.newstracker.guardian.GuardianClient;
+import app.newstracker.trading212.Trading212Client;
 import app.newstracker.marketaux.MarketauxClient;
 import app.newstracker.gleif.GleifClient;
 import app.newstracker.market.FxService;
@@ -56,4 +57,7 @@ public abstract class IntegrationTest {
 
     @MockitoBean
     protected GuardianClient guardian;
+
+    @MockitoBean
+    protected Trading212Client trading212;
 }

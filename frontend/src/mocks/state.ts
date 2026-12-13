@@ -224,6 +224,8 @@ export class MockApi {
       costBasisCurrency: input.costBasisCurrency,
       notes: input.notes,
       addedAt: new Date().toISOString(),
+      source: 'MANUAL',
+      syncedAt: null,
       company,
     }
     this.watchlist.push(item)
@@ -233,6 +235,12 @@ export class MockApi {
   private updateWatchlist(id: number, input: WatchlistItemInput): MockResponse {
     const item = this.watchlist.find((w) => w.id === id)
     if (!item) return problem(404, 'No such watchlist item')
+    if (
+      item.source === 'TRADING212' &&
+      (input.status !== item.status || input.shares !== item.shares || input.costBasis !== item.costBasis)
+    ) {
+      return problem(409, `${item.company.symbol} is synced from Trading 212: its status, shares and cost can't be edited here`)
+    }
     Object.assign(item, input)
     return json(item)
   }

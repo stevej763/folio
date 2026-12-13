@@ -15,11 +15,13 @@ public final class WatchlistDtos {
     }
 
     public record WatchlistItemDto(Long id, WatchlistStatus status, BigDecimal shares, BigDecimal costBasis,
-                                   String costBasisCurrency, String notes, Instant addedAt, CompanyDto company) {
+                                   String costBasisCurrency, String notes, Instant addedAt,
+                                   WatchlistSource source, Instant syncedAt, CompanyDto company) {
 
-        static WatchlistItemDto from(WatchlistItem item) {
+        public static WatchlistItemDto from(WatchlistItem item) {
             return new WatchlistItemDto(item.getId(), item.getStatus(), item.getShares(), item.getCostBasis(),
-                    item.getCostBasisCurrency(), item.getNotes(), item.getAddedAt(), CompanyDto.from(item.getCompany()));
+                    item.getCostBasisCurrency(), item.getNotes(), item.getAddedAt(), item.getSource(),
+                    item.getSyncedAt(), CompanyDto.from(item.getCompany()));
         }
     }
 

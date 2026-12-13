@@ -1,5 +1,6 @@
 package app.newstracker.watchlist;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -57,6 +58,10 @@ public class WatchlistService {
     @Transactional
     public WatchlistItemDto update(Long id, UpdateRequest request) {
         WatchlistItem item = find(id);
+        if (item.getSource() == WatchlistSource.TRADING212 && changesHolding(item, request)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, item.getCompany().getSymbol()
+                    + " is synced from Trading 212: its status, shares and cost can't be edited here");
+        }
         item.update(request.status(), request.shares(), request.costBasis(),
                 costCurrency(request.costBasisCurrency(), item.getCompany()), request.notes());
         return WatchlistItemDto.from(item);
@@ -79,7 +84,22 @@ public class WatchlistService {
         return normalized;
     }
 
-    private WatchlistItem find(Long id) {
+    /** Whether an update to a synced row touches anything other than the notes. */
+    private static boolean changesHolding(WatchlistItem item, UpdateRequest request) {
+        return request.status() != item.getStatus()
+                || !sameNumber(request.shares(), item.getShares())
+                || !sameNumber(request.costBasis(), item.getCostBasis())
+                || (request.costBasis() != null && request.costBasisCurrency() != null
+                    && !request.costBasisCurrency().isBlank()
+                    && !java.util.Objects.equals(Currencies.normalize(request.costBasisCurrency()),
+                            item.getCostBasisCurrency()));
+    }
+
+    private static boolean sameNumber(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
+    }
+
+        private WatchlistItem find(Long id) {
         return watchlist.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No watchlist item " + id));
     }
