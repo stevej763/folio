@@ -7,7 +7,7 @@ import { signed } from '../lib/summary'
 export function HoldingsTable() {
   const { data, isPending, isError } = usePortfolio()
   if (isPending) return <p className="state state-loading">Loading holdings…</p>
-  if (isError) return <p className="state state-error">Could not load holdings.</p>
+  if (isError && !data) return <p className="state state-error">Could not load holdings.</p>
   if (data.holdings.length === 0) {
     return (
       <p className="state state-empty">

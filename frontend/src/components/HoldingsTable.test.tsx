@@ -21,7 +21,10 @@ const portfolio: Portfolio = {
   fxDate: '2026-12-11',
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  sessionStorage.clear()
+})
 
 describe('HoldingsTable', () => {
   it('shows pence prices, native values and pound totals', async () => {
@@ -39,5 +42,24 @@ describe('HoldingsTable', () => {
     expect(screen.getByText('£1,306.82')).toBeInTheDocument()
     expect(screen.getByText('£2,461.82')).toBeInTheDocument()
     expect(screen.getByText(/ECB exchange rates from 2026-12-11/)).toBeInTheDocument()
+  })
+
+  it('shows the last portfolio immediately while refreshing it in the background', async () => {
+    const cached = { ...portfolio, holdings: [{ ...portfolio.holdings[0], name: 'Cached Vodafone' }] }
+    sessionStorage.setItem('newstracker.portfolio.v1', JSON.stringify(cached))
+    let resolveFetch: ((response: Response) => void) | undefined
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { resolveFetch = resolve })))
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <HoldingsTable />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('Cached Vodafone')).toBeInTheDocument()
+    resolveFetch?.(new Response(JSON.stringify(portfolio), { status: 200 }))
+    expect(await screen.findByText('Vodafone')).toBeInTheDocument()
   })
 })
