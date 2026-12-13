@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ApiError, apiSend, csrfHeader } from './client'
 
@@ -9,6 +9,14 @@ export interface Me {
 }
 
 const ME = ['auth', 'me'] as const
+
+/**
+ * Drops cached data from the previous session but keeps the auth query itself: the login gate is
+ * subscribed to it, and removing it (queryClient.clear()) would leave the gate stuck on the old state.
+ */
+function discardSessionData(client: QueryClient) {
+  client.removeQueries({ predicate: (query) => query.queryKey[0] !== ME[0] })
+}
 
 /**
  * Who is logged in, or null without a session. This request
@@ -50,9 +58,11 @@ export function useLogin() {
       if (res.status === 401) throw new ApiError(401, 'Wrong username or password.')
       if (!res.ok) throw new ApiError(res.status, 'Login failed. Reload the page and try again.')
     },
+    // Ask the server who is now signed in: on first sign-in that says a password must be set,
+    // and the gate switches to that screen.
     onSuccess: async () => {
-      client.clear()
-      await client.invalidateQueries({ queryKey: ME })
+      discardSessionData(client)
+      await client.refetchQueries({ queryKey: ME })
     },
   })
 }
@@ -72,7 +82,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => apiSend<void>('POST', '/api/auth/logout'),
     onSuccess: () => {
-      client.clear()
+      discardSessionData(client)
       client.setQueryData(ME, null)
     },
   })

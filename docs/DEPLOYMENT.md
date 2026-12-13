@@ -31,8 +31,8 @@ docker compose build
 Edit `.env`:
 
 - database settings (`DB_URL`, `DB_USER`, `DB_PASSWORD`)
-- `APP_USERNAME` (default `admin`) and `APP_DEFAULT_PASSWORD` (required; the app will not start
-  without it). See *First sign-in* below.
+- `APP_USERNAME` and `APP_DEFAULT_PASSWORD`: your first-login credentials, anything you like. Both
+  are required; the app will not start without them. See *First sign-in* below.
 - `APP_PORT`: the port published on this server's network interfaces (default 8080). nginx forwards
   to `http://<this-server-LAN-IP>:<APP_PORT>`.
 - API keys. `FINNHUB_API_KEY` is needed for symbol search; `COMPANIES_HOUSE_API_KEY` is optional
@@ -63,9 +63,9 @@ Updating: `git pull && docker compose up -d --build`.
 
 ### First sign-in
 
-On first start no password is stored yet. Open the site and sign in as `APP_USERNAME` with
-`APP_DEFAULT_PASSWORD`: that only gets you past the login screen. The app then asks you to choose your
-real password before showing anything else. It is stored as a bcrypt hash in the `app_user` table, and
+On first start no permanent password is stored yet. Open the site and sign in with `APP_USERNAME`
+and `APP_DEFAULT_PASSWORD`: that only gets you past the login screen. The app takes you straight to
+setting your permanent password, before showing anything else. It is stored as a bcrypt hash in the `app_user` table, and
 from then on `APP_DEFAULT_PASSWORD` no longer signs in. Do this straight after the first start.
 
 You can change the password later from the Account page (click your username).
@@ -135,8 +135,8 @@ pg_dump -Fc -h db-host -U newstracker newstracker > /backups/newstracker-$(date 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `APP_USERNAME` | `admin` | The login name (login is always on). |
-| `APP_DEFAULT_PASSWORD` | – | Required. Gets past the login screen on first start to set your password; unusable once one is stored. |
+| `APP_USERNAME` | – | Required. The login name (login is always on). |
+| `APP_DEFAULT_PASSWORD` | – | Required. Gets past the login screen on first start to set your permanent password; unusable once one is stored. |
 | `SESSION_TIMEOUT` | `14d` | How long a login lasts. Sessions are in memory: a restart signs you out. |
 | `APP_PORT` | `8080` | Port published on this server's network interfaces. |
 | `INGEST_ENABLED` | `true` | Background fetching of news and filings. |

@@ -16,7 +16,8 @@ services:
       DB_URL: ${DB_URL:?DB_URL must be set, e.g. jdbc:postgresql://db-host:5432/newstracker}
       DB_USER: ${DB_USER:?DB_USER must be set}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
-      # Gets you past the login screen on first start to set your real password.
+      # First-login credentials: they get you past the login screen to set your permanent password.
+      APP_USERNAME: ${APP_USERNAME:?APP_USERNAME must be set in .env}
       APP_DEFAULT_PASSWORD: ${APP_DEFAULT_PASSWORD:?APP_DEFAULT_PASSWORD must be set in .env}
       # Behind the TLS reverse proxy, so the session cookie is HTTPS-only.
       SESSION_COOKIE_SECURE: "true"

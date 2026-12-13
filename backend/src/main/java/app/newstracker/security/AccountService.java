@@ -52,7 +52,8 @@ public class AccountService implements UserDetailsService {
     /** Fails startup unless the user has configured the login. */
     static void requireSettings(AuthProperties props) {
         if (props.username() == null || props.username().isBlank()) {
-            throw new IllegalStateException("APP_USERNAME is not set. Set it in .env.");
+            throw new IllegalStateException("APP_USERNAME is not set. Set it in .env: it is the username you "
+                    + "sign in with.");
         }
         String key = props.defaultPassword();
         if (key == null || key.isBlank()) {

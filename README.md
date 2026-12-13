@@ -24,9 +24,10 @@ cd backend && ./gradlew bootRun                     # API on :8080
 cd frontend && npm install && npm run dev           # UI on http://localhost:5173 (proxies /api)
 ```
 
-Login is always on. Set `APP_DEFAULT_PASSWORD` in `.env` (required; the app won't start without it).
-On first start, sign in as `admin` (or `APP_USERNAME`) with it; you are then asked to choose your real
-password, which is stored (hashed) in the database. After that the default no longer signs in.
+Login is always on. Set `APP_USERNAME` and `APP_DEFAULT_PASSWORD` in `.env` (both required, any
+values; the app won't start without them). Sign in with them the first time and you're taken to set
+your permanent password, which is stored (hashed) in the database. After that the default password
+no longer signs in.
 
 Homebrew's `openjdk@25` is keg-only, so set `export JAVA_HOME=/opt/homebrew/opt/openjdk@25` (e.g. in `~/.zshrc`).
 

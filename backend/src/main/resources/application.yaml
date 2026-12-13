@@ -40,9 +40,9 @@ management:
 
 app:
   auth:
-    username: ${APP_USERNAME:admin}
-    # No built-in value: the app refuses to start unless APP_DEFAULT_PASSWORD is set. It only works
-    # while no password is stored, to get past the login screen and set one.
+    # The first-login credentials, from .env. No built-in values: the app refuses to start unless
+    # both are set. The default password only works while no permanent password is stored.
+    username: ${APP_USERNAME:}
     default-password: ${APP_DEFAULT_PASSWORD:}
     min-password-length: 10
     max-failed-attempts: 5
