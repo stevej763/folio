@@ -14,14 +14,18 @@ export function DashboardPage() {
           <h2 id="holdings-heading" className="panel-title">
             Holdings
           </h2>
-          <PortfolioSummary />
-          <HoldingsTable />
+          <div className="panel-body">
+            <PortfolioSummary />
+            <HoldingsTable />
+          </div>
         </section>
         <section className="panel panel-feed" aria-labelledby="latest-heading">
           <h2 id="latest-heading" className="panel-title">
             Latest
           </h2>
-          <FeedList />
+          <div className="panel-body">
+            <FeedList />
+          </div>
         </section>
       </div>
     </div>

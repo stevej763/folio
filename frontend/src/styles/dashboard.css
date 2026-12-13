@@ -12,11 +12,56 @@
   align-items: start;
 }
 
-/* Wide screens: the holdings stay in view while the feed scrolls. */
+/*
+ * Wide screens: the dashboard fills the window below the header and the holdings and the
+ * feed each scroll on their own, with their title bars fixed.
+ */
 @media (min-width: 1101px) {
-  .panel-holdings {
-    position: sticky;
-    top: calc(var(--header-h) + var(--space-3));
+  .app-shell:has(.dashboard) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  .app-shell:has(.dashboard) > .app-header {
+    flex: none;
+  }
+
+  .app-shell:has(.dashboard) > .app-main {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    padding-bottom: var(--space-3);
+  }
+
+  .dashboard {
+    height: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .dashboard-grid {
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .dashboard-grid > .panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .dashboard-grid > .panel > .panel-title {
+    flex: none;
+    margin: 0;
+  }
+
+  .dashboard-grid .panel-body {
+    flex: 1;
+    min-height: 0;
+    padding: var(--space-3);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
