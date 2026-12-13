@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import app.newstracker.company.Company;
 import app.newstracker.config.AppProperties;
 import app.newstracker.config.AppProperties.FeedDef;
 import app.newstracker.rss.RssClient;
@@ -39,7 +40,7 @@ public class UkFeedsNewsProvider implements FeedNewsProvider {
     }
 
     @Override
-    public List<RawArticle> fetchAll(Instant since) {
+    public List<RawArticle> fetchAll(Instant since, List<Company> tracked) {
         List<RawArticle> articles = new ArrayList<>();
         int failures = 0;
         for (FeedDef feed : feeds) {

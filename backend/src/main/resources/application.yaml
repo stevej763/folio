@@ -77,6 +77,14 @@ app:
       artefacts-base-url: https://data.fca.org.uk/artefacts/
       page-size: 50
       max-pages: 4
+    marketaux:
+      api-key: ${MARKETAUX_API_KEY:}
+      base-url: https://api.marketaux.com/v1
+      articles-per-request: 3   # free plan maximum (and 25 requests a day)
+    guardian:
+      api-key: ${GUARDIAN_API_KEY:}
+      base-url: https://content.guardianapis.com
+      names-per-query: 8
     companies-house:
       api-key: ${COMPANIES_HOUSE_API_KEY:}
       base-url: https://api.company-information.service.gov.uk
@@ -97,6 +105,8 @@ app:
       sec: PT10M
       fca-rns: PT5M          # RNS goes out from 07:00 London time
       companies-house: PT6H
+      marketaux: PT1H        # one request for all companies: 24 of the free plan's 25 a day
+      guardian: PT30M
     # Slower polling outside UK business hours (weekdays 06:45-18:00 Europe/London).
     quiet-intervals:
       fca-rns: PT30M

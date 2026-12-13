@@ -147,6 +147,41 @@ class IngestIntegrationTest extends IntegrationTest {
         assertThat(error).startsWith("Rate limited; paused until").doesNotContain("<html>");
     }
 
+    @Test
+    void marketauxAndGuardianFeedAllTrackedCompaniesAndStayOffWithoutKeys() {
+        assertThat(ingest.run("marketaux")).as("no key").isEmpty();
+        assertThat(ingest.run("guardian")).as("no key").isEmpty();
+
+        when(marketaux.isConfigured()).thenReturn(true);
+        when(marketaux.news(org.mockito.ArgumentMatchers.anyCollection(), any())).thenReturn(List.of(
+                new app.newstracker.marketaux.MarketauxClient.Article("mx1", "Vodafone beats forecasts", "Results ahead",
+                        null, "https://example.com/mx1", null, recent, "example.com", List.of(
+                        new app.newstracker.marketaux.MarketauxClient.Entity("VOD.L", "Vodafone", null, "gb", "equity",
+                                12.0, 0.42)))));
+        when(guardian.isConfigured()).thenReturn(true);
+        when(guardian.search(org.mockito.ArgumentMatchers.anyString(), any())).thenReturn(List.of(
+                new app.newstracker.guardian.GuardianClient.Result("g1", "Business", recent,
+                        "Apple faces UK competition probe", "https://www.theguardian.com/g1", java.util.Map.of()),
+                new app.newstracker.guardian.GuardianClient.Result("g2", "Business", recent,
+                        "Interest rates held", "https://www.theguardian.com/g2", java.util.Map.of())));
+
+        assertThat(ingest.run("marketaux").orElseThrow().created()).isEqualTo(1);
+        var g = ingest.run("guardian").orElseThrow();
+        assertThat(g.created()).isEqualTo(1);
+        assertThat(g.irrelevant()).isEqualTo(1);
+
+        org.mockito.Mockito.verify(marketaux).news(
+                org.mockito.ArgumentMatchers.argThat(symbols -> symbols.containsAll(List.of("VOD.L", "AAPL"))), any());
+        org.mockito.Mockito.verify(guardian).search(
+                org.mockito.ArgumentMatchers.eq("\"Vodafone Group\" OR \"Apple\""), any());
+
+        Float sentiment = jdbc.queryForObject("""
+                select ac.provider_sentiment from article_company ac join company c on c.id = ac.company_id
+                join article a on a.id = ac.article_id where a.provider = 'marketaux' and c.symbol = 'VOD.L'
+                """, Float.class);
+        assertThat(sentiment).isEqualTo(0.42f);
+    }
+
     @AfterEach
     void cleanUp() {
         ingest.providers().forEach(p -> ingest.resume(p.name()));
