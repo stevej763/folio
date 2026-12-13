@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import app.newstracker.IntegrationTest;
@@ -30,6 +32,7 @@ import app.newstracker.gleif.GleifClient.LeiRecord;
 import app.newstracker.sec.SecClient.TickerEntry;
 import app.newstracker.yahoo.YahooClient.ChartMeta;
 
+@WithMockUser
 class WatchlistApiTest extends IntegrationTest {
 
     @Autowired
@@ -70,7 +73,7 @@ class WatchlistApiTest extends IntegrationTest {
 
     @Test
     void addsLondonCompanyWithLeiAndPenceCostBasis() throws Exception {
-        mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"symbol":"vod.l","status":"OWNED","shares":1000,"costBasis":98.4}
                         """))
                 .andExpect(status().isCreated())
@@ -90,7 +93,7 @@ class WatchlistApiTest extends IntegrationTest {
 
     @Test
     void addsUsCompanyWithCikAndAcceptsDotShareClass() throws Exception {
-        mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"symbol":"AAPL","status":"OWNED","shares":10,"costBasis":240,"costBasisCurrency":"gbp"}
                         """))
                 .andExpect(status().isCreated())
@@ -101,7 +104,7 @@ class WatchlistApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.company.lei").doesNotExist())
                 .andExpect(jsonPath("$.costBasisCurrency").value("GBP"));
 
-        mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"symbol":"BRK.B","status":"WATCHING"}
                         """))
                 .andExpect(status().isCreated())
@@ -114,14 +117,14 @@ class WatchlistApiTest extends IntegrationTest {
 
     @Test
     void updateAndRemove() throws Exception {
-        String created = mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content("""
+        String created = mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"symbol":"VOD.L","status":"OWNED","shares":10,"costBasis":100}
                         """))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         long id = Long.parseLong(created.replaceAll("^\\{\"id\":(\\d+).*", "$1").replaceAll("\\D.*", ""));
 
-        mvc.perform(put("/api/watchlist/" + id).contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(put("/api/watchlist/" + id).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"status":"WATCHING","notes":"sold"}
                         """))
                 .andExpect(status().isOk())
@@ -129,7 +132,7 @@ class WatchlistApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.shares").doesNotExist())
                 .andExpect(jsonPath("$.costBasisCurrency").doesNotExist());
 
-        mvc.perform(delete("/api/watchlist/" + id)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/watchlist/" + id).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/watchlist")).andExpect(jsonPath("$.length()").value(0));
     }
 
@@ -138,24 +141,24 @@ class WatchlistApiTest extends IntegrationTest {
         String body = """
                 {"symbol":"VOD.L","status":"WATCHING"}
                 """;
-        mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
-        mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict());
 
-        mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"symbol":"NOPE.L","status":"WATCHING"}
                         """))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"symbol":"SAP.DE","status":"WATCHING"}
                         """))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"symbol":"AAPL","status":"OWNED","shares":1,"costBasis":1,"costBasisCurrency":"XYZ"}
                         """))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"symbol":"AAPL","status":"OWNED","shares":-1}
                         """))
                 .andExpect(status().isBadRequest());

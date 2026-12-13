@@ -10,24 +10,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AuthController {
 
-    private final AuthProperties auth;
-
-    public AuthController(AuthProperties auth) {
-        this.auth = auth;
+    public record Me(String username) {
     }
 
-    public record Me(boolean authEnabled, String username) {
-    }
-
-    /** Who is logged in; 401 when login is required and there is no session. */
+    /** Who is logged in; 401 without a session. */
     @GetMapping("/api/auth/me")
     public ResponseEntity<Me> me(Principal principal) {
-        if (!auth.enabled()) {
-            return ResponseEntity.ok(new Me(false, null));
-        }
         if (principal == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return ResponseEntity.ok(new Me(true, principal.getName()));
+        return ResponseEntity.ok(new Me(principal.getName()));
     }
 }

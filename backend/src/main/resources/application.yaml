@@ -40,7 +40,6 @@ management:
 
 app:
   auth:
-    enabled: ${APP_AUTH_ENABLED:true}
     username: ${APP_USERNAME:}
     password-hash: ${APP_PASSWORD_HASH:}
     max-failed-attempts: 5

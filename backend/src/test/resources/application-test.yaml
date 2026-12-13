@@ -1,7 +1,9 @@
 # Tests never call real providers or run the scheduler.
 app:
   auth:
-    enabled: false
+    username: me
+    # bcrypt (cost 4) of "correct horse battery", quoted as it would be in .env.
+    password-hash: "'$2a$04$n09TbBt/2TEZBh9Z4i94yOFiHtkdbISslaMglgSJbwZTwdndeNkqW'"
   providers:
     finnhub:
       api-key: test-key

@@ -1,6 +1,8 @@
-# Production: the app only. Postgres and the TLS reverse proxy are yours (see docs/DEPLOYMENT.md).
-#   docker compose -f compose.prod.yaml up -d --build
-name: newstracker-prod
+# Production (the default compose file): the app only. Postgres and the TLS reverse proxy are yours,
+# see docs/DEPLOYMENT.md.
+#   docker compose up -d --build
+# Local development uses compose.dev.yaml instead.
+name: newstracker
 
 services:
   app:
@@ -14,13 +16,12 @@ services:
       DB_URL: ${DB_URL:?DB_URL must be set, e.g. jdbc:postgresql://db-host:5432/newstracker}
       DB_USER: ${DB_USER:?DB_USER must be set}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
-      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-true}
-      # Behind your TLS reverse proxy, so the session cookie is HTTPS-only.
-      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+      # Behind the TLS reverse proxy, so the session cookie is HTTPS-only.
+      SESSION_COOKIE_SECURE: "true"
     ports:
-      # Bound to localhost by default so only a proxy on this machine can reach it. If your proxy
-      # runs on another host, set APP_BIND to this server's LAN address (or 0.0.0.0).
-      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
+      # Published on all interfaces so the reverse proxy on another machine can reach it.
+      # Firewall this port so only the proxy can (see docs/DEPLOYMENT.md).
+      - "${APP_PORT:-8080}:8080"
     healthcheck:
       # The runtime image has no curl/wget; bash can make the HTTP request itself.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]

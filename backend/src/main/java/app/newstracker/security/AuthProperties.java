@@ -5,12 +5,11 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Single-user login. The password is stored only as a bcrypt hash; generate one with
- * {@code java -jar app.jar hash-password}. Login can be switched off for a trusted local setup.
+ * Single-user login, always on. The password is stored only as a bcrypt hash; generate one with
+ * {@code java -jar app.jar hash-password}.
  */
 @ConfigurationProperties("app.auth")
-public record AuthProperties(boolean enabled,
-                             String username,
+public record AuthProperties(String username,
                              String passwordHash,
                              int maxFailedAttempts,
                              Duration lockout) {

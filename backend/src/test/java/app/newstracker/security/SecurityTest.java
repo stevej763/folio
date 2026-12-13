@@ -10,9 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -22,15 +19,8 @@ import jakarta.servlet.http.Cookie;
 
 class SecurityTest extends IntegrationTest {
 
+    /** Matches the hash in application-test.yaml. */
     private static final String PASSWORD = "correct horse battery";
-
-    @DynamicPropertySource
-    static void enableLogin(DynamicPropertyRegistry registry) {
-        registry.add("app.auth.enabled", () -> "true");
-        registry.add("app.auth.username", () -> "me");
-        // Quoted, as it would be in .env, to check the quotes are stripped.
-        registry.add("app.auth.password-hash", () -> "'" + new BCryptPasswordEncoder(4).encode(PASSWORD) + "'");
-    }
 
     @Autowired
     MockMvc mvc;
@@ -59,7 +49,6 @@ class SecurityTest extends IntegrationTest {
 
         mvc.perform(get("/api/auth/me").session(loggedIn))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.authEnabled").value(true))
                 .andExpect(jsonPath("$.username").value("me"));
         mvc.perform(get("/api/watchlist").session(loggedIn)).andExpect(status().isOk());
 

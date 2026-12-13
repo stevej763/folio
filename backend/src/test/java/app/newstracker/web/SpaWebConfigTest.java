@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import app.newstracker.IntegrationTest;
@@ -24,6 +25,7 @@ class SpaWebConfigTest extends IntegrationTest {
     }
 
     @Test
+    @WithMockUser
     void missingAssetsAndApiPathsStill404() throws Exception {
         mvc.perform(get("/assets/missing.js")).andExpect(status().isNotFound());
         mvc.perform(get("/api/nope")).andExpect(status().isNotFound());

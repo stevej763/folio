@@ -3,7 +3,7 @@ import { useLogout, useMe } from '../api/auth'
 export function UserMenu() {
   const me = useMe()
   const logout = useLogout()
-  if (!me.data?.authEnabled) return null
+  if (!me.data) return null
   return (
     <span className="user-menu">
       {me.data.username}{' '}

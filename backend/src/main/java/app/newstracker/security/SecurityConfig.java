@@ -38,13 +38,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthProperties auth, LoginAttemptGuard guard)
             throws Exception {
-        http.headers(h -> h.frameOptions(f -> f.deny()));
-        if (!auth.enabled()) {
-            return http.authorizeHttpRequests(a -> a.anyRequest().permitAll())
-                    .csrf(c -> c.disable())
-                    .build();
-        }
         return http
+                .headers(h -> h.frameOptions(f -> f.deny()))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/**", "/actuator/**").authenticated()
@@ -75,15 +70,11 @@ public class SecurityConfig {
 
     @Bean
     UserDetailsService userDetailsService(AuthProperties auth) {
-        if (!auth.enabled()) {
-            return new InMemoryUserDetailsManager();
-        }
         String hash = auth.cleanPasswordHash();
         if (auth.username() == null || auth.username().isBlank() || hash == null || !hash.startsWith("$2")) {
-            throw new IllegalStateException("Login is enabled but APP_USERNAME / APP_PASSWORD_HASH are not set. "
-                    + "Create a hash with `java -jar app.jar hash-password` (or in Docker: "
-                    + "`docker compose -f compose.prod.yaml run --rm -it app hash-password`), "
-                    + "or set APP_AUTH_ENABLED=false.");
+            throw new IllegalStateException("APP_USERNAME / APP_PASSWORD_HASH are not set. "
+                    + "Create a hash with `docker compose run --rm -it app hash-password` "
+                    + "(or `java -jar app.jar hash-password`) and put both in .env.");
         }
         return new InMemoryUserDetailsManager(User.withUsername(auth.username()).password(hash).roles("USER").build());
     }

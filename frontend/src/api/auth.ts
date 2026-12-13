@@ -3,14 +3,13 @@ import { useEffect } from 'react'
 import { ApiError, apiSend, csrfHeader } from './client'
 
 export interface Me {
-  authEnabled: boolean
-  username: string | null
+  username: string
 }
 
 const ME = ['auth', 'me'] as const
 
 /**
- * Who is logged in. Resolves to null when login is required and there is no session. This request
+ * Who is logged in, or null without a session. This request
  * also gives the browser its XSRF-TOKEN cookie, which the login form needs.
  */
 export function useMe() {

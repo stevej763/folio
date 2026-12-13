@@ -23,11 +23,8 @@ describe('AuthGate', () => {
     expect(screen.queryByText('Dashboard content')).not.toBeInTheDocument()
   })
 
-  it('shows the app when logged in or when login is switched off', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ authEnabled: false, username: null }), { status: 200 })),
-    )
+  it('shows the app when logged in', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ username: 'me' }), { status: 200 })))
     renderGate()
     expect(await screen.findByText('Dashboard content')).toBeInTheDocument()
   })
