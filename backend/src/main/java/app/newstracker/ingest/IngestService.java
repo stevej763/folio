@@ -79,7 +79,7 @@ public class IngestService {
     }
 
     public record RunSummary(String provider, Instant startedAt, Instant finishedAt, int targets,
-                             int fetched, int created, int duplicates, int irrelevant, int failures) {
+                             int fetched, int created, int duplicates, int irrelevant, int blocked, int failures) {
     }
 
     public record ProviderInfo(String name, Kind kind, boolean enabled, Instant pausedUntil, RunSummary lastRun) {
@@ -251,8 +251,9 @@ public class IngestService {
             Optional<RunSummary> summary = work.get();
             summary.ifPresent(s -> {
                 lastRuns.put(provider, s);
-                log.info("Ingest {}: {} new of {} fetched ({} duplicate, {} irrelevant, {} failed) across {} target(s)",
-                        provider, s.created(), s.fetched(), s.duplicates(), s.irrelevant(), s.failures(), s.targets());
+                log.info("Ingest {}: {} new of {} fetched ({} duplicate, {} irrelevant, {} blocked, {} failed) across {} target(s)",
+                        provider, s.created(), s.fetched(), s.duplicates(), s.irrelevant(), s.blocked(), s.failures(),
+                        s.targets());
             });
             return summary;
         } finally {
@@ -273,7 +274,7 @@ public class IngestService {
     private static final class Counter {
         final String provider;
         final Instant startedAt = Instant.now();
-        int targets, fetched, created, duplicates, irrelevant, failures;
+        int targets, fetched, created, duplicates, irrelevant, blocked, failures;
 
         Counter(String provider) {
             this.provider = provider;
@@ -284,11 +285,12 @@ public class IngestService {
             created += r.created();
             duplicates += r.duplicates();
             irrelevant += r.irrelevant();
+            blocked += r.blocked();
         }
 
         RunSummary finish() {
             return new RunSummary(provider, startedAt, Instant.now(), targets, fetched, created, duplicates,
-                    irrelevant, failures);
+                    irrelevant, blocked, failures);
         }
     }
 }

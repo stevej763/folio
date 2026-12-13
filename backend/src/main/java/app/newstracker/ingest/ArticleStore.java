@@ -21,6 +21,7 @@ import app.newstracker.news.ArticleCompany;
 import app.newstracker.news.ArticleCompany.Key;
 import app.newstracker.news.ArticleCompanyRepository;
 import app.newstracker.news.ArticleRepository;
+import app.newstracker.news.PublisherBlocklist;
 
 /**
  * Stores fetched articles: keeps only those about a tracked company, recognises duplicates (same
@@ -41,24 +42,31 @@ public class ArticleStore {
     private final RelevanceScorer scorer;
     private final TransactionTemplate tx;
     private final ApplicationEventPublisher events;
+    private final PublisherBlocklist blocklist;
 
     public ArticleStore(ArticleRepository articles, ArticleCompanyRepository links, RelevanceScorer scorer,
-                        TransactionTemplate tx, ApplicationEventPublisher events) {
+                        TransactionTemplate tx, ApplicationEventPublisher events, PublisherBlocklist blocklist) {
         this.articles = articles;
         this.links = links;
         this.scorer = scorer;
         this.tx = tx;
         this.events = events;
+        this.blocklist = blocklist;
     }
 
-    public record Result(int fetched, int created, int duplicates, int irrelevant) {
+    public record Result(int fetched, int created, int duplicates, int irrelevant, int blocked) {
     }
 
     public Result store(List<RawArticle> fetched, List<Company> companies) {
         List<Long> createdIds = new ArrayList<>();
         int duplicates = 0;
         int irrelevant = 0;
+        int blocked = 0;
         for (RawArticle raw : fetched) {
+            if (blocklist.isBlocked(raw.publisher())) {
+                blocked++;
+                continue;
+            }
             if (raw.title() == null || raw.title().isBlank() || raw.url() == null || raw.url().isBlank()) {
                 irrelevant++;
                 continue;
@@ -84,7 +92,7 @@ public class ArticleStore {
         if (!createdIds.isEmpty()) {
             events.publishEvent(new ArticlesIngested(List.copyOf(createdIds)));
         }
-        return new Result(fetched.size(), createdIds.size(), duplicates, irrelevant);
+        return new Result(fetched.size(), createdIds.size(), duplicates, irrelevant, blocked);
     }
 
     /** Returns the new article's id, or null when it was a duplicate. */

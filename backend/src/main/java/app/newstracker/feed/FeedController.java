@@ -39,12 +39,13 @@ public class FeedController {
                                  @RequestParam(required = false) String symbol,
                                  @RequestParam(defaultValue = "ALL") Include include,
                                  @RequestParam(defaultValue = "false") boolean includeNoisy,
+                                 @RequestParam(defaultValue = "false") boolean keptOnly,
                                  @RequestParam(defaultValue = "0.6") float minRelevance,
                                  @RequestParam(required = false) String q,
                                  @RequestParam(required = false) String cursor,
                                  @RequestParam(defaultValue = "30") int limit) {
         return feed.feed(new FeedQuery(status, market, symbol == null ? null : Symbols.parse(symbol).symbol(), include,
-                includeNoisy, minRelevance, q, Cursor.decode(cursor), Math.clamp(limit, 1, MAX_LIMIT)));
+                includeNoisy, keptOnly, minRelevance, q, Cursor.decode(cursor), Math.clamp(limit, 1, MAX_LIMIT)));
     }
 
     @GetMapping("/stream")
