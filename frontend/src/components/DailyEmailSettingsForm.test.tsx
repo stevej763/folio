@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { EmailSettings } from '../api/types'
+import type { EmailPreview, EmailSettings } from '../api/types'
 import { DailyEmailSettingsForm } from './DailyEmailSettingsForm'
 
 const base: EmailSettings = {
@@ -15,8 +15,17 @@ const base: EmailSettings = {
   lastError: null,
 }
 
+const preview: EmailPreview = {
+  subject: 'Daily Portfolio Update for Friday 11 Dec',
+  from: 'folio@example.com',
+  to: 'me@example.com',
+  html: '<html><body>Hi Me, here’s your daily portfolio update</body></html>',
+  text: 'Hi Me',
+}
+
 function serve(settings: EmailSettings, onSend?: (init: RequestInit | undefined, url: string) => Response) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/preview')) return new Response(JSON.stringify(preview))
     if (!init?.method || init.method === 'GET') return new Response(JSON.stringify(settings))
     return onSend?.(init, url) ?? new Response(null, { status: 204 })
   })
@@ -80,5 +89,22 @@ describe('DailyEmailSettingsForm', () => {
     expect(await screen.findByText('The last send failed: 535 Authentication failed')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Send test email' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't send: 535 Authentication failed")
+  })
+
+  it('previews today’s email without sending it, even before SMTP is set up', async () => {
+    const fetch = serve({ ...base, mailConfigured: false })
+    renderForm()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview' }))
+
+    const panel = await screen.findByRole('region', { name: 'Email preview' })
+    expect(panel).toHaveTextContent('SubjectDaily Portfolio Update for Friday 11 Dec')
+    expect(panel).toHaveTextContent('FromFolio <folio@example.com>')
+    expect(screen.getByTitle('Email preview')).toHaveAttribute('srcdoc', preview.html)
+    expect(screen.getByTitle('Email preview')).toHaveAttribute('sandbox', '')
+    expect(fetch.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close preview' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Email preview' })).not.toBeInTheDocument())
   })
 })

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { useEmailSettings, useSaveEmailSettings, useSendTestEmail } from '../api/hooks'
-import type { EmailSettings } from '../api/types'
+import { useEmailPreview, useEmailSettings, useSaveEmailSettings, useSendTestEmail } from '../api/hooks'
+import type { EmailPreview, EmailSettings } from '../api/types'
 
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
@@ -14,6 +14,7 @@ export function DailyEmailSettingsForm() {
   const settings = useEmailSettings()
   const save = useSaveEmailSettings()
   const test = useSendTestEmail()
+  const preview = useEmailPreview()
   if (settings.isPending) return <p className="muted">Loading…</p>
   if (settings.isError) {
     return (
@@ -25,16 +26,28 @@ export function DailyEmailSettingsForm() {
   const s = settings.data
   // Keyed on the saved values, so the fields start from them again after a save. The mutations live
   // out here so their "Saved." / error messages survive that remount.
-  return <EmailForm key={`${s.enabled}|${s.recipient}|${s.sendTime}`} settings={s} save={save} test={test} />
+  return (
+    <>
+      <EmailForm
+        key={`${s.enabled}|${s.recipient}|${s.sendTime}`}
+        settings={s}
+        save={save}
+        test={test}
+        preview={preview}
+      />
+      {preview.data && <Preview email={preview.data} onClose={() => preview.reset()} />}
+    </>
+  )
 }
 
 interface FormProps {
   settings: EmailSettings
   save: ReturnType<typeof useSaveEmailSettings>
   test: ReturnType<typeof useSendTestEmail>
+  preview: ReturnType<typeof useEmailPreview>
 }
 
-function EmailForm({ settings: s, save, test }: FormProps) {
+function EmailForm({ settings: s, save, test, preview }: FormProps) {
   const [enabled, setEnabled] = useState(s.enabled)
   const [recipient, setRecipient] = useState(s.recipient ?? '')
   const [sendTime, setSendTime] = useState(s.sendTime)
@@ -95,7 +108,15 @@ function EmailForm({ settings: s, save, test }: FormProps) {
         >
           {test.isPending ? 'Sending…' : 'Send test email'}
         </button>
+        <button type="button" className="button-quiet" disabled={preview.isPending} onClick={() => preview.mutate()}>
+          {preview.isPending ? 'Loading…' : preview.data ? 'Refresh preview' : 'Preview'}
+        </button>
       </div>
+      {preview.isError && (
+        <p className="error form-error" role="alert">
+          {preview.error.message}
+        </p>
+      )}
       {save.isError && (
         <p className="error form-error" role="alert">
           {save.error.message}
@@ -123,5 +144,28 @@ function EmailForm({ settings: s, save, test }: FormProps) {
         </p>
       )}
     </form>
+  )
+}
+
+/** Today's email as it would arrive, shown in a sandboxed frame so its styles stay its own. */
+function Preview({ email, onClose }: { email: EmailPreview; onClose: () => void }) {
+  return (
+    <section className="email-preview" aria-label="Email preview">
+      <dl className="email-headers">
+        <dt>Subject</dt>
+        <dd>{email.subject}</dd>
+        <dt>From</dt>
+        <dd>{email.from ? `Folio <${email.from}>` : 'Not set up'}</dd>
+        <dt>To</dt>
+        <dd>{email.to ?? 'No recipient saved'}</dd>
+      </dl>
+      <iframe title="Email preview" className="email-frame" sandbox="" srcDoc={email.html} />
+      <p className="setting-hint">
+        Today’s email, built from the latest snapshot. Nothing was sent.{' '}
+        <button type="button" className="button-quiet" onClick={onClose}>
+          Close preview
+        </button>
+      </p>
+    </section>
   )
 }

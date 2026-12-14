@@ -90,6 +90,23 @@ public class DailyEmailService {
         }
     }
 
+    /** Today's email as it would be sent, without sending it. {@code from} and {@code to} may be null. */
+    public record Preview(String subject, String from, String to, String html, String text) {
+    }
+
+    /** Today's email, for the Account page's preview. Works without SMTP; 409 when there are no snapshots. */
+    public Preview preview() {
+        LocalDate today = LocalDate.now(clock.withZone(PortfolioSnapshotService.LONDON));
+        DailySummary summary = summaries.summary(today)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, new NoSnapshots().getMessage()));
+        Email email = compose(summary);
+        return new Preview(email.subject(), mail.from(), settings.get().getRecipient(), email.html(), email.text());
+    }
+
+    private Email compose(DailySummary summary) {
+        return DailySummaryRenderer.render(summary, auth.username(), mail.appUrl());
+    }
+
     /**
      * Due on a weekday once the send time has passed, until {@link #WINDOW} after it, if not sent yet today
      * and no attempt failed in the last {@link #RETRY_AFTER}.
@@ -114,7 +131,7 @@ public class DailyEmailService {
 
     private void send(LocalDate today, String recipient) {
         DailySummary summary = summaries.summary(today).orElseThrow(NoSnapshots::new);
-        Email email = DailySummaryRenderer.render(summary, auth.username(), mail.appUrl());
+        Email email = compose(summary);
         JavaMailSender sender = mail.sender().orElseThrow();
         try {
             MimeMessage message = sender.createMimeMessage();
