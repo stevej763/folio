@@ -41,6 +41,15 @@ class DailySummaryRendererTest {
     }
 
     @Test
+    void includesTheDaysQuipInBothParts() {
+        String quip = DailyQuips.pick(MON, new BigDecimal("0.80"));
+        Email email = DailySummaryRenderer.render(summary(false), null);
+        assertThat(DailyQuips.UP).contains(quip);
+        assertThat(email.text()).contains("(+0.80%)\n" + quip + "\n");
+        assertThat(email.html()).contains(quip.replace("'", "&#39;"));
+    }
+
+    @Test
     void saysWhenTheFiguresAreOld() {
         Email email = DailySummaryRenderer.render(summary(true), null);
         assertThat(email.text()).contains("No newer snapshot was taken").doesNotContain("Open Folio");

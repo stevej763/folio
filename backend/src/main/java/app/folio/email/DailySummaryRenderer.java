@@ -55,6 +55,10 @@ public final class DailySummaryRenderer {
             }
             out.append('\n');
         }
+        String quip = DailyQuips.pick(s.asOf(), s.dayChangePercent());
+        if (quip != null) {
+            out.append(quip).append('\n');
+        }
         if (s.totalGain() != null) {
             out.append("Total gain: ").append(signedPounds(s.totalGain()));
             if (s.totalGainPercent() != null) {
@@ -111,6 +115,11 @@ public final class DailySummaryRenderer {
             row(out, "<div style=\"font-size:16px;font-weight:600;color:" + colour(s.dayChange()) + "\">"
                     + esc(signedPounds(s.dayChange()) + pct) + " <span style=\"font-weight:400;color:" + MUTED
                     + "\">since " + esc(day(s.baseline())) + "</span></div>");
+        }
+        String quip = DailyQuips.pick(s.asOf(), s.dayChangePercent());
+        if (quip != null) {
+            row(out, "<div style=\"font-size:14px;font-style:italic;color:" + MUTED + ";padding-top:4px\">"
+                    + esc(quip) + "</div>");
         }
         StringBuilder facts = new StringBuilder();
         if (s.totalGain() != null) {
