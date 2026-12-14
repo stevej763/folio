@@ -46,7 +46,8 @@ as a pull request against `main` for review.
 
 ### 3. Finish with a PR
 
-- Before opening the PR, run the checks that cover what changed:
+- Before opening the PR, run the checks that cover what changed. `scripts/check.sh backend|frontend|e2e|all`
+  runs them quietly and ends with a one-line summary per step (see the README's Tests section):
   - backend: `cd backend && ./gradlew test` (needs Docker for Testcontainers)
     While working, run just the tests you're changing, e.g. `./gradlew test --tests '*FeedApiTest'`
     (about 5s, mostly the Spring context start), and the whole suite before the PR.
