@@ -34,9 +34,9 @@ import app.folio.email.PeriodSummary.YearReview;
  * summary's dates and "so far" from {@link PeriodSummary#complete()}), so the output is byte-identical on
  * every run. {@code npm run screenshots -- --emails} (in frontend/) shoots the HTML into docs/design/emails/.
  *
- * <p>Snapshots leave holdings with no price out of the value without saying so, so a partial total can't be
- * shown as such; the samples include its nearest visible signs: a mover with no £ impact and an unknown total
- * gain.
+ * <p>There is no partial-total state: the value is Trading 212's own account total, not a sum of Folio's
+ * prices. A holding with no price only drops out of the movers. A mover has no £ impact when Trading 212 gave
+ * no value for it in pounds; with no deposits synced the total gain line is left out.
  */
 public final class EmailPreviews {
 
@@ -53,7 +53,7 @@ public final class EmailPreviews {
     /** Every sample, in the order the index lists them. Each {@link EmailKind} appears at least once. */
     public static List<Sample> samples() {
         return List.of(
-                daily("daily", "An up day: beats 2 of 3 indices, gainers and fallers, one faller with no £ impact",
+                daily("daily", "An up day: beats 2 of 3 indices, gainers and fallers, one faller with no £ value",
                         daily()),
                 daily("daily-stale", "A down day from an old snapshot, before deposits were synced (no total gain)",
                         dailyStale()),
