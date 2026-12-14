@@ -86,9 +86,10 @@ provide Postgres and a TLS reverse proxy; the app runs as one container with a s
 ## Tests
 
 - Backend: `cd backend && ./gradlew test` (uses Testcontainers, so Docker must be running). It prints
-  only failing tests and ends with a total such as `191 tests, 0 failed, 0 skipped (21s)`. The Gradle
+  only failing tests and ends with a total such as `191 tests, 0 failed, 0 skipped (9s)`. The Gradle
   configuration and build caches are on (`backend/gradle.properties`), so a rerun with nothing
-  changed is up to date. Use `./gradlew test --rerun` to force the tests to run again.
+  changed is up to date. Use `./gradlew test --rerun` to force the tests to run again, and
+  `./gradlew test --tests '*FeedApiTest'` (or `'*FeedApiTest.someMethod'`) to run one class or test.
   - Faster local reruns (optional): add `testcontainers.reuse.enable=true` to
     `~/.testcontainers.properties` once. The test Postgres container then stays running between runs,
     one per checkout or worktree, instead of starting fresh each time. Each run drops and re-creates
