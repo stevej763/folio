@@ -85,6 +85,31 @@ provide Postgres and a TLS reverse proxy; the app runs as one container with a s
 
 ## Tests
 
+`scripts/check.sh` runs the checks in one go, from any directory or worktree, and ends with one line
+per step:
+
+```
+backend   ok    191 tests, 0 failed, 0 skipped (9s)
+frontend  ok    112 tests, 0 failed, 0 skipped; lint and build clean (3s)
+e2e       ok    28 passed (48s)
+total     ok    3 steps passed (1m 0s)
+```
+
+- `scripts/check.sh` (or `all`): backend, frontend and e2e. It runs every step even after one fails, and
+  exits non-zero if any did. The one exception: when the frontend build fails it skips e2e, whose
+  Docker image runs the same build.
+- `scripts/check.sh backend`: `./gradlew test`. Extra arguments go to Gradle, e.g.
+  `scripts/check.sh backend --tests '*FeedApiTest'` or `backend --rerun`.
+- `scripts/check.sh frontend`: `npm run lint`, `npm test` and `npm run build`, stopping at the first failure.
+- `scripts/check.sh e2e`: `npm run e2e`.
+
+Each step's output goes to a log (`backend/build/check-backend.log`, `frontend/build/check-*.log`).
+When a step fails, the script prints only the useful part (failing tests, lint problems, type errors,
+Playwright's failure list) and the log's path. It stops straight away, with the fix, if Docker isn't
+running (backend, e2e) or `frontend/node_modules` is missing (frontend, e2e).
+
+The individual commands:
+
 - Backend: `cd backend && ./gradlew test` (uses Testcontainers, so Docker must be running). It prints
   only failing tests and ends with a total such as `191 tests, 0 failed, 0 skipped (9s)`. The Gradle
   configuration and build caches are on (`backend/gradle.properties`), so a rerun with nothing
