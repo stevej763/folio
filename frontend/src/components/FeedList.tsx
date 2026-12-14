@@ -1,13 +1,13 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useBlockPublisher, useFeed, useKeepArticle } from '../api/hooks'
 import type { FeedFilters, FeedItem } from '../api/types'
 import { useDebounced } from '../hooks/useDebounced'
 import { useDisclosure } from '../hooks/useDisclosure'
-import { PHONE, useMediaQuery } from '../hooks/useMediaQuery'
+import { NO_HOVER, PHONE, useMediaQuery } from '../hooks/useMediaQuery'
 import { formatLondonClock, formatLondonDay, formatLondonTime, londonDayKey } from '../lib/format'
 import { httpsUrl } from '../lib/links'
-import { SearchIcon } from './icons'
+import { MoreIcon, SearchIcon } from './icons'
 
 interface Props {
   /** Fixed filters, e.g. one company on its page. */
@@ -153,7 +153,15 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
 function FeedRow({ item }: { item: FeedItem }) {
   const keep = useKeepArticle()
   const block = useBlockPublisher()
+  // Touch screens can't reveal the actions on hover: they sit behind a ⋯ menu instead.
+  const touch = useMediaQuery(NO_HOVER)
   const isNews = item.kind === 'NEWS'
+  const toggleKeep = () => keep.mutate({ id: item.id, keep: !item.kept })
+  const blockSource = () => {
+    if (confirm(`Hide everything from ${item.source}? You can undo this on the Status page.`)) {
+      block.mutate(item.source!)
+    }
+  }
   return (
     <li className={`feed-item ${item.kind.toLowerCase()}${item.noisy ? ' noisy' : ''}${item.kept ? ' kept' : ''}`}>
       <div className="feed-meta">
@@ -174,40 +182,112 @@ function FeedRow({ item }: { item: FeedItem }) {
             item.source
           )}
         </span>
+        {touch && item.kept && <span className="kept-tag">Kept</span>}
       </div>
       <a href={httpsUrl(item.url)} target="_blank" rel="noopener noreferrer" className="feed-title">
         {item.title}
       </a>
       {item.summary && <p className="feed-summary">{truncate(item.summary, 280)}</p>}
-      {isNews && (
+      {isNews && touch && (
+        <ActionsMenu
+          title={item.title}
+          kept={item.kept}
+          source={item.source}
+          busy={keep.isPending || block.isPending}
+          onKeep={toggleKeep}
+          onBlock={blockSource}
+        />
+      )}
+      {isNews && !touch && (
         <div className="feed-actions">
           <button
             type="button"
             className="action-keep"
             aria-pressed={item.kept}
             disabled={keep.isPending}
-            onClick={() => keep.mutate({ id: item.id, keep: !item.kept })}
+            onClick={toggleKeep}
             title="Kept articles are never removed by the 6-month clean-up"
           >
             {item.kept ? 'Kept' : 'Keep'}
           </button>
           {item.source && (
-            <button
-              type="button"
-              className="action-block"
-              disabled={block.isPending}
-              onClick={() => {
-                if (confirm(`Hide everything from ${item.source}? You can undo this on the Status page.`)) {
-                  block.mutate(item.source!)
-                }
-              }}
-            >
+            <button type="button" className="action-block" disabled={block.isPending} onClick={blockSource}>
               Block {item.source}
             </button>
           )}
         </div>
       )}
     </li>
+  )
+}
+
+interface ActionsMenuProps {
+  title: string
+  kept: boolean
+  source: string | null
+  busy: boolean
+  onKeep: () => void
+  onBlock: () => void
+}
+
+/** Touch: a ⋯ button at the item's top right, opening Keep / Unkeep and Block <source>. */
+function ActionsMenu({ title, kept, source, busy, onKeep, onBlock }: ActionsMenuProps) {
+  const menu = useDisclosure()
+  const menuId = menu.panelProps.id
+  // Opening moves focus to the first item; arrow keys move between items.
+  useEffect(() => {
+    if (menu.open) document.getElementById(menuId)?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus()
+  }, [menu.open, menuId])
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    e.preventDefault()
+    const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+    const at = items.indexOf(document.activeElement as HTMLButtonElement)
+    items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+  }
+  return (
+    <div className="feed-menu">
+      <button
+        type="button"
+        className="feed-menu-button"
+        aria-label={`Actions for ${title}`}
+        aria-haspopup="menu"
+        {...menu.buttonProps}
+      >
+        <MoreIcon />
+      </button>
+      {menu.open && (
+        <div className="feed-menu-items" role="menu" aria-label={`Actions for ${title}`} onKeyDown={onKeyDown} {...menu.panelProps}>
+          <button
+            type="button"
+            role="menuitem"
+            className="action-keep"
+            disabled={busy}
+            onClick={() => {
+              menu.close()
+              onKeep()
+            }}
+            title="Kept articles are never removed by the 6-month clean-up"
+          >
+            {kept ? 'Unkeep' : 'Keep'}
+          </button>
+          {source && (
+            <button
+              type="button"
+              role="menuitem"
+              className="action-block"
+              disabled={busy}
+              onClick={() => {
+                menu.close()
+                onBlock()
+              }}
+            >
+              Block {source}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 

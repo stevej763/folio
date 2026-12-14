@@ -723,22 +723,100 @@
   }
 }
 
-/* Touch: always visible, under the item, with bigger targets. */
+/* Touch: the actions sit behind a ⋯ button at the item's top right (only rendered on touch screens). */
 @media (hover: none) {
-  .feed-item {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .feed-item > .feed-actions {
+  /* The ⋯ button takes a column beside the meta line and the title, so it doesn't push them apart. */
+  .feed-item:has(> .feed-menu) > * {
     grid-column: 1;
-    grid-row: auto;
-    justify-content: flex-start;
-    margin-top: var(--space-1);
   }
 
-  .feed-actions button {
-    min-height: 32px;
-    padding: 0 var(--space-3);
+  .feed-item > .feed-menu {
+    position: relative;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+    margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  }
+
+  .feed-menu-button {
+    width: var(--touch);
+    height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+  }
+
+  .feed-menu-button:hover:not(:disabled) {
+    background: transparent;
+  }
+
+  .feed-menu-button[aria-expanded='true'] {
+    color: var(--text);
+  }
+
+  .feed-menu-button .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .feed-menu-items {
+    position: absolute;
+    top: calc(100% - var(--space-1));
+    right: var(--space-1);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+    padding: var(--space-1) 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+  }
+
+  .feed-menu-items button {
+    justify-content: flex-start;
+    min-height: var(--touch);
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: var(--fs-lg);
+    font-weight: 400;
+  }
+
+  .feed-menu-items button + button {
+    border-top: 1px solid var(--border);
+  }
+
+  .feed-menu-items button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The Kept button is behind the menu, so a kept item says so in its meta row. */
+  .kept-tag {
+    padding: 0 4px;
+    border-radius: var(--radius);
+    background: var(--kept-bg);
+    color: var(--kept);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    line-height: 15px;
+    text-transform: uppercase;
+  }
+}
+
+/* Phones: larger titles, summaries up to two lines. */
+@media (max-width: 720px) {
+  .feed-title {
+    font-size: var(--fs-lg);
+  }
+
+  .feed-summary {
+    -webkit-line-clamp: 2;
   }
 }
 
