@@ -12,10 +12,11 @@
  * The clock is fixed at SCREENSHOT_TIME, in the mock data (MOCK_NOW) and in the browser, so "4m ago",
  * dates and market hours come out the same on every run and an image only changes when the UI does.
  */
-import { mkdir } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
+import { compareWithFile, percent } from './screenshots/compare.mjs'
 import { startMockServer } from './screenshots/mock-server.mjs'
 
 const FRONTEND = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -76,10 +77,34 @@ async function shoot(browser, size, theme, pageDef) {
     .waitFor({ state: 'detached' })
     .catch(() => {})
   await page.evaluate(() => document.fonts.ready)
-  const file = resolve(OUT, `${pageDef.name}-${size}-${theme}.png`)
-  await page.screenshot({ path: file, fullPage })
+  const buffer = await page.screenshot({ fullPage })
   await context.close()
-  console.log(`  ${file}`)
+  const file = resolve(OUT, `${pageDef.name}-${size}-${theme}.png`)
+  const result = await compareWithFile(file, buffer)
+  if (result.status !== 'unchanged') await writeFile(file, buffer)
+  console.log(`  ${basename(file).padEnd(30)} ${describe(result)}`)
+  return result
+}
+
+function describe(result) {
+  switch (result.status) {
+    case 'new':
+      return 'new'
+    case 'resized':
+      return `changed (size ${result.from} -> ${result.to})`
+    case 'changed':
+      return `changed (${percent(result.ratio)} of pixels)`
+    default:
+      return 'unchanged'
+  }
+}
+
+function printTotals(results) {
+  const count = (status) => results.filter((r) => r.status === status).length
+  const changed = count('changed') + count('resized')
+  console.log(
+    `\n${results.length} screenshots: ${changed} changed, ${count('new')} new, ${count('unchanged')} unchanged`,
+  )
 }
 
 async function main() {
@@ -99,7 +124,7 @@ async function main() {
   }
   try {
     await mkdir(OUT, { recursive: true })
-    await shootAll()
+    printTotals(await shootAll())
   } finally {
     await server?.stop()
   }
@@ -107,12 +132,14 @@ async function main() {
 
 async function shootAll() {
   const browser = await chromium.launch()
+  const results = []
   try {
     for (const pageDef of pages) {
       for (const size of sizes) {
-        for (const theme of ['light', 'dark']) await shoot(browser, size, theme, pageDef)
+        for (const theme of ['light', 'dark']) results.push(await shoot(browser, size, theme, pageDef))
       }
     }
+    return results
   } finally {
     // Leave a shared mock app (BASE_URL) signed in for whoever uses it next.
     if (pages.some((p) => p.auth)) await fetch(`${BASE_URL}/?auth=signed-in`, { redirect: 'manual' }).catch(() => {})
