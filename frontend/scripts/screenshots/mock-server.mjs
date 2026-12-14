@@ -23,9 +23,9 @@ function freePort() {
 
 /**
  * Starts the mock app and resolves to { url, stop } once it answers. `stop()` is safe to call more
- * than once. Vite's output is kept and printed only if it fails to start.
+ * than once. Vite's output is kept and printed only if it fails to start. `env` is added to Vite's.
  */
-export async function startMockServer(frontendDir) {
+export async function startMockServer(frontendDir, env = {}) {
   const port = await freePort()
   const url = `http://127.0.0.1:${port}`
   const vite = resolve(frontendDir, 'node_modules/.bin/vite')
@@ -34,7 +34,7 @@ export async function startMockServer(frontendDir) {
     cwd: frontendDir,
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, BROWSER: 'none', FORCE_COLOR: '0' },
+    env: { ...process.env, ...env, BROWSER: 'none', FORCE_COLOR: '0' },
   })
   let output = ''
   child.stdout.on('data', (d) => (output += d))

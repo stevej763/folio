@@ -36,7 +36,7 @@ import {
   searchCatalogue,
 } from './fixtures.ts'
 import { buildContributions, buildHistory, buildMovements, buildSnapshotStatus } from './history.ts'
-import { iso, londonAt, minutesAgo } from './time.ts'
+import { iso, londonAt, minutesAgo, mockNow } from './time.ts'
 
 /** How the signed-in state starts: chosen with ?auth=… (see the README). */
 export type AuthMode = 'signed-in' | 'signed-out' | 'first-run'
@@ -75,7 +75,7 @@ function buildEmailSettings(): EmailSettings {
     sendTime: '07:30',
     mailConfigured: true,
     from: 'folio@example.com',
-    lastSentOn: new Date().toISOString().slice(0, 10),
+    lastSentOn: mockNow().toISOString().slice(0, 10),
     lastAttemptAt: null,
     lastError: null,
     roundups: [
@@ -261,7 +261,7 @@ export const MOCK_PASSWORD = 'mock-password'
 const MAX_FAILED_LOGINS = 5
 
 export class MockApi {
-  private now = new Date()
+  private now = mockNow()
   private watchlist: WatchlistItem[] = []
   private feed: FeedItem[] = []
   private blocked: BlockedPublisher[] = []
@@ -282,7 +282,7 @@ export class MockApi {
 
   /** Back to the starting data, with fresh times. */
   reset(auth: AuthMode) {
-    this.now = new Date()
+    this.now = mockNow()
     this.watchlist = buildWatchlist(this.now)
     this.feed = buildFeed(this.now)
     this.blocked = buildBlocked(this.now)
@@ -425,7 +425,7 @@ export class MockApi {
       return json(Object.fromEntries(wanted.filter((s) => all[s]).map((s) => [s, all[s]])))
     }
     if (route === 'GET /api/portfolio') return json(this.portfolio(empty, scenario.data === 'partial'))
-    if (route === 'GET /api/market/indices') return json(empty ? [] : buildIndices(new Date()))
+    if (route === 'GET /api/market/indices') return json(empty ? [] : buildIndices(mockNow()))
 
     if (route === 'GET /api/feed') return json(empty ? { items: [], nextCursor: null } : this.feedPage(params))
     if ((m = path.match(/^\/api\/articles\/(\d+)\/keep$/))) {
@@ -449,7 +449,7 @@ export class MockApi {
       return json(empty ? [] : summariseDividends(this.brokerDividends(), this.now))
     }
     if (route === 'POST /api/trading212/sync') {
-      this.brokerSyncedAt = new Date().toISOString()
+      this.brokerSyncedAt = mockNow().toISOString()
       return json({ status: 'started' }, 202)
     }
 
@@ -467,8 +467,8 @@ export class MockApi {
     if (route === 'GET /api/portfolio/history/status') return json(buildSnapshotStatus(this.now, empty))
     if (route === 'POST /api/portfolio/history/snapshot') {
       return json({
-        asOf: new Date().toISOString().slice(0, 10),
-        at: new Date().toISOString(),
+        asOf: mockNow().toISOString().slice(0, 10),
+        at: mockNow().toISOString(),
         saved: ['ISA'],
         skipped: [],
       })
@@ -483,7 +483,7 @@ export class MockApi {
       if (!name) return problem(400, 'A publisher name is required.')
       const existing = this.blocked.find((b) => b.name.toLowerCase() === name.toLowerCase())
       if (existing) return json(existing, 201)
-      const added = { id: this.nextBlockedId++, name, blockedAt: new Date().toISOString() }
+      const added = { id: this.nextBlockedId++, name, blockedAt: mockNow().toISOString() }
       this.blocked.push(added)
       return json(added, 201)
     }
@@ -521,7 +521,7 @@ export class MockApi {
       costBasis: input.costBasis,
       costBasisCurrency: input.costBasisCurrency,
       notes: input.notes,
-      addedAt: new Date().toISOString(),
+      addedAt: mockNow().toISOString(),
       source: 'MANUAL',
       syncedAt: null,
       company,
@@ -776,7 +776,7 @@ export class MockApi {
     const provider = this.providers.find((p) => p.name === name)
     if (!provider) return problem(400, `Unknown provider: ${name}`)
     provider.pausedUntil = null
-    const finishedAt = new Date()
+    const finishedAt = mockNow()
     provider.lastRun = {
       provider: name,
       startedAt: iso(minutesAgo(finishedAt, 0.5)),
