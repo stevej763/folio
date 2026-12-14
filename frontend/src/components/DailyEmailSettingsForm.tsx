@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useEmailPreview, useEmailSettings, useSaveEmailSettings, useSendTestEmail } from '../api/hooks'
-import type { EmailPreview, EmailSettings } from '../api/types'
+import type { EmailKind, EmailPreview, EmailSettings, RoundupKind } from '../api/types'
+import { EMAIL_NAMES, ROUNDUPS } from '../lib/emails'
 
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
@@ -9,7 +10,15 @@ function lastSent(settings: EmailSettings): string | null {
   return `Last sent ${DAY.format(new Date(`${settings.lastSentOn}T00:00:00Z`))}.`
 }
 
-/** The weekday-morning summary email: who gets it, when, and a test send. Saved on the server. */
+type RoundupFlags = Record<RoundupKind, boolean>
+
+function roundupFlags(s: EmailSettings): RoundupFlags {
+  const flags: RoundupFlags = { WEEKLY: false, MONTHLY: false, YEARLY: false }
+  for (const r of s.roundups ?? []) flags[r.kind] = r.enabled
+  return flags
+}
+
+/** The emails: who gets them, when, which are on, and a preview or test send of each. Saved on the server. */
 export function DailyEmailSettingsForm() {
   const settings = useEmailSettings()
   const save = useSaveEmailSettings()
@@ -29,7 +38,7 @@ export function DailyEmailSettingsForm() {
   return (
     <>
       <EmailForm
-        key={`${s.enabled}|${s.recipient}|${s.sendTime}`}
+        key={`${s.enabled}|${s.recipient}|${s.sendTime}|${JSON.stringify(roundupFlags(s))}`}
         settings={s}
         save={save}
         test={test}
@@ -51,21 +60,32 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
   const [enabled, setEnabled] = useState(s.enabled)
   const [recipient, setRecipient] = useState(s.recipient ?? '')
   const [sendTime, setSendTime] = useState(s.sendTime)
+  const saved = roundupFlags(s)
+  const [roundups, setRoundups] = useState<RoundupFlags>(saved)
+  const [kind, setKind] = useState<EmailKind>('DAILY')
 
   const configured = s.mailConfigured
-  const dirty = enabled !== s.enabled || recipient.trim() !== (s.recipient ?? '') || sendTime !== s.sendTime
+  const anyOn = enabled || ROUNDUPS.some((r) => roundups[r.kind])
+  const dirty =
+    enabled !== s.enabled ||
+    recipient.trim() !== (s.recipient ?? '') ||
+    sendTime !== s.sendTime ||
+    ROUNDUPS.some((r) => roundups[r.kind] !== saved[r.kind])
+  const failures = (s.roundups ?? []).filter((r) => r.lastError)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     test.reset()
-    await save.mutateAsync({ enabled, recipient: recipient.trim() || null, sendTime })
+    await save.mutateAsync({ enabled, recipient: recipient.trim() || null, sendTime, roundups })
   }
 
   return (
     <form className="email-settings" onSubmit={submit}>
       <p className="setting-hint">
-        Weekday mornings, except bank holidays: the portfolio’s value at the last close, the change since the day
-        before, how that compares with the FTSE 100, FTSE 250 and S&amp;P 500, and the biggest movers.
+        The daily update goes out on weekday mornings, except bank holidays: the portfolio’s value at the last
+        close, the change since the day before, how that compares with the FTSE 100, FTSE 250 and S&amp;P 500, and
+        the biggest movers. The round-ups add dividends, trades, the best and worst days and, for the week and month
+        ahead, the dividends expected from what you hold. All go out at the same time.
       </p>
       {!configured && (
         <p className="callout" role="note">
@@ -75,8 +95,27 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
       <fieldset className="setting-fields" disabled={!configured}>
         <label className="check">
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-          Send the daily email
+          Daily update
         </label>
+        {ROUNDUPS.map((r) => (
+          <label key={r.kind} className="check">
+            <input
+              type="checkbox"
+              checked={roundups[r.kind]}
+              onChange={(e) => setRoundups({ ...roundups, [r.kind]: e.target.checked })}
+            />
+            {r.label}
+          </label>
+        ))}
+      </fieldset>
+      <ul className="setting-hint email-schedule">
+        {ROUNDUPS.map((r) => (
+          <li key={r.kind}>
+            <strong>{r.label}:</strong> {r.when}.
+          </li>
+        ))}
+      </ul>
+      <fieldset className="setting-fields" disabled={!configured}>
         <label className="field">
           Send to
           <input
@@ -84,7 +123,7 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
             autoComplete="email"
             value={recipient}
             onChange={(e) => setRecipient(e.target.value)}
-            required={enabled}
+            required={anyOn}
           />
         </label>
         <label className="field">
@@ -103,14 +142,28 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
           title={dirty ? 'Save first' : undefined}
           onClick={() => {
             save.reset()
-            test.mutate()
+            test.mutate(kind)
           }}
         >
           {test.isPending ? 'Sending…' : 'Send test email'}
         </button>
-        <button type="button" className="button-quiet" disabled={preview.isPending} onClick={() => preview.mutate()}>
+        <button type="button" className="button-quiet" disabled={preview.isPending} onClick={() => preview.mutate(kind)}>
           {preview.isPending ? 'Loading…' : preview.data ? 'Refresh preview' : 'Preview'}
         </button>
+        <select
+          aria-label="Which email"
+          value={kind}
+          onChange={(e) => {
+            setKind(e.target.value as EmailKind)
+            test.reset()
+          }}
+        >
+          {(Object.keys(EMAIL_NAMES) as EmailKind[]).map((k) => (
+            <option key={k} value={k}>
+              {EMAIL_NAMES[k]}
+            </option>
+          ))}
+        </select>
       </div>
       {preview.isError && (
         <p className="error form-error" role="alert">
@@ -134,7 +187,7 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
       )}
       {test.isSuccess && (
         <p role="status" className="form-success">
-          Test email sent to {s.recipient}.
+          Test {EMAIL_NAMES[kind].toLowerCase()} sent to {s.recipient}.
         </p>
       )}
       {configured && (s.lastError || s.lastSentOn) && (
@@ -143,6 +196,12 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
           {s.from && !s.lastError && ` Sent from ${s.from}.`}
         </p>
       )}
+      {configured &&
+        failures.map((r) => (
+          <p key={r.kind} className="error form-error">
+            The last {EMAIL_NAMES[r.kind].toLowerCase()} failed: {r.lastError}
+          </p>
+        ))}
     </form>
   )
 }
@@ -161,7 +220,8 @@ function Preview({ email, onClose }: { email: EmailPreview; onClose: () => void 
       </dl>
       <iframe title="Email preview" className="email-frame" sandbox="" srcDoc={email.html} />
       <p className="setting-hint">
-        Today’s email, built from the latest snapshot. Nothing was sent.{' '}
+        Built from the latest snapshot; a round-up previewed before its period ends covers it so far. Nothing was
+        sent.{' '}
         <button type="button" className="button-quiet" onClick={onClose}>
           Close preview
         </button>

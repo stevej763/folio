@@ -18,6 +18,7 @@ import type {
   EmailPreview,
   EmailSettings,
   EmailSettingsInput,
+  RoundupKind,
   WatchlistItem,
   WatchlistItemInput,
 } from '../api/types.ts'
@@ -77,7 +78,110 @@ function buildEmailSettings(): EmailSettings {
     lastSentOn: new Date().toISOString().slice(0, 10),
     lastAttemptAt: null,
     lastError: null,
+    roundups: [
+      { kind: 'WEEKLY', enabled: true, lastSentOn: null, lastAttemptAt: null, lastError: null },
+      { kind: 'MONTHLY', enabled: true, lastSentOn: null, lastAttemptAt: null, lastError: null },
+      { kind: 'YEARLY', enabled: false, lastSentOn: null, lastAttemptAt: null, lastError: null },
+    ],
   }
+}
+
+/** A round-up with made-up figures in the real layout, for the Account page's preview. */
+function buildRoundupPreview(now: Date, email: EmailSettings, kind: RoundupKind): EmailPreview {
+  const green = '#1a7f37'
+  const red = '#c62828'
+  const muted = '#6b7280'
+  const cell = 'padding:4px 0;border-top:1px solid #e7e5e4'
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  const year = yesterday.getFullYear()
+  const month = yesterday.toLocaleDateString('en-GB', { month: 'long' })
+  const friday = new Date(yesterday)
+  friday.setDate(friday.getDate() + ((5 - friday.getDay() + 7) % 7))
+  const word = kind === 'WEEKLY' ? 'week' : kind === 'MONTHLY' ? 'month' : 'year'
+  const subject = {
+    WEEKLY: `Weekly Portfolio Round-up for w/e ${friday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`,
+    MONTHLY: `Monthly Portfolio Round-up for ${month}`,
+    YEARLY: `${year} Portfolio Review`,
+  }[kind]
+  const fridayLong = friday.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })
+  const greeting = {
+    WEEKLY: `weekly round-up for the week ending ${fridayLong}`,
+    MONTHLY: `monthly round-up for ${month} ${year}`,
+    YEARLY: `review of ${year}`,
+  }[kind]
+  const line = (style: string, body: string) => `<tr><td><div style="${style}">${body}</div></td></tr>`
+  const colourOf = (c: string) =>
+    c.startsWith('+') || c.startsWith('Beat') ? green : c.startsWith('−') || c.startsWith('Behind') ? red : ''
+  const td = (c: string, i: number) =>
+    `<td${i ? ' align="right"' : ''} style="${cell}${i ? ';padding-left:12px' : ''}` +
+    `${colourOf(c) ? `;color:${colourOf(c)}` : ''}">${c}</td>`
+  const table = (title: string, note: string, rows: string[][]) =>
+    `<tr><td><div style="font-size:13px;font-weight:600;padding-top:24px;padding-bottom:4px">${title}` +
+    (note ? ` <span style="font-weight:400;color:${muted}">${note}</span>` : '') +
+    `</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">` +
+    rows.map((r) => `<tr>${r.map(td).join('')}</tr>`).join('') +
+    '</table></td></tr>'
+  const sections =
+    kind === 'YEARLY'
+      ? table(`${year} against ${year - 1}`, 'investment return since tracking began', [
+          ['', String(year), String(year - 1)],
+          ['Investment return', '+£2,104.50 (+4.56%)', '—'],
+          ['Paid in', '£6,000.00', '£9,500.00'],
+          ['Dividends', '£1,284.16', '£902.47'],
+          ['Realised gains', '+£412.80', '+£118.05'],
+          ['Trades', '38', '51'],
+        ]) +
+        table('Top dividend payers', '£1,284.16 in all, 3.05% on cost', [
+          ['Legal &amp; General', '£312.40'],
+          ['British American Tobacco', '£268.75'],
+          ['Vanguard FTSE All-World', '£201.02'],
+        ])
+      : table('Against the market', 'You beat 2 of 3.', [
+          ['Your portfolio', '+1.42%', ''],
+          ['FTSE 100', '+0.88%', 'Beat it by 0.54 pts'],
+          ['FTSE 250', '+1.96%', 'Behind by 0.54 pts'],
+          ['S&amp;P 500', '+0.31%', 'Beat it by 1.11 pts'],
+        ]) +
+        table('Best and worst days', '', [
+          ['Best: Wed', '+£388.20 (+0.81%)'],
+          ['Worst: Mon', '−£140.05 (−0.29%)'],
+        ]) +
+        table('Dividends received', '£42.18 in all', [['Legal &amp; General', 'Tue', '£42.18']]) +
+        table('Activity', '', [
+          ['Paid in', '', '£500.00'],
+          ['Bought Games Workshop', 'Thu', '£250.00'],
+        ]) +
+        table(`Dividends expected ${kind === 'WEEKLY' ? 'next week' : 'next month'}`, 'about £61.30, going by last year’s payments', [
+          ['Unilever', 'around Fri', '£38.90'],
+          ['National Grid', 'around Tue', '£22.40'],
+        ])
+  const html =
+    `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c1917">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px">` +
+    line('font-size:15px', `Hi Steve, here’s your ${greeting}.`) +
+    line(
+      `font-size:15px;font-style:italic;color:${muted};padding-top:12px`,
+      `A good ${word}. Nothing flashy, just quietly going the right way.`,
+    ) +
+    line('font-size:32px;font-weight:600;padding-top:20px', '£48,213.07') +
+    line(
+      `font-size:16px;font-weight:600;color:${green}`,
+      `+£676.30 (+1.42%) <span style="font-weight:400;color:${muted}">this ${word}</span>`,
+    ) +
+    (kind === 'YEARLY'
+      ? ''
+      : line(
+          'font-size:14px;padding-top:4px',
+          `<span style="color:${muted}">Last ${word}: </span><span style="color:${red}">−£212.44 (−0.44%)</span>`,
+        )) +
+    line(
+      `font-size:13px;color:${muted};padding-top:8px`,
+      `Total gain <span style="color:${green}">+£6,213.07 (+14.79%)</span> on £42,000.00 paid in · Cash £312.40`,
+    ) +
+    sections +
+    '</table></body></html>'
+  return { subject, from: email.from, to: email.recipient, html, text: '' }
 }
 /** The last weekday before today, as the email names it ("Friday 11 Dec"). */
 function lastClose(now: Date): Date {
@@ -254,12 +358,19 @@ export class MockApi {
           lastSentOn: null,
           lastAttemptAt: new Date(this.now.getTime() - 20 * 60_000).toISOString(),
           lastError: '535 5.7.8 Username and Password not accepted.',
+          roundups: this.email.roundups.map((r) =>
+            r.kind === 'WEEKLY' ? { ...r, lastAttemptAt: this.now.toISOString(), lastError: '421 Try again later' } : r,
+          ),
         })
       }
       return json(this.email)
     }
     if (route === 'GET /api/settings/email/preview') {
       if (empty) return problem(409, 'There are no portfolio snapshots yet: the first is taken just after midnight.')
+      const kind = (params.get('kind') ?? 'daily').toUpperCase()
+      if (kind === 'WEEKLY' || kind === 'MONTHLY' || kind === 'YEARLY') {
+        return json(buildRoundupPreview(this.now, this.email, kind))
+      }
       return json(buildEmailPreview(this.now, this.email))
     }
     if (route === 'GET /api/calendar/holidays/status' || route === 'POST /api/calendar/holidays/sync') {
@@ -371,8 +482,11 @@ export class MockApi {
     if (recipient && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recipient)) {
       return problem(400, "That doesn't look like an email address.")
     }
-    if (input.enabled && !recipient) return problem(400, 'Add a recipient to turn the daily email on.')
-    this.email = { ...this.email, enabled: input.enabled, recipient, sendTime: input.sendTime }
+    const roundups = this.email.roundups.map((r) => ({ ...r, enabled: input.roundups?.[r.kind] ?? r.enabled }))
+    if ((input.enabled || roundups.some((r) => r.enabled)) && !recipient) {
+      return problem(400, 'Add a recipient to turn the emails on.')
+    }
+    this.email = { ...this.email, enabled: input.enabled, recipient, sendTime: input.sendTime, roundups }
     return json(this.email)
   }
 

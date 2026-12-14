@@ -326,7 +326,23 @@ export interface SnapshotStatus {
   lastRun: SnapshotOutcome | null
 }
 
-/** The daily summary email's settings (GET/PUT /api/settings/email). SMTP itself is set in .env. */
+/** The emails Folio sends: the daily update and the weekly, monthly and end-of-year round-ups. */
+export type EmailKind = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY'
+export type RoundupKind = Exclude<EmailKind, 'DAILY'>
+
+/** A round-up's switch and last scheduled send. */
+export interface EmailRoundup {
+  kind: RoundupKind
+  enabled: boolean
+  lastSentOn: string | null
+  lastAttemptAt: string | null
+  lastError: string | null
+}
+
+/**
+ * The email settings (GET/PUT /api/settings/email). SMTP itself is set in .env. `enabled` and the `last*`
+ * fields are the daily email's; the round-ups share the recipient and send time.
+ */
 export interface EmailSettings {
   enabled: boolean
   recipient: string | null
@@ -340,11 +356,16 @@ export interface EmailSettings {
   lastAttemptAt: string | null
   /** Why the last scheduled send failed; cleared by the next success. */
   lastError: string | null
+  /** Weekly, monthly and yearly, in that order. */
+  roundups: EmailRoundup[]
 }
 
-export type EmailSettingsInput = Pick<EmailSettings, 'enabled' | 'recipient' | 'sendTime'>
+export type EmailSettingsInput = Pick<EmailSettings, 'enabled' | 'recipient' | 'sendTime'> & {
+  /** Round-ups to switch on or off; kinds left out keep their setting. */
+  roundups?: Partial<Record<RoundupKind, boolean>>
+}
 
-/** Today's daily email as it would be sent (GET /api/settings/email/preview). */
+/** Today's email of one kind as it would be sent (GET /api/settings/email/preview?kind=). */
 export interface EmailPreview {
   subject: string
   from: string | null

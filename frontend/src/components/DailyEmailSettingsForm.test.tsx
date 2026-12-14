@@ -13,6 +13,11 @@ const base: EmailSettings = {
   lastSentOn: '2026-12-14',
   lastAttemptAt: null,
   lastError: null,
+  roundups: [
+    { kind: 'WEEKLY', enabled: false, lastSentOn: null, lastAttemptAt: null, lastError: null },
+    { kind: 'MONTHLY', enabled: true, lastSentOn: '2026-12-01', lastAttemptAt: null, lastError: null },
+    { kind: 'YEARLY', enabled: false, lastSentOn: null, lastAttemptAt: null, lastError: null },
+  ],
 }
 
 const preview: EmailPreview = {
@@ -25,7 +30,7 @@ const preview: EmailPreview = {
 
 function serve(settings: EmailSettings, onSend?: (init: RequestInit | undefined, url: string) => Response) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith('/preview')) return new Response(JSON.stringify(preview))
+    if (url.includes('/preview')) return new Response(JSON.stringify(preview))
     if (!init?.method || init.method === 'GET') return new Response(JSON.stringify(settings))
     return onSend?.(init, url) ?? new Response(null, { status: 204 })
   })
@@ -50,7 +55,7 @@ describe('DailyEmailSettingsForm', () => {
 
     expect(await screen.findByLabelText('Send to')).toHaveValue('me@example.com')
     expect(screen.getByLabelText('At (London time)')).toHaveValue('07:30')
-    expect(screen.getByLabelText('Send the daily email')).toBeChecked()
+    expect(screen.getByLabelText('Daily update')).toBeChecked()
     expect(screen.getByText(/Last sent Mon 14 Dec\./)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Send test email' })).toBeEnabled()
@@ -66,7 +71,11 @@ describe('DailyEmailSettingsForm', () => {
   })
 
   it('saves changes, and the test send waits until they are saved', async () => {
-    const fetch = serve(base, (init) => new Response(JSON.stringify({ ...base, ...JSON.parse(init!.body as string) })))
+    const fetch = serve(base, (init) => {
+      const { roundups, ...rest } = JSON.parse(init!.body as string)
+      const saved = base.roundups.map((r) => ({ ...r, enabled: roundups[r.kind] }))
+      return new Response(JSON.stringify({ ...base, ...rest, roundups: saved }))
+    })
     renderForm()
 
     fireEvent.change(await screen.findByLabelText('At (London time)'), { target: { value: '06:45' } })
@@ -76,7 +85,12 @@ describe('DailyEmailSettingsForm', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
     const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')
-    expect(JSON.parse(put![1]!.body as string)).toEqual({ enabled: true, recipient: 'me@example.com', sendTime: '06:45' })
+    expect(JSON.parse(put![1]!.body as string)).toEqual({
+      enabled: true,
+      recipient: 'me@example.com',
+      sendTime: '06:45',
+      roundups: { WEEKLY: false, MONTHLY: true, YEARLY: false },
+    })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send test email' })).toBeEnabled())
   })
 
@@ -89,6 +103,34 @@ describe('DailyEmailSettingsForm', () => {
     expect(await screen.findByText('The last send failed: 535 Authentication failed')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Send test email' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't send: 535 Authentication failed")
+  })
+
+  it('switches a round-up on, and previews or tests whichever email is picked', async () => {
+    const fetch = serve(base)
+    renderForm()
+
+    expect(await screen.findByLabelText('Monthly round-up')).toBeChecked()
+    fireEvent.click(screen.getByLabelText('Weekly round-up'))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    fireEvent.click(screen.getByLabelText('Weekly round-up'))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Which email'), { target: { value: 'YEARLY' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
+    await screen.findByRole('region', { name: 'Email preview' })
+    expect(fetch.mock.calls.some(([url]) => url.endsWith('/preview?kind=yearly'))).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send test email' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Test end of year review sent to me@example.com.')
+    const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(post![0]).toContain('/test?kind=yearly')
+  })
+
+  it('shows a failed round-up', async () => {
+    serve({ ...base, roundups: [{ ...base.roundups[0], enabled: true, lastError: '421 Try later' }] })
+    renderForm()
+
+    expect(await screen.findByText('The last weekly round-up failed: 421 Try later')).toBeInTheDocument()
   })
 
   it('previews today’s email without sending it, even before SMTP is set up', async () => {

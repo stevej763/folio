@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import app.folio.history.PortfolioSnapshotService;
 
-class DailyEmailScheduleTest {
+class EmailScheduleTest {
 
     static final LocalDate TUE = LocalDate.of(2026, 12, 15);
     static final LocalTime HALF_SEVEN = LocalTime.of(7, 30);
@@ -50,12 +50,30 @@ class DailyEmailScheduleTest {
         assertThat(due(settings(true, null, failed), TUE.atTime(7, 45))).isTrue();
     }
 
+    @Test
+    void roundupsGoOutOnTheirOwnDaysIncludingWeekends() {
+        LocalDate sat = LocalDate.of(2026, 12, 19);
+        LocalDate fri1Jan = LocalDate.of(2027, 1, 1);
+        assertThat(roundupDue(EmailKind.WEEKLY, sat.atTime(8, 0), null)).isTrue();
+        assertThat(roundupDue(EmailKind.WEEKLY, TUE.atTime(8, 0), null)).isFalse();
+        assertThat(roundupDue(EmailKind.MONTHLY, fri1Jan.atTime(8, 0), null)).isTrue();
+        assertThat(roundupDue(EmailKind.YEARLY, fri1Jan.atTime(8, 0), null)).isTrue();
+        assertThat(roundupDue(EmailKind.YEARLY, LocalDate.of(2027, 2, 1).atTime(8, 0), null)).isFalse();
+        assertThat(roundupDue(EmailKind.WEEKLY, sat.atTime(7, 0), null)).isFalse();
+        assertThat(roundupDue(EmailKind.WEEKLY, sat.atTime(8, 0), sat)).isFalse(); // already sent
+    }
+
+    private static boolean roundupDue(EmailKind kind, LocalDateTime london, LocalDate lastSentOn) {
+        return EmailService.isDue(kind, true, "me@example.com", HALF_SEVEN, lastSentOn, null, london,
+                instant(london));
+    }
+
     private static EmailSettings settings(boolean enabled, LocalDate lastSentOn, Instant lastAttemptAt) {
         return new EmailSettings(enabled, "me@example.com", HALF_SEVEN, lastSentOn, lastAttemptAt);
     }
 
     private static boolean due(EmailSettings s, LocalDateTime london) {
-        return DailyEmailService.isDue(s, london, instant(london));
+        return EmailService.isDue(s, london, instant(london));
     }
 
     private static Instant instant(LocalDateTime london) {

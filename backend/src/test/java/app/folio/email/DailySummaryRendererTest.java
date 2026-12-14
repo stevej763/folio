@@ -75,8 +75,8 @@ class DailySummaryRendererTest {
 
     @Test
     void formatsNegativesWithAMinusSign() {
-        assertThat(DailySummaryRenderer.signedPounds(new BigDecimal("-1234.5"))).isEqualTo("−£1,234.50");
-        assertThat(DailySummaryRenderer.signedPercent(new BigDecimal("-0.004"), 2)).isEqualTo("0.00%");
+        assertThat(EmailFormat.signedPounds(new BigDecimal("-1234.5"))).isEqualTo("−£1,234.50");
+        assertThat(EmailFormat.signedPercent(new BigDecimal("-0.004"), 2)).isEqualTo("0.00%");
     }
 
     @Test

@@ -34,7 +34,7 @@ no longer signs in.
 
 Homebrew's `openjdk@25` is keg-only, so set `export JAVA_HOME=/opt/homebrew/opt/openjdk@25` (e.g. in `~/.zshrc`).
 
-### Daily email locally
+### Emails locally
 
 `compose.dev.yaml` includes Mailpit, which catches outgoing mail:
 
@@ -44,8 +44,8 @@ SMTP_HOST=localhost SMTP_PORT=1025 SMTP_AUTH=false SMTP_STARTTLS=false MAIL_FROM
   ./gradlew bootRun                                 # from backend/
 ```
 
-Set a recipient on the Account page and click *Send test email*, or *Preview* to see it without
-sending. The message appears at http://localhost:8025. It needs at least one portfolio snapshot (taken nightly, or on start-up before
+Set a recipient on the Account page, pick an email (the daily update or a round-up) and click *Send
+test email*, or *Preview* to see it without sending. The message appears at http://localhost:8025. It needs at least one portfolio snapshot (taken nightly, or on start-up before
 08:00). See docs/DEPLOYMENT.md for real SMTP.
 
 ### Mock-data mode (frontend only, for design work)
@@ -68,7 +68,7 @@ Pick a scenario by opening any page with a query string. `?mock=` is remembered 
 | `?auth=signed-out` | The login page. Five wrong passwords trigger "Too many failed attempts" |
 | `?auth=first-run` | The "Choose your password" screen (default password `default-password`) |
 | `?mock=empty` | No watchlist, holdings, news or market data |
-| `?mock=partial` | One holding has no price, so the totals are partial; the last daily email failed |
+| `?mock=partial` | One holding has no price, so the totals are partial; the last daily email and weekly round-up failed |
 | `?mock=error` | Data requests fail with a 500, and the live stream is down |
 | `?mock=down` | Every request fails, as if the server can't be reached |
 | `?mock=slow` | Every response is delayed by 1.5 s, to see the loading states |

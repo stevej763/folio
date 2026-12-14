@@ -1,15 +1,20 @@
 package app.folio.email;
 
+import static app.folio.email.EmailFormat.MUTED;
+import static app.folio.email.EmailFormat.RED;
+import static app.folio.email.EmailFormat.colour;
+import static app.folio.email.EmailFormat.day;
+import static app.folio.email.EmailFormat.esc;
+import static app.folio.email.EmailFormat.hi;
+import static app.folio.email.EmailFormat.pounds;
+import static app.folio.email.EmailFormat.signedPercent;
+import static app.folio.email.EmailFormat.signedPounds;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
-
-import org.springframework.web.util.HtmlUtils;
 
 import app.folio.email.DailySummary.IndexMove;
 import app.folio.email.DailySummary.Mover;
@@ -24,11 +29,7 @@ public final class DailySummaryRenderer {
     public record Email(String subject, String text, String html) {
     }
 
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK);
-    private static final DateTimeFormatter SUBJECT_DAY = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK);
-    private static final String GREEN = "#1a7f37";
-    private static final String RED = "#c62828";
-    private static final String MUTED = "#6b7280";
+    private static final DateTimeFormatter SUBJECT_DAY = EmailFormat.LONG_DAY;
 
     private DailySummaryRenderer() {
     }
@@ -40,9 +41,7 @@ public final class DailySummaryRenderer {
 
     /** "Hi Steve, here's your daily portfolio update for Friday 11 Dec." */
     static String greeting(DailySummary s, String name) {
-        String who = name == null || name.isBlank() ? ""
-                : " " + Character.toUpperCase(name.strip().charAt(0)) + name.strip().substring(1);
-        return "Hi" + who + ", here's your daily portfolio update for " + SUBJECT_DAY.format(s.asOf()) + ".";
+        return hi(name) + ", here's your daily portfolio update for " + SUBJECT_DAY.format(s.asOf()) + ".";
     }
 
     /** Named for the day of the close the figures are from, e.g. Friday's on a Monday morning. */
@@ -242,36 +241,5 @@ public final class DailySummaryRenderer {
 
     private static void row(StringBuilder out, String cell) {
         out.append("<tr><td>").append(cell).append("</td></tr>");
-    }
-
-    private static String day(LocalDate d) {
-        return d == null ? "" : DAY.format(d);
-    }
-
-    static String pounds(BigDecimal amount, int decimals) {
-        if (amount == null) {
-            return "—";
-        }
-        DecimalFormat f = new DecimalFormat(decimals == 0 ? "#,##0" : "#,##0.00", DecimalFormatSymbols.getInstance(Locale.UK));
-        String formatted = f.format(amount.abs().setScale(decimals, RoundingMode.HALF_UP));
-        return (amount.signum() < 0 ? "−£" : "£") + formatted;
-    }
-
-    static String signedPounds(BigDecimal amount) {
-        return amount.signum() > 0 ? "+" + pounds(amount, 2) : pounds(amount, 2);
-    }
-
-    static String signedPercent(BigDecimal percent, int decimals) {
-        BigDecimal rounded = percent.setScale(decimals, RoundingMode.HALF_UP);
-        String digits = rounded.abs().toPlainString() + "%";
-        return rounded.signum() > 0 ? "+" + digits : rounded.signum() < 0 ? "−" + digits : digits;
-    }
-
-    private static String colour(BigDecimal amount) {
-        return amount.signum() > 0 ? GREEN : amount.signum() < 0 ? RED : MUTED;
-    }
-
-    private static String esc(String s) {
-        return HtmlUtils.htmlEscape(s, "UTF-8");
     }
 }

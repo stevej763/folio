@@ -3,6 +3,8 @@ package app.folio.email;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -20,24 +23,33 @@ public class EmailSettingsController {
 
     private final EmailSettingsService settings;
     private final MailConfiguration mail;
-    private final DailyEmailService email;
+    private final EmailService email;
 
-    public EmailSettingsController(EmailSettingsService settings, MailConfiguration mail, DailyEmailService email) {
+    public EmailSettingsController(EmailSettingsService settings, MailConfiguration mail, EmailService email) {
         this.settings = settings;
         this.mail = mail;
         this.email = email;
     }
 
     /**
-     * The daily email's settings. {@code mailConfigured} is false until SMTP is set up in .env; {@code from}
-     * is the sender address, for the "add it to your contacts" hint.
+     * The email settings. {@code enabled} and the {@code last*} fields are the daily email's; each round-up
+     * has its own in {@code roundups}. {@code mailConfigured} is false until SMTP is set up in .env;
+     * {@code from} is the sender address, for the "add it to your contacts" hint.
      */
     public record EmailSettingsDto(boolean enabled, String recipient, @JsonFormat(pattern = "HH:mm") LocalTime sendTime, boolean mailConfigured,
-                                   String from, LocalDate lastSentOn, Instant lastAttemptAt, String lastError) {
+                                   String from, LocalDate lastSentOn, Instant lastAttemptAt, String lastError,
+                                   List<RoundupDto> roundups) {
     }
 
+    /** A round-up email's switch and last send. */
+    public record RoundupDto(EmailKind kind, boolean enabled, LocalDate lastSentOn, Instant lastAttemptAt,
+                             String lastError) {
+    }
+
+    /** {@code roundups} switches round-ups on or off by kind; it may be left out, or name only some. */
     public record EmailSettingsUpdate(boolean enabled, String recipient,
-                                      @JsonFormat(pattern = "HH:mm") LocalTime sendTime) {
+                                      @JsonFormat(pattern = "HH:mm") LocalTime sendTime,
+                                      Map<EmailKind, Boolean> roundups) {
     }
 
     @GetMapping
@@ -47,24 +59,38 @@ public class EmailSettingsController {
 
     @PutMapping
     public EmailSettingsDto update(@RequestBody EmailSettingsUpdate update) {
-        return dto(settings.update(update.enabled(), update.recipient(), update.sendTime()));
+        return dto(settings.update(update.enabled(), update.recipient(), update.sendTime(), update.roundups()));
     }
 
-    /** Sends today's summary to the saved recipient now; 409 when email or the recipient isn't set up. */
+    /**
+     * Sends today's email of {@code kind} (daily, weekly, monthly or yearly; daily by default) to the saved
+     * recipient now; 409 when email or the recipient isn't set up.
+     */
     @PostMapping("/test")
-    public ResponseEntity<Void> sendTest() {
-        email.sendTest();
+    public ResponseEntity<Void> sendTest(@RequestParam(required = false) String kind) {
+        email.sendTest(kind(kind));
         return ResponseEntity.noContent().build();
     }
 
-    /** Today's email as it would be sent (subject, addresses, HTML and text), without sending it. */
+    /** Today's email of {@code kind} as it would be sent (subject, addresses, HTML and text), without sending it. */
     @GetMapping("/preview")
-    public DailyEmailService.Preview preview() {
-        return email.preview();
+    public EmailService.Preview preview(@RequestParam(required = false) String kind) {
+        return email.preview(kind(kind));
+    }
+
+    private static EmailKind kind(String value) {
+        try {
+            return EmailKind.parse(value);
+        } catch (IllegalArgumentException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Unknown email: " + value);
+        }
     }
 
     private EmailSettingsDto dto(EmailSettings s) {
         return new EmailSettingsDto(s.isEnabled(), s.getRecipient(), s.getSendTime(), mail.isConfigured(),
-                mail.from(), s.getLastSentOn(), s.getLastAttemptAt(), s.getLastError());
+                mail.from(), s.getLastSentOn(), s.getLastAttemptAt(), s.getLastError(),
+                settings.roundups().stream().map(r -> new RoundupDto(r.getKind(), r.isEnabled(), r.getLastSentOn(),
+                        r.getLastAttemptAt(), r.getLastError())).toList());
     }
 }

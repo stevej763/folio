@@ -36,7 +36,7 @@ export function AccountPage() {
       </section>
       <section className="panel" id="email" aria-labelledby="email-heading">
         <h2 id="email-heading" className="panel-title">
-          Daily email
+          Emails
         </h2>
         <DailyEmailSettingsForm />
       </section>
