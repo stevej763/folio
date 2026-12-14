@@ -3,7 +3,12 @@ import type { HistoryPoint } from '../api/types'
 import { inRange, rangeStart, rangeStats } from './history'
 
 const point = (date: string, value: number | null, netContributed: number | null): HistoryPoint => ({
-  date, value, netContributed, cash: null, investedValue: null, investedCost: null,
+  date,
+  value,
+  netContributed,
+  cash: null,
+  investedValue: null,
+  investedCost: null,
 })
 
 describe('rangeStart', () => {
@@ -15,11 +20,7 @@ describe('rangeStart', () => {
 })
 
 describe('rangeStats', () => {
-  const points = [
-    point('2026-11-01', 1_000, 900),
-    point('2026-11-15', 1_300, 1_100),
-    point('2026-12-01', 1_250, 1_100),
-  ]
+  const points = [point('2026-11-01', 1_000, 900), point('2026-11-15', 1_300, 1_100), point('2026-12-01', 1_250, 1_100)]
 
   it('splits the change into deposits and growth', () => {
     const s = rangeStats(points)!

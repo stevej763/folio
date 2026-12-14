@@ -2,29 +2,61 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
-import type { BankHolidayStatus, BlockedPublisher, EmailSettings, IngestStatus, Storage, Trading212Status } from '../api/types'
+import type {
+  BankHolidayStatus,
+  BlockedPublisher,
+  EmailSettings,
+  IngestStatus,
+  Storage,
+  Trading212Status,
+} from '../api/types'
 import { StatusPage } from './StatusPage'
 
 const now = new Date().toISOString()
 const run = (overrides = {}) => ({
-  provider: 'x', startedAt: now, finishedAt: now, targets: 3, fetched: 20, created: 4, duplicates: 10,
-  irrelevant: 5, blocked: 1, failures: 0, ...overrides,
+  provider: 'x',
+  startedAt: now,
+  finishedAt: now,
+  targets: 3,
+  fetched: 20,
+  created: 4,
+  duplicates: 10,
+  irrelevant: 5,
+  blocked: 1,
+  failures: 0,
+  ...overrides,
 })
 
 const status: IngestStatus = {
   providers: [
     { name: 'yahoo-rss', kind: 'COMPANY_NEWS', enabled: true, pausedUntil: null, lastRun: run() },
-    { name: 'google-news', kind: 'COMPANY_NEWS', enabled: true, pausedUntil: '2026-12-13T17:00:00Z', lastRun: run({ failures: 1 }) },
+    {
+      name: 'google-news',
+      kind: 'COMPANY_NEWS',
+      enabled: true,
+      pausedUntil: '2026-12-13T17:00:00Z',
+      lastRun: run({ failures: 1 }),
+    },
     { name: 'companies-house', kind: 'FILINGS', enabled: false, pausedUntil: null, lastRun: null },
     { name: 'fca-rns', kind: 'FILINGS', enabled: true, pausedUntil: null, lastRun: run({ failures: 2 }) },
   ],
   cursors: [
-    { provider: 'fca-rns', symbol: 'VOD.L', lastFetchedAt: now, lastSuccessAt: null, lastError: 'HTTP 503 Service Unavailable' },
+    {
+      provider: 'fca-rns',
+      symbol: 'VOD.L',
+      lastFetchedAt: now,
+      lastSuccessAt: null,
+      lastError: 'HTTP 503 Service Unavailable',
+    },
     { provider: 'yahoo-rss', symbol: 'VOD.L', lastFetchedAt: now, lastSuccessAt: now, lastError: null },
   ],
 }
 const storage: Storage = {
-  articles: 1234, keptArticles: 7, filings: 88, oldestArticle: '2026-06-14T08:00:00Z', blockedArticlesStored: 3,
+  articles: 1234,
+  keptArticles: 7,
+  filings: 88,
+  oldestArticle: '2026-06-14T08:00:00Z',
+  blockedArticlesStored: 3,
   retention: { months: 6, cutoff: '2026-06-13T12:00:00Z', lastRun: { at: now, cutoff: now, deleted: 42 } },
 }
 const blocked: BlockedPublisher[] = [{ id: 1, name: 'StockInvest.us', blockedAt: now }]
@@ -33,10 +65,22 @@ const trading212: Trading212Status = {
   running: false,
   accounts: [
     {
-      account: 'ISA', lastSyncedAt: now, lastAttemptAt: now, lastError: null, positions: 7,
+      account: 'ISA',
+      lastSyncedAt: now,
+      lastAttemptAt: now,
+      lastError: null,
+      positions: 7,
       figures: {
-        currency: 'GBP', totalValue: 1310.55, cashAvailable: 250.4, cashInPies: 0, cashReserved: 10,
-        investedValue: 1050.15, investedCost: 980, realisedProfitLoss: 42.1, unrealisedProfitLoss: 70.15, asOf: now,
+        currency: 'GBP',
+        totalValue: 1310.55,
+        cashAvailable: 250.4,
+        cashInPies: 0,
+        cashReserved: 10,
+        investedValue: 1050.15,
+        investedCost: 980,
+        realisedProfitLoss: 42.1,
+        unrealisedProfitLoss: 70.15,
+        asOf: now,
       },
       orders: { lastSyncedAt: now, lastError: 'API key lacks a permission (403): history:orders', count: 0 },
       dividends: { lastSyncedAt: now, lastError: null, count: 12 },
@@ -47,23 +91,38 @@ const trading212: Trading212Status = {
 }
 
 const email: EmailSettings = {
-  enabled: true, recipient: 'me@example.com', sendTime: '07:30', mailConfigured: true, from: 'folio@example.com',
-  lastSentOn: '2026-12-11', lastAttemptAt: '2026-12-14T07:45:00Z', lastError: '535 Authentication failed',
+  enabled: true,
+  recipient: 'me@example.com',
+  sendTime: '07:30',
+  mailConfigured: true,
+  from: 'folio@example.com',
+  lastSentOn: '2026-12-11',
+  lastAttemptAt: '2026-12-14T07:45:00Z',
+  lastError: '535 Authentication failed',
   roundups: [
     { kind: 'WEEKLY', enabled: true, lastSentOn: '2026-12-12', lastAttemptAt: null, lastError: null },
-    { kind: 'MONTHLY', enabled: true, lastSentOn: null, lastAttemptAt: '2026-12-01T07:30:00Z', lastError: '421 Try later' },
+    {
+      kind: 'MONTHLY',
+      enabled: true,
+      lastSentOn: null,
+      lastAttemptAt: '2026-12-01T07:30:00Z',
+      lastError: '421 Try later',
+    },
     { kind: 'YEARLY', enabled: false, lastSentOn: null, lastAttemptAt: null, lastError: null },
   ],
 }
 const holidays: BankHolidayStatus = {
-  known: 75, next: { day: '2026-12-25', title: 'Christmas Day' }, knownUntil: '2029-12-26',
+  known: 75,
+  next: { day: '2026-12-25', title: 'Christmas Day' },
+  knownUntil: '2029-12-26',
   lastSync: { at: now, saved: 75, error: null },
 }
 
 function stubServer() {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
-    if (method !== 'GET') return new Response(method === 'DELETE' ? null : '{}', { status: method === 'DELETE' ? 204 : 202 })
+    if (method !== 'GET')
+      return new Response(method === 'DELETE' ? null : '{}', { status: method === 'DELETE' ? 204 : 202 })
     const body = url.startsWith('/api/admin/ingest/status')
       ? status
       : url === '/api/admin/storage'
@@ -121,13 +180,17 @@ describe('StatusPage', () => {
     const failing = await within(panel).findAllByText('Failing')
     expect(failing).toHaveLength(2)
     expect(failing[0]).toHaveAttribute('data-state', 'errors')
-    expect(panel).toHaveTextContent('Weekly round-upOK Saturday mornings: the week against the week before; last sent Sat 12 Dec')
+    expect(panel).toHaveTextContent(
+      'Weekly round-upOK Saturday mornings: the week against the week before; last sent Sat 12 Dec',
+    )
     expect(panel).toHaveTextContent('421 Try later')
     expect(panel).toHaveTextContent('End of year reviewOff')
     expect(panel).toHaveTextContent('Weekdays at 07:30 to me@example.com, except bank holidays')
     expect(panel).toHaveTextContent('Last sentFri 11 Dec')
     expect(panel).toHaveTextContent('535 Authentication failed')
-    expect(await within(panel).findByText(/next is Christmas Day, Fri 25 Dec; known until 26 Dec 2029/)).toBeInTheDocument()
+    expect(
+      await within(panel).findByText(/next is Christmas Day, Fri 25 Dec; known until 26 Dec 2029/),
+    ).toBeInTheDocument()
     expect(within(panel).getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/account#email')
     expect(within(panel).getByRole('button', { name: 'Sync bank holidays' })).toBeEnabled()
   })

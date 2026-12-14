@@ -142,7 +142,12 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
       </ul>
 
       {feed.hasNextPage && (
-        <button type="button" className="load-more" onClick={() => feed.fetchNextPage()} disabled={feed.isFetchingNextPage}>
+        <button
+          type="button"
+          className="load-more"
+          onClick={() => feed.fetchNextPage()}
+          disabled={feed.isFetchingNextPage}
+        >
           {feed.isFetchingNextPage ? 'Loading…' : 'Load more'}
         </button>
       )}
@@ -257,7 +262,13 @@ function ActionsMenu({ title, kept, source, busy, onKeep, onBlock }: ActionsMenu
         <MoreIcon />
       </button>
       {menu.open && (
-        <div className="feed-menu-items" role="menu" aria-label={`Actions for ${title}`} onKeyDown={onKeyDown} {...menu.panelProps}>
+        <div
+          className="feed-menu-items"
+          role="menu"
+          aria-label={`Actions for ${title}`}
+          onKeyDown={onKeyDown}
+          {...menu.panelProps}
+        >
           <button
             type="button"
             role="menuitem"

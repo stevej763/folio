@@ -9,12 +9,39 @@ import { PortfolioSummary } from './PortfolioSummary'
 const portfolio: Portfolio = {
   holdings: [
     {
-      symbol: 'VOD.L', name: 'Vodafone', market: 'UK', assetType: 'STOCK', shares: 1000, price: 115.5, priceCurrency: 'GBX', dayChangePercent: 3.68,
-      currency: 'GBP', value: 1155, cost: 984, gain: 171, gainPercent: 17.38, valueGbp: 1155, costGbp: 984, gainGbp: 171,
+      symbol: 'VOD.L',
+      name: 'Vodafone',
+      market: 'UK',
+      assetType: 'STOCK',
+      shares: 1000,
+      price: 115.5,
+      priceCurrency: 'GBX',
+      dayChangePercent: 3.68,
+      currency: 'GBP',
+      value: 1155,
+      cost: 984,
+      gain: 171,
+      gainPercent: 17.38,
+      valueGbp: 1155,
+      costGbp: 984,
+      gainGbp: 171,
     },
     {
-      symbol: 'AAPL', name: 'Apple', market: 'US', assetType: null, shares: 5, price: 338.65, priceCurrency: 'USD', dayChangePercent: -0.81,
-      currency: 'USD', value: 1693.25, cost: 900, gain: 793.25, gainPercent: 88.14, valueGbp: 1306.82, costGbp: 694.61,
+      symbol: 'AAPL',
+      name: 'Apple',
+      market: 'US',
+      assetType: null,
+      shares: 5,
+      price: 338.65,
+      priceCurrency: 'USD',
+      dayChangePercent: -0.81,
+      currency: 'USD',
+      value: 1693.25,
+      cost: 900,
+      gain: 793.25,
+      gainPercent: 88.14,
+      valueGbp: 1306.82,
+      costGbp: 694.61,
       gainGbp: 612.22,
     },
   ],
@@ -29,7 +56,10 @@ afterEach(() => {
 
 describe('HoldingsTable', () => {
   it('shows skeleton placeholders while the portfolio is loading', () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    )
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
@@ -45,7 +75,10 @@ describe('HoldingsTable', () => {
   })
 
   it('has one £ value column and a weight column', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })),
+    )
     renderTable()
 
     await screen.findByText('115.50p')
@@ -54,7 +87,10 @@ describe('HoldingsTable', () => {
   })
 
   it('shows pence prices, pound values with US$ under US rows only, and pound totals', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })),
+    )
     renderTable()
 
     expect(await screen.findByText('115.50p')).toBeInTheDocument()
@@ -67,7 +103,10 @@ describe('HoldingsTable', () => {
   })
 
   it("shows each holding's weight in the portfolio, and 100% in total", async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })),
+    )
     renderTable()
 
     await screen.findByText('115.50p')
@@ -82,10 +121,16 @@ describe('HoldingsTable', () => {
   it('shows – for the weight of a holding with no value', async () => {
     const partial: Portfolio = {
       ...portfolio,
-      holdings: [portfolio.holdings[0], { ...portfolio.holdings[1], value: null, valueGbp: null, gain: null, gainGbp: null }],
+      holdings: [
+        portfolio.holdings[0],
+        { ...portfolio.holdings[1], value: null, valueGbp: null, gain: null, gainGbp: null },
+      ],
       totals: { ...portfolio.totals, valueGbp: 1155, complete: false },
     }
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(partial), { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(partial), { status: 200 })),
+    )
     renderTable()
 
     await screen.findByText('115.50p')
@@ -94,7 +139,10 @@ describe('HoldingsTable', () => {
   })
 
   it('has no group headings when every holding is the same kind', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })),
+    )
     renderTable()
 
     expect(await screen.findByText('115.50p')).toBeInTheDocument()
@@ -103,10 +151,15 @@ describe('HoldingsTable', () => {
   })
 
   it('groups stocks apart from ETFs and funds, each with a subtotal', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(withFunds), { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(withFunds), { status: 200 })),
+    )
     renderTable()
 
-    const [stocks, funds] = (await screen.findAllByRole('rowgroup')).filter((g) => g.classList.contains('holding-group'))
+    const [stocks, funds] = (await screen.findAllByRole('rowgroup')).filter((g) =>
+      g.classList.contains('holding-group'),
+    )
     expect(stocks.querySelector('.group-row th')).toHaveTextContent('Stocks 2')
     expect(stocks.querySelector('.subtotal-row th')).toHaveTextContent('Stocks subtotal')
     expect(within(stocks).getByText('VOD.L')).toBeInTheDocument()
@@ -127,7 +180,10 @@ describe('HoldingsTable', () => {
   })
 
   it('filters by type and search, totalling only what is shown', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(withFunds), { status: 200 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(withFunds), { status: 200 })),
+    )
     renderTable()
 
     fireEvent.click(await screen.findByRole('radio', { name: 'ETFs & funds' }))
@@ -156,14 +212,40 @@ const withFunds: Portfolio = {
   holdings: [
     ...portfolio.holdings,
     {
-      symbol: 'ISF.L', name: 'iShares Core FTSE 100', market: 'UK', assetType: 'ETF', shares: 400, price: 884.2,
-      priceCurrency: 'GBX', dayChangePercent: 0.52, currency: 'GBP', value: 3536.8, cost: 3248, gain: 288.8,
-      gainPercent: 8.89, valueGbp: 3536.8, costGbp: 3248, gainGbp: 288.8,
+      symbol: 'ISF.L',
+      name: 'iShares Core FTSE 100',
+      market: 'UK',
+      assetType: 'ETF',
+      shares: 400,
+      price: 884.2,
+      priceCurrency: 'GBX',
+      dayChangePercent: 0.52,
+      currency: 'GBP',
+      value: 3536.8,
+      cost: 3248,
+      gain: 288.8,
+      gainPercent: 8.89,
+      valueGbp: 3536.8,
+      costGbp: 3248,
+      gainGbp: 288.8,
     },
     {
-      symbol: 'SMT.L', name: 'Scottish Mortgage Investment Trust', market: 'UK', assetType: 'FUND', shares: 300,
-      price: 1046, priceCurrency: 'GBX', dayChangePercent: -0.62, currency: 'GBP', value: 3138, cost: 2940, gain: 198,
-      gainPercent: 6.73, valueGbp: 3138, costGbp: 2940, gainGbp: 198,
+      symbol: 'SMT.L',
+      name: 'Scottish Mortgage Investment Trust',
+      market: 'UK',
+      assetType: 'FUND',
+      shares: 300,
+      price: 1046,
+      priceCurrency: 'GBX',
+      dayChangePercent: -0.62,
+      currency: 'GBP',
+      value: 3138,
+      cost: 2940,
+      gain: 198,
+      gainPercent: 6.73,
+      valueGbp: 3138,
+      costGbp: 2940,
+      gainGbp: 198,
     },
   ],
   totals: { valueGbp: 9136.62, costGbp: 7866.61, gainGbp: 1270.01, gainPercent: 16.14, complete: true },

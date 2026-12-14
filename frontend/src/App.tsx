@@ -36,52 +36,52 @@ export default function App() {
 function Shell() {
   const [moreOpen, setMoreOpen] = useOpenUntilNavigate()
   return (
-      <div className="app-shell">
-        <header className="app-header">
-          <div className="app-bar">
-            <Link to="/" className="app-home">
-              <Wordmark />
-            </Link>
-            <PhoneBack />
-            <nav className="app-nav" aria-label="Main">
-              <NavLink to="/" end>
-                Dashboard
-              </NavLink>
-              <NavLink to="/watchlist">Watchlist</NavLink>
-              <NavLink to="/performance">Performance</NavLink>
-              <NavLink to="/dividends">Dividends</NavLink>
-            </nav>
-            <div className="header-tools">
-              <HealthPill />
-              <UserMenu />
-            </div>
-            <PhoneBarTools onAccount={() => setMoreOpen(true)} />
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="app-bar">
+          <Link to="/" className="app-home">
+            <Wordmark />
+          </Link>
+          <PhoneBack />
+          <nav className="app-nav" aria-label="Main">
+            <NavLink to="/" end>
+              Dashboard
+            </NavLink>
+            <NavLink to="/watchlist">Watchlist</NavLink>
+            <NavLink to="/performance">Performance</NavLink>
+            <NavLink to="/dividends">Dividends</NavLink>
+          </nav>
+          <div className="header-tools">
+            <HealthPill />
+            <UserMenu />
           </div>
-          <div className="market-strip-row">
-            <MarketStrip />
-          </div>
-        </header>
-        <main className="app-main">
-          <Routes>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/watchlist" element={<WatchlistPage />} />
-            <Route
-              path="/performance"
-              element={
-                <Suspense fallback={<p className="state state-loading">Loading…</p>}>
-                  <PerformancePage />
-                </Suspense>
-              }
-            />
-            <Route path="/dividends" element={<DividendsPage />} />
-            <Route path="/company/:symbol" element={<CompanyPage />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="/status" element={<StatusPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </main>
-        <TabBar onMore={() => setMoreOpen(true)} />
-        <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
-      </div>
+          <PhoneBarTools onAccount={() => setMoreOpen(true)} />
+        </div>
+        <div className="market-strip-row">
+          <MarketStrip />
+        </div>
+      </header>
+      <main className="app-main">
+        <Routes>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/watchlist" element={<WatchlistPage />} />
+          <Route
+            path="/performance"
+            element={
+              <Suspense fallback={<p className="state state-loading">Loading…</p>}>
+                <PerformancePage />
+              </Suspense>
+            }
+          />
+          <Route path="/dividends" element={<DividendsPage />} />
+          <Route path="/company/:symbol" element={<CompanyPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/status" element={<StatusPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </main>
+      <TabBar onMore={() => setMoreOpen(true)} />
+      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+    </div>
   )
 }

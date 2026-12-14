@@ -95,8 +95,9 @@ describe('DailyEmailSettingsForm', () => {
   })
 
   it('shows why a test send failed, and the last scheduled failure', async () => {
-    serve({ ...base, lastError: '535 Authentication failed' }, () =>
-      new Response(JSON.stringify({ detail: "Couldn't send: 535 Authentication failed" }), { status: 502 }),
+    serve(
+      { ...base, lastError: '535 Authentication failed' },
+      () => new Response(JSON.stringify({ detail: "Couldn't send: 535 Authentication failed" }), { status: 502 }),
     )
     renderForm()
 

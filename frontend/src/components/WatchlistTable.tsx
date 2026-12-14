@@ -12,7 +12,8 @@ export function WatchlistTable() {
   const [filter, setFilter, clearFilter] = useTableFilter()
   if (isPending) return <p className="state state-loading">Loading…</p>
   if (isError) return <p className="state state-error">Could not load the watchlist.</p>
-  if (data.length === 0) return <p className="state state-empty">Your watchlist is empty. Search above to add a company.</p>
+  if (data.length === 0)
+    return <p className="state state-empty">Your watchlist is empty. Search above to add a company.</p>
   // Owned first, then watching, each alphabetical: the two groups are easy to tell apart.
   const sorted = filterWatchlist(data, filter).sort(
     (a, b) => a.status.localeCompare(b.status) || a.company.symbol.localeCompare(b.company.symbol),
@@ -40,8 +41,12 @@ export function WatchlistTable() {
                 <th scope="col">Company</th>
                 <th scope="col">Market</th>
                 <th scope="col">Status</th>
-                <th scope="col" className="num">Shares</th>
-                <th scope="col" className="num">Average price</th>
+                <th scope="col" className="num">
+                  Shares
+                </th>
+                <th scope="col" className="num">
+                  Average price
+                </th>
                 <th scope="col">Notes</th>
                 <th scope="col">
                   <span className="visually-hidden">Actions</span>
@@ -95,14 +100,20 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
         </Link>{' '}
         <span className="muted">{company.name}</span>
       </td>
-      <td className="muted" data-label="Market">{company.market === 'UK' ? 'London' : 'US'}</td>
+      <td className="muted" data-label="Market">
+        {company.market === 'UK' ? 'London' : 'US'}
+      </td>
       {editing && synced ? (
         <>
           <td className="cell-status">
             <HoldingBadges item={item} />
           </td>
-          <td className="num" data-label="Shares">{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
-          <td className="num" data-label="Avg price">{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
+          <td className="num" data-label="Shares">
+            {item.shares?.toLocaleString('en-GB') ?? '–'}
+          </td>
+          <td className="num" data-label="Avg price">
+            {item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}
+          </td>
           <td className="cell-notes" data-label="Notes">
             <input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </td>
@@ -188,9 +199,15 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
           <td className="cell-status">
             <HoldingBadges item={item} />
           </td>
-          <td className="num" data-label="Shares">{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
-          <td className="num" data-label="Avg price">{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
-          <td className="cell-notes" data-label="Notes">{item.notes}</td>
+          <td className="num" data-label="Shares">
+            {item.shares?.toLocaleString('en-GB') ?? '–'}
+          </td>
+          <td className="num" data-label="Avg price">
+            {item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}
+          </td>
+          <td className="cell-notes" data-label="Notes">
+            {item.notes}
+          </td>
           <td className="cell-actions">
             <button type="button" onClick={() => setEditing(true)}>
               Edit

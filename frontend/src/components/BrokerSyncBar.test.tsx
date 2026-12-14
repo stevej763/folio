@@ -7,13 +7,23 @@ import { BrokerSyncBar, SyncErrors } from './BrokerSyncBar'
 
 const history = { lastSyncedAt: null, lastError: null, count: 0 }
 const account = (lastError: string | null): BrokerAccountStatus => ({
-  account: 'ISA', lastSyncedAt: new Date(Date.now() - 4 * 60_000).toISOString(), lastAttemptAt: null, lastError,
-  positions: 3, figures: null, orders: history, dividends: history, transactions: history,
+  account: 'ISA',
+  lastSyncedAt: new Date(Date.now() - 4 * 60_000).toISOString(),
+  lastAttemptAt: null,
+  lastError,
+  positions: 3,
+  figures: null,
+  orders: history,
+  dividends: history,
+  transactions: history,
 })
 
 function serve(lastError: string | null) {
   const status: Trading212Status = { configured: true, running: false, accounts: [account(lastError)], unmapped: [] }
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(status))))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify(status))),
+  )
 }
 
 function renderWith(node: ReactNode) {

@@ -9,7 +9,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('FeedList actions', () => {
   it('keeps an article and blocks its publisher', async () => {
-    const item = feedItem('news-42', new Date().toISOString(), { id: 42, source: 'Wisevoter', title: 'Vodafone stake rises' })
+    const item = feedItem('news-42', new Date().toISOString(), {
+      id: 42,
+      source: 'Wisevoter',
+      title: 'Vodafone stake rises',
+    })
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if ((init?.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ items: [item], nextCursor: null }))
       return new Response(null, { status: url.includes('blocked') ? 201 : 204 })
@@ -49,10 +53,20 @@ function stubMedia(...matching: string[]) {
 describe('FeedList on touch screens', () => {
   it('hides Keep and Block behind a ⋯ menu, and tags kept items', async () => {
     stubMedia('(hover: none)')
-    const item = feedItem('news-42', new Date().toISOString(), { id: 42, source: 'Wisevoter', title: 'Vodafone stake rises' })
-    const kept = feedItem('news-43', new Date().toISOString(), { id: 43, source: 'Reuters', title: 'Kept story', kept: true })
+    const item = feedItem('news-42', new Date().toISOString(), {
+      id: 42,
+      source: 'Wisevoter',
+      title: 'Vodafone stake rises',
+    })
+    const kept = feedItem('news-43', new Date().toISOString(), {
+      id: 43,
+      source: 'Reuters',
+      title: 'Kept story',
+      kept: true,
+    })
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if ((init?.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ items: [item, kept], nextCursor: null }))
+      if ((init?.method ?? 'GET') === 'GET')
+        return new Response(JSON.stringify({ items: [item, kept], nextCursor: null }))
       return new Response(null, { status: url.includes('blocked') ? 201 : 204 })
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -138,11 +152,11 @@ describe('FeedList toolbar', () => {
     renderFeed()
 
     const toolbar = document.querySelector('.feed-filters') as HTMLElement
-    expect(within(toolbar).getAllByRole('combobox').map((s) => s.getAttribute('aria-label'))).toEqual([
-      'Market',
-      'Companies',
-      'Type',
-    ])
+    expect(
+      within(toolbar)
+        .getAllByRole('combobox')
+        .map((s) => s.getAttribute('aria-label')),
+    ).toEqual(['Market', 'Companies', 'Type'])
     expect(within(toolbar).getByRole('searchbox', { name: 'Search news' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Kept only')).not.toBeInTheDocument()
 
@@ -151,12 +165,15 @@ describe('FeedList toolbar', () => {
     fireEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
     const popover = document.getElementById(button.getAttribute('aria-controls')!)!
-    expect(within(popover).getAllByRole('checkbox').map((c) => c.closest('label')!.textContent!.trim())).toEqual([
-      'Show routine filings',
-      'Weaker matches',
-      'Kept only',
-    ])
-    expect(within(popover).getByLabelText('Kept only').closest('label')).toHaveAttribute('title', expect.stringMatching(/never removed/))
+    expect(
+      within(popover)
+        .getAllByRole('checkbox')
+        .map((c) => c.closest('label')!.textContent!.trim()),
+    ).toEqual(['Show routine filings', 'Weaker matches', 'Kept only'])
+    expect(within(popover).getByLabelText('Kept only').closest('label')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/never removed/),
+    )
   })
 
   it('counts the options that are on, and asks the server for them', async () => {

@@ -10,7 +10,9 @@ const MODES: { value: ProjectionMode; label: string; hint: string }[] = [
   },
 ]
 
-type NumberKey = { [K in keyof ProjectionSettings]: ProjectionSettings[K] extends number ? K : never }[keyof ProjectionSettings]
+type NumberKey = {
+  [K in keyof ProjectionSettings]: ProjectionSettings[K] extends number ? K : never
+}[keyof ProjectionSettings]
 
 /** How the Performance page projects the portfolio. Saved in this browser. */
 export function ProjectionSettingsForm() {
@@ -35,7 +37,12 @@ export function ProjectionSettingsForm() {
         <p>{MODES.find((m) => m.value === settings.mode)?.hint}</p>
         <div className="theme-toggle large" role="group" aria-label="Projection method">
           {MODES.map((m) => (
-            <button key={m.value} type="button" aria-pressed={settings.mode === m.value} onClick={() => update({ mode: m.value })}>
+            <button
+              key={m.value}
+              type="button"
+              aria-pressed={settings.mode === m.value}
+              onClick={() => update({ mode: m.value })}
+            >
               {m.label}
             </button>
           ))}

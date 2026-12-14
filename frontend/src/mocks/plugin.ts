@@ -51,7 +51,11 @@ function readScenario(req: IncomingMessage): Scenario {
     .split('; ')
     .find((c) => c.startsWith(`${COOKIE}=`))
     ?.slice(COOKIE.length + 1)
-  const flags = new Set(decodeURIComponent(raw ?? '').split(',').filter(Boolean))
+  const flags = new Set(
+    decodeURIComponent(raw ?? '')
+      .split(',')
+      .filter(Boolean),
+  )
   const data = (['empty', 'error', 'partial', 'down'] as const).find((d) => flags.has(d)) ?? 'normal'
   return { ...DEFAULT_SCENARIO, data, slow: flags.has('slow'), offline: flags.has('offline') }
 }
@@ -96,7 +100,8 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
   for await (const chunk of req) chunks.push(chunk as Buffer)
   const text = Buffer.concat(chunks).toString('utf8')
   if (!text) return undefined
-  if ((req.headers['content-type'] ?? '').includes('application/x-www-form-urlencoded')) return new URLSearchParams(text)
+  if ((req.headers['content-type'] ?? '').includes('application/x-www-form-urlencoded'))
+    return new URLSearchParams(text)
   try {
     return JSON.parse(text)
   } catch {
@@ -141,14 +146,17 @@ class LiveStream {
   }
 
   private schedule() {
-    this.timer = setTimeout(() => {
-      const item = liveItem(this.count++, new Date())
-      if (this.api.isTickerWorthy(item)) {
-        this.api.addLiveItem(item)
-        this.broadcast(item)
-      }
-      this.schedule()
-    }, 10_000 + Math.random() * 10_000)
+    this.timer = setTimeout(
+      () => {
+        const item = liveItem(this.count++, new Date())
+        if (this.api.isTickerWorthy(item)) {
+          this.api.addLiveItem(item)
+          this.broadcast(item)
+        }
+        this.schedule()
+      },
+      10_000 + Math.random() * 10_000,
+    )
   }
 
   private broadcast(item: FeedItem) {

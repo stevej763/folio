@@ -82,10 +82,10 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
   return (
     <form className="email-settings" onSubmit={submit}>
       <p className="setting-hint">
-        The daily update goes out on weekday mornings, except bank holidays: the portfolio’s value at the last
-        close, the change since the day before, how that compares with the FTSE 100, FTSE 250 and S&amp;P 500, and
-        the biggest movers. The round-ups add dividends, trades, the best and worst days and, for the week and month
-        ahead, the dividends expected from what you hold. All go out at the same time.
+        The daily update goes out on weekday mornings, except bank holidays: the portfolio’s value at the last close,
+        the change since the day before, how that compares with the FTSE 100, FTSE 250 and S&amp;P 500, and the biggest
+        movers. The round-ups add dividends, trades, the best and worst days and, for the week and month ahead, the
+        dividends expected from what you hold. All go out at the same time.
       </p>
       {!configured && (
         <p className="callout" role="note">
@@ -147,7 +147,12 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
         >
           {test.isPending ? 'Sending…' : 'Send test email'}
         </button>
-        <button type="button" className="button-quiet" disabled={preview.isPending} onClick={() => preview.mutate(kind)}>
+        <button
+          type="button"
+          className="button-quiet"
+          disabled={preview.isPending}
+          onClick={() => preview.mutate(kind)}
+        >
           {preview.isPending ? 'Loading…' : preview.data ? 'Refresh preview' : 'Preview'}
         </button>
         <select
@@ -220,8 +225,7 @@ function Preview({ email, onClose }: { email: EmailPreview; onClose: () => void 
       </dl>
       <iframe title="Email preview" className="email-frame" sandbox="" srcDoc={email.html} />
       <p className="setting-hint">
-        Built from the latest snapshot; a round-up previewed before its period ends covers it so far. Nothing was
-        sent.{' '}
+        Built from the latest snapshot; a round-up previewed before its period ends covers it so far. Nothing was sent.{' '}
         <button type="button" className="button-quiet" onClick={onClose}>
           Close preview
         </button>

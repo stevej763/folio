@@ -386,7 +386,9 @@
   height: 4px;
   margin-right: 6px;
   vertical-align: middle;
-  background: linear-gradient(var(--link), var(--link)) no-repeat 0 0 / var(--w, 0%) 100%, var(--border);
+  background:
+    linear-gradient(var(--link), var(--link)) no-repeat 0 0 / var(--w, 0%) 100%,
+    var(--border);
 }
 
 .holdings tbody tr:hover {

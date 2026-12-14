@@ -27,7 +27,9 @@ function fakeServer() {
     document.cookie = `XSRF-TOKEN=${TOKEN}; path=/`
     if (url === '/api/auth/me') {
       return state.signedIn
-        ? new Response(JSON.stringify({ username: 'stevej', passwordChangeRequired: !state.passwordSet }), { status: 200 })
+        ? new Response(JSON.stringify({ username: 'stevej', passwordChangeRequired: !state.passwordSet }), {
+            status: 200,
+          })
         : new Response(null, { status: 401 })
     }
     if (url === '/api/auth/login' && method === 'POST') {

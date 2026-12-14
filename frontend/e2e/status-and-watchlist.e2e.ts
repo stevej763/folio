@@ -18,7 +18,9 @@ test('watchlist shows both markets and saves an edit', async ({ page }) => {
   const vod = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'VOD.L' }) })
   await expect(vod).toContainText('London')
   await expect(vod).toContainText('98.40p')
-  await expect(page.getByRole('row').filter({ has: page.getByRole('link', { name: 'AAPL' }) })).toContainText('Watching')
+  await expect(page.getByRole('row').filter({ has: page.getByRole('link', { name: 'AAPL' }) })).toContainText(
+    'Watching',
+  )
 
   await vod.getByRole('button', { name: 'Edit' }).click()
   await vod.getByRole('spinbutton').first().fill('1500')

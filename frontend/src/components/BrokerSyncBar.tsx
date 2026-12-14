@@ -25,7 +25,10 @@ export function BrokerSyncBar({ variant = 'inline' }: Props) {
           'Syncing…'
         ) : synced ? (
           <>
-            synced <time dateTime={synced} title={formatLondonTime(synced)}>{timeAgo(synced)} ago</time>
+            synced{' '}
+            <time dateTime={synced} title={formatLondonTime(synced)}>
+              {timeAgo(synced)} ago
+            </time>
           </>
         ) : (
           'not synced yet'

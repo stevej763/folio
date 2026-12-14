@@ -70,10 +70,18 @@ function Broker() {
                   <th scope="col">Account</th>
                   <th scope="col">State</th>
                   <th scope="col">Last synced</th>
-                  <th scope="col" className="num">Positions</th>
-                  <th scope="col" className="num">Invested</th>
-                  <th scope="col" className="num">Cash</th>
-                  <th scope="col" className="num">Total</th>
+                  <th scope="col" className="num">
+                    Positions
+                  </th>
+                  <th scope="col" className="num">
+                    Invested
+                  </th>
+                  <th scope="col" className="num">
+                    Cash
+                  </th>
+                  <th scope="col" className="num">
+                    Total
+                  </th>
                   <th scope="col">History</th>
                   <th scope="col">Error</th>
                 </tr>
@@ -86,7 +94,13 @@ function Broker() {
                     a.dividends.lastError && `Dividends: ${a.dividends.lastError}`,
                     a.transactions.lastError && `Deposits: ${a.transactions.lastError}`,
                   ].filter(Boolean)
-                  const state = data.running ? 'Syncing' : errors.length > 0 ? 'Errors' : a.lastSyncedAt ? 'OK' : 'Waiting'
+                  const state = data.running
+                    ? 'Syncing'
+                    : errors.length > 0
+                      ? 'Errors'
+                      : a.lastSyncedAt
+                        ? 'OK'
+                        : 'Waiting'
                   const f = a.figures
                   return (
                     <tr key={a.account}>
@@ -105,10 +119,18 @@ function Broker() {
                           'never'
                         )}
                       </td>
-                      <td className="num" data-label="Positions">{a.positions}</td>
-                      <td className="num" data-label="Invested">{f ? formatMoney(f.investedValue, f.currency) : '–'}</td>
-                      <td className="num" data-label="Cash">{f ? formatMoney(f.cashAvailable, f.currency) : '–'}</td>
-                      <td className="num" data-label="Total">{f ? formatMoney(f.totalValue, f.currency) : '–'}</td>
+                      <td className="num" data-label="Positions">
+                        {a.positions}
+                      </td>
+                      <td className="num" data-label="Invested">
+                        {f ? formatMoney(f.investedValue, f.currency) : '–'}
+                      </td>
+                      <td className="num" data-label="Cash">
+                        {f ? formatMoney(f.cashAvailable, f.currency) : '–'}
+                      </td>
+                      <td className="num" data-label="Total">
+                        {f ? formatMoney(f.totalValue, f.currency) : '–'}
+                      </td>
                       <td className="muted cell-wide" data-label="History">
                         {a.orders.count} orders, {a.dividends.count} dividends
                         {`, ${a.transactions.count} cash movements`}
@@ -272,73 +294,87 @@ function Providers() {
         Sources
       </h2>
       <div className="table-wrap">
-      <table className="providers data-table">
-        <thead>
-          <tr className="group-row">
-            <th colSpan={4} />
-            <th colSpan={7} className="group-start label">
-              Counts from the last run
-            </th>
-            <th />
-          </tr>
-          <tr>
-            <th scope="col">Source</th>
-            <th scope="col">Type</th>
-            <th scope="col">State</th>
-            <th scope="col">Last run</th>
-            <th scope="col" className="num group-start">Companies</th>
-            <th scope="col" className="num">Fetched</th>
-            <th scope="col" className="num">New</th>
-            <th scope="col" className="num">Duplicates</th>
-            <th scope="col" className="num">Not relevant</th>
-            <th scope="col" className="num">Blocked</th>
-            <th scope="col" className="num">Failed</th>
-            <th scope="col">
-              <span className="visually-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {status.data.providers.map((p) => {
-            const r = p.lastRun
-            const { key, label: state } = providerState(p)
-            return (
-              <tr key={p.name} data-state={key}>
-                <td className="source-name">{p.name}</td>
-                <td className="muted cell-kind">{KIND_LABEL[p.kind]}</td>
-                <td className="cell-state">
-                  <span className="state-pill" data-state={key}>
-                    {state}
-                  </span>
-                </td>
-                <td className="num muted cell-last-run" data-label="Last run">
-                  {r ? (
-                    <time dateTime={r.finishedAt} title={formatLondonTime(r.finishedAt)}>
-                      {timeAgo(r.finishedAt)} ago
-                    </time>
-                  ) : (
-                    '–'
-                  )}
-                </td>
-                <Count label="Companies" value={r?.targets} first />
-                <Count label="Fetched" value={r?.fetched} />
-                <Count label="New" value={r?.created} highlight />
-                <Count label="Duplicates" value={r?.duplicates} />
-                <Count label="Not relevant" value={r?.irrelevant} />
-                <Count label="Blocked" value={r?.blocked} />
-                <td className={`num${r && r.failures > 0 ? ' down' : ' count'}`} data-label="Failed">
-                  {r?.failures ?? '–'}
-                </td>
-                <td className="cell-run">
-                  <button type="button" disabled={!p.enabled || run.isPending} onClick={() => run.mutate(p.name)}>
-                    Run now
-                  </button>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+        <table className="providers data-table">
+          <thead>
+            <tr className="group-row">
+              <th colSpan={4} />
+              <th colSpan={7} className="group-start label">
+                Counts from the last run
+              </th>
+              <th />
+            </tr>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col">Type</th>
+              <th scope="col">State</th>
+              <th scope="col">Last run</th>
+              <th scope="col" className="num group-start">
+                Companies
+              </th>
+              <th scope="col" className="num">
+                Fetched
+              </th>
+              <th scope="col" className="num">
+                New
+              </th>
+              <th scope="col" className="num">
+                Duplicates
+              </th>
+              <th scope="col" className="num">
+                Not relevant
+              </th>
+              <th scope="col" className="num">
+                Blocked
+              </th>
+              <th scope="col" className="num">
+                Failed
+              </th>
+              <th scope="col">
+                <span className="visually-hidden">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {status.data.providers.map((p) => {
+              const r = p.lastRun
+              const { key, label: state } = providerState(p)
+              return (
+                <tr key={p.name} data-state={key}>
+                  <td className="source-name">{p.name}</td>
+                  <td className="muted cell-kind">{KIND_LABEL[p.kind]}</td>
+                  <td className="cell-state">
+                    <span className="state-pill" data-state={key}>
+                      {state}
+                    </span>
+                  </td>
+                  <td className="num muted cell-last-run" data-label="Last run">
+                    {r ? (
+                      <time dateTime={r.finishedAt} title={formatLondonTime(r.finishedAt)}>
+                        {timeAgo(r.finishedAt)} ago
+                      </time>
+                    ) : (
+                      '–'
+                    )}
+                  </td>
+                  <Count label="Companies" value={r?.targets} first />
+                  <Count label="Fetched" value={r?.fetched} />
+                  <Count label="New" value={r?.created} highlight />
+                  <Count label="Duplicates" value={r?.duplicates} />
+                  <Count label="Not relevant" value={r?.irrelevant} />
+                  <Count label="Blocked" value={r?.blocked} />
+                  <td className={`num${r && r.failures > 0 ? ' down' : ' count'}`} data-label="Failed">
+                    {r?.failures ?? '–'}
+                  </td>
+                  <td className="cell-run">
+                    <button type="button" disabled={!p.enabled || run.isPending} onClick={() => run.mutate(p.name)}>
+                      Run now
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
       </div>
       <p className="panel-note">Runs since the app last started. “Run now” also lifts a rate-limit pause.</p>
     </section>
@@ -387,8 +423,12 @@ function Problems() {
                   <th scope="col">Source</th>
                   <th scope="col">Company</th>
                   <th scope="col">Error</th>
-                  <th scope="col" className="num">Last tried</th>
-                  <th scope="col" className="num">Last worked</th>
+                  <th scope="col" className="num">
+                    Last tried
+                  </th>
+                  <th scope="col" className="num">
+                    Last worked
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -507,8 +547,11 @@ function SnapshotNote() {
   const skipped = data.lastRun?.skipped ?? []
   return (
     <p className="panel-note">
-      Portfolio history: {data.days === 0 ? 'no snapshots yet' : `${data.days} day${data.days === 1 ? '' : 's'}, latest ${formatDate(data.latest!)}`}.
-      A snapshot is saved each night just after midnight.
+      Portfolio history:{' '}
+      {data.days === 0
+        ? 'no snapshots yet'
+        : `${data.days} day${data.days === 1 ? '' : 's'}, latest ${formatDate(data.latest!)}`}
+      . A snapshot is saved each night just after midnight.
       {skipped.length > 0 && <span className="state-error"> Last run skipped {skipped.join('; ')}.</span>}
     </p>
   )

@@ -3,7 +3,15 @@ import { CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Toolti
 import { usePortfolioHistory, useTakeSnapshot } from '../api/hooks'
 import type { HistoryPoint } from '../api/types'
 import { changeClass, formatDate, formatMoney, formatPercent } from '../lib/format'
-import { formatCompactGbp, formatDay, inRange, londonToday, RANGES, rangeStats, type HistoryRange } from '../lib/history'
+import {
+  formatCompactGbp,
+  formatDay,
+  inRange,
+  londonToday,
+  RANGES,
+  rangeStats,
+  type HistoryRange,
+} from '../lib/history'
 import { signed } from '../lib/summary'
 
 /** What the portfolio was worth each night, against what had been paid in. */
@@ -52,19 +60,23 @@ export function ValueHistory() {
               {stats.growth !== null && (
                 <div className="summary-figure">
                   <dt title="The change in value less what was paid in over the same days">Growth excl. deposits</dt>
-                  <dd className={`num ${changeClass(stats.growth)}`}>{signed(formatMoney(stats.growth, 'GBP'), stats.growth)}</dd>
+                  <dd className={`num ${changeClass(stats.growth)}`}>
+                    {signed(formatMoney(stats.growth, 'GBP'), stats.growth)}
+                  </dd>
                 </div>
               )}
               <div className="summary-figure">
                 <dt>High</dt>
                 <dd className="num">
-                  {formatMoney(stats.high.value, 'GBP')} <span className="summary-percent">{formatDay(stats.high.date)}</span>
+                  {formatMoney(stats.high.value, 'GBP')}{' '}
+                  <span className="summary-percent">{formatDay(stats.high.date)}</span>
                 </dd>
               </div>
               <div className="summary-figure">
                 <dt>Low</dt>
                 <dd className="num">
-                  {formatMoney(stats.low.value, 'GBP')} <span className="summary-percent">{formatDay(stats.low.date)}</span>
+                  {formatMoney(stats.low.value, 'GBP')}{' '}
+                  <span className="summary-percent">{formatDay(stats.low.date)}</span>
                 </dd>
               </div>
             </dl>
@@ -125,7 +137,10 @@ function HistoryChart({ points }: { points: HistoryPoint[] }) {
             domain={['auto', 'auto']}
           />
           <Tooltip content={<HistoryTooltip />} cursor={{ stroke: 'var(--border-strong)' }} />
-          <Legend wrapperStyle={{ fontSize: 12, color: 'var(--text)' }} itemSorter={(item) => (item.dataKey === 'value' ? 0 : 1)} />
+          <Legend
+            wrapperStyle={{ fontSize: 12, color: 'var(--text)' }}
+            itemSorter={(item) => (item.dataKey === 'value' ? 0 : 1)}
+          />
           <Line
             name="Value"
             dataKey="value"
@@ -169,11 +184,17 @@ function HistoryTooltip({ active, payload }: TooltipProps) {
     <div className="chart-tooltip">
       <div className="chart-tooltip-title">{formatDate(p.date)}</div>
       <dl>
-        <dt><span className="swatch swatch-value" />Value</dt>
+        <dt>
+          <span className="swatch swatch-value" />
+          Value
+        </dt>
         <dd className="num">{formatMoney(p.value, 'GBP')}</dd>
         {p.netContributed !== null && (
           <>
-            <dt><span className="swatch swatch-paid" />Paid in</dt>
+            <dt>
+              <span className="swatch swatch-paid" />
+              Paid in
+            </dt>
             <dd className="num">{formatMoney(p.netContributed, 'GBP')}</dd>
           </>
         )}
@@ -194,10 +215,18 @@ function HistoryTable({ points }: { points: HistoryPoint[] }) {
           <thead>
             <tr>
               <th scope="col">Date</th>
-              <th scope="col" className="num">Value</th>
-              <th scope="col" className="num">Invested</th>
-              <th scope="col" className="num">Cash</th>
-              <th scope="col" className="num">Paid in</th>
+              <th scope="col" className="num">
+                Value
+              </th>
+              <th scope="col" className="num">
+                Invested
+              </th>
+              <th scope="col" className="num">
+                Cash
+              </th>
+              <th scope="col" className="num">
+                Paid in
+              </th>
             </tr>
           </thead>
           <tbody>

@@ -3,8 +3,16 @@ import type { BrokerAccountStatus, EmailSettings, IngestStatus, ProviderInfo, Tr
 import { emailState, providerState, summariseHealth } from './health'
 
 const run = (failures: number) => ({
-  provider: 'p', startedAt: '2026-12-14T08:00:00Z', finishedAt: '2026-12-14T08:01:00Z',
-  targets: 1, fetched: 1, created: 0, duplicates: 0, irrelevant: 0, blocked: 0, failures,
+  provider: 'p',
+  startedAt: '2026-12-14T08:00:00Z',
+  finishedAt: '2026-12-14T08:01:00Z',
+  targets: 1,
+  fetched: 1,
+  created: 0,
+  duplicates: 0,
+  irrelevant: 0,
+  blocked: 0,
+  failures,
 })
 
 function provider(name: string, overrides: Partial<ProviderInfo> = {}): ProviderInfo {
@@ -18,8 +26,15 @@ function ingest(...providers: ProviderInfo[]): IngestStatus {
 function account(lastError: string | null = null): BrokerAccountStatus {
   const history = { lastSyncedAt: null, lastError: null, count: 0 }
   return {
-    account: 'ISA', lastSyncedAt: '2026-12-14T08:00:00Z', lastAttemptAt: '2026-12-14T08:00:00Z', lastError,
-    positions: 1, figures: null, orders: history, dividends: history, transactions: history,
+    account: 'ISA',
+    lastSyncedAt: '2026-12-14T08:00:00Z',
+    lastAttemptAt: '2026-12-14T08:00:00Z',
+    lastError,
+    positions: 1,
+    figures: null,
+    orders: history,
+    dividends: history,
+    transactions: history,
   }
 }
 
@@ -76,8 +91,16 @@ describe('summariseHealth', () => {
 
 function email(overrides: Partial<EmailSettings> = {}): EmailSettings {
   return {
-    enabled: true, recipient: 'me@example.com', sendTime: '07:30', mailConfigured: true, from: 'folio@example.com',
-    lastSentOn: '2026-12-11', lastAttemptAt: null, lastError: null, roundups: [], ...overrides,
+    enabled: true,
+    recipient: 'me@example.com',
+    sendTime: '07:30',
+    mailConfigured: true,
+    from: 'folio@example.com',
+    lastSentOn: '2026-12-11',
+    lastAttemptAt: null,
+    lastError: null,
+    roundups: [],
+    ...overrides,
   }
 }
 

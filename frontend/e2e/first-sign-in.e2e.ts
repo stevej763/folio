@@ -5,7 +5,9 @@ import { E2E_DEFAULT_PASSWORD, E2E_PASSWORD, E2E_USERNAME } from './stack'
  * First start: no permanent password is stored. The .env credentials only get past the login screen,
  * to set one. Saves the signed-in session for the other tests.
  */
-test('first sign-in: wrong details are refused, default details lead to setting the permanent password', async ({ page }) => {
+test('first sign-in: wrong details are refused, default details lead to setting the permanent password', async ({
+  page,
+}) => {
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
 

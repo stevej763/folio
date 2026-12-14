@@ -73,7 +73,8 @@ export function AddCompanyForm() {
             {search.data?.map((r) => (
               <li key={r.symbol}>
                 <button type="button" onClick={() => choose(r)}>
-                  <strong>{r.symbol}</strong> {r.name} <span className="muted">{r.market === 'UK' ? 'London' : 'US'}</span>
+                  <strong>{r.symbol}</strong> {r.name}{' '}
+                  <span className="muted">{r.market === 'UK' ? 'London' : 'US'}</span>
                 </button>
               </li>
             ))}
@@ -91,24 +92,40 @@ export function AddCompanyForm() {
           </p>
           <div className="segmented" role="radiogroup" aria-label="Status">
             <label>
-              <input type="radio" name="status" checked={status === 'WATCHING'} onChange={() => setStatus('WATCHING')} />{' '}
+              <input
+                type="radio"
+                name="status"
+                checked={status === 'WATCHING'}
+                onChange={() => setStatus('WATCHING')}
+              />{' '}
               Watching
             </label>
             <label>
-              <input type="radio" name="status" checked={status === 'OWNED'} onChange={() => setStatus('OWNED')} /> I own
-              this
+              <input type="radio" name="status" checked={status === 'OWNED'} onChange={() => setStatus('OWNED')} /> I
+              own this
             </label>
           </div>
           {status === 'OWNED' && (
             <div className="holding-fields">
               <label className="field">
-                Shares <input type="number" min="0" step="any" value={shares} onChange={(e) => setShares(e.target.value)} />
+                Shares{' '}
+                <input type="number" min="0" step="any" value={shares} onChange={(e) => setShares(e.target.value)} />
               </label>
               <label className="field">
                 Average price paid{' '}
-                <input type="number" min="0" step="any" value={costBasis} onChange={(e) => setCostBasis(e.target.value)} />
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={costBasis}
+                  onChange={(e) => setCostBasis(e.target.value)}
+                />
               </label>
-              <select value={costCurrency} onChange={(e) => setCostCurrency(e.target.value)} aria-label="Price currency">
+              <select
+                value={costCurrency}
+                onChange={(e) => setCostCurrency(e.target.value)}
+                aria-label="Price currency"
+              >
                 {COST_CURRENCIES[selected.market].map((c) => (
                   <option key={c} value={c}>
                     {currencyLabel(c)}

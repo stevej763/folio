@@ -42,30 +42,54 @@ export function HoldingsTable() {
             <thead>
               <tr>
                 <th scope="col">Company</th>
-                <th scope="col" className="num">Shares</th>
-                <th scope="col" className="num">Price</th>
-                <th scope="col" className="num">Today</th>
-                <th scope="col" className="num">Value (£)</th>
+                <th scope="col" className="num">
+                  Shares
+                </th>
+                <th scope="col" className="num">
+                  Price
+                </th>
+                <th scope="col" className="num">
+                  Today
+                </th>
+                <th scope="col" className="num">
+                  Value (£)
+                </th>
                 <th scope="col">Weight</th>
-                <th scope="col" className="num">Gain (£)</th>
-                <th scope="col" className="num">Gain %</th>
+                <th scope="col" className="num">
+                  Gain (£)
+                </th>
+                <th scope="col" className="num">
+                  Gain %
+                </th>
               </tr>
             </thead>
             <tbody>
               {[0, 1, 2].map((row) => (
                 <tr key={row}>
                   <td className="cell-company">
-                    <span className="skeleton skeleton-short" />
-                    {' '}
-                    <span className="skeleton skeleton-long" />
+                    <span className="skeleton skeleton-short" /> <span className="skeleton skeleton-long" />
                   </td>
-                  <td className="num" data-label="Shares"><span className="skeleton skeleton-short" /></td>
-                  <td className="num" data-label="Price"><span className="skeleton skeleton-medium" /></td>
-                  <td className="num" data-label="Today"><span className="skeleton skeleton-short" /></td>
-                  <td className="num" data-label="Value (£)"><span className="skeleton skeleton-medium" /></td>
-                  <td className="cell-weight" data-label="Weight"><span className="skeleton skeleton-short" /></td>
-                  <td className="num" data-label="Gain (£)"><span className="skeleton skeleton-medium" /></td>
-                  <td className="num" data-label="Gain %"><span className="skeleton skeleton-short" /></td>
+                  <td className="num" data-label="Shares">
+                    <span className="skeleton skeleton-short" />
+                  </td>
+                  <td className="num" data-label="Price">
+                    <span className="skeleton skeleton-medium" />
+                  </td>
+                  <td className="num" data-label="Today">
+                    <span className="skeleton skeleton-short" />
+                  </td>
+                  <td className="num" data-label="Value (£)">
+                    <span className="skeleton skeleton-medium" />
+                  </td>
+                  <td className="cell-weight" data-label="Weight">
+                    <span className="skeleton skeleton-short" />
+                  </td>
+                  <td className="num" data-label="Gain (£)">
+                    <span className="skeleton skeleton-medium" />
+                  </td>
+                  <td className="num" data-label="Gain %">
+                    <span className="skeleton skeleton-short" />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -118,13 +142,25 @@ export function HoldingsTable() {
             <thead>
               <tr>
                 <th scope="col">Company</th>
-                <th scope="col" className="num">Shares</th>
-                <th scope="col" className="num">Price</th>
-                <th scope="col" className="num">Today</th>
-                <th scope="col" className="num">Value (£)</th>
+                <th scope="col" className="num">
+                  Shares
+                </th>
+                <th scope="col" className="num">
+                  Price
+                </th>
+                <th scope="col" className="num">
+                  Today
+                </th>
+                <th scope="col" className="num">
+                  Value (£)
+                </th>
                 <th scope="col">Weight</th>
-                <th scope="col" className="num">Gain (£)</th>
-                <th scope="col" className="num">Gain %</th>
+                <th scope="col" className="num">
+                  Gain (£)
+                </th>
+                <th scope="col" className="num">
+                  Gain %
+                </th>
               </tr>
             </thead>
             {groups.map((g) => (
@@ -180,8 +216,12 @@ function HoldingRow({ h, portfolioGbp }: { h: Holding; portfolioGbp: number }) {
         </Link>{' '}
         <span className="company-name muted">{h.name}</span>
       </td>
-      <td className="num" data-label="Shares">{h.shares.toLocaleString('en-GB')}</td>
-      <td className="num" data-label="Price">{formatPrice(h.price, h.priceCurrency)}</td>
+      <td className="num" data-label="Shares">
+        {h.shares.toLocaleString('en-GB')}
+      </td>
+      <td className="num" data-label="Price">
+        {formatPrice(h.price, h.priceCurrency)}
+      </td>
       <td className={`num ${changeClass(h.dayChangePercent)}`} data-label="Today">
         {formatPercent(h.dayChangePercent)}
       </td>
@@ -203,7 +243,9 @@ function HoldingRow({ h, portfolioGbp }: { h: Holding; portfolioGbp: number }) {
 function TotalCells({ total, portfolioGbp }: { total: Subtotal; portfolioGbp: number }) {
   return (
     <>
-      <td className="num" data-label="Value (£)">{formatMoney(total.valueGbp, 'GBP')}</td>
+      <td className="num" data-label="Value (£)">
+        {formatMoney(total.valueGbp, 'GBP')}
+      </td>
       <WeightCell value={weight(total.valueGbp, portfolioGbp)} />
       <td className={`num ${changeClass(total.gainGbp)}`} data-label="Gain (£)">
         {signed(formatMoney(total.gainGbp, 'GBP'), total.gainGbp)}

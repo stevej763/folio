@@ -7,13 +7,28 @@ import { HealthPill } from './HealthPill'
 
 const broker: Trading212Status = { configured: false, running: false, accounts: [], unmapped: [] }
 const run = (failures: number) => ({
-  provider: 'p', startedAt: '2026-12-14T08:00:00Z', finishedAt: '2026-12-14T08:01:00Z',
-  targets: 1, fetched: 1, created: 0, duplicates: 0, irrelevant: 0, blocked: 0, failures,
+  provider: 'p',
+  startedAt: '2026-12-14T08:00:00Z',
+  finishedAt: '2026-12-14T08:01:00Z',
+  targets: 1,
+  fetched: 1,
+  created: 0,
+  duplicates: 0,
+  irrelevant: 0,
+  blocked: 0,
+  failures,
 })
 
 const email: EmailSettings = {
-  enabled: true, recipient: 'me@example.com', sendTime: '07:30', mailConfigured: true, from: 'folio@example.com',
-  lastSentOn: '2026-12-11', lastAttemptAt: '2026-12-14T07:30:00Z', lastError: null, roundups: [],
+  enabled: true,
+  recipient: 'me@example.com',
+  sendTime: '07:30',
+  mailConfigured: true,
+  from: 'folio@example.com',
+  lastSentOn: '2026-12-11',
+  lastAttemptAt: '2026-12-14T07:30:00Z',
+  lastError: null,
+  roundups: [],
 }
 
 function serve(ingest: IngestStatus | null, emailSettings: EmailSettings = email) {
@@ -41,7 +56,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('HealthPill', () => {
   it('reads "Status" when every source is fine, and marks the Status page as current', async () => {
-    serve({ providers: [{ name: 'a', kind: 'FILINGS', enabled: true, pausedUntil: null, lastRun: run(0) }], cursors: [] })
+    serve({
+      providers: [{ name: 'a', kind: 'FILINGS', enabled: true, pausedUntil: null, lastRun: run(0) }],
+      cursors: [],
+    })
     renderPill('/status')
     const link = await screen.findByRole('link', { name: 'Status' })
     await vi.waitFor(() => expect(link).toHaveAttribute('data-level', 'ok'))

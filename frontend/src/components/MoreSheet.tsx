@@ -206,7 +206,13 @@ function useDragToDismiss(ref: RefObject<HTMLDialogElement | null>): DragHandler
 function HealthBadge() {
   const { level, count } = useSourceHealth()
   const text =
-    count > 0 ? `${count} need${count === 1 ? 's' : ''} attention` : level === 'error' ? 'Unavailable' : level === 'ok' ? 'All OK' : 'Checking…'
+    count > 0
+      ? `${count} need${count === 1 ? 's' : ''} attention`
+      : level === 'error'
+        ? 'Unavailable'
+        : level === 'ok'
+          ? 'All OK'
+          : 'Checking…'
   return (
     <span className="sheet-health" data-level={level}>
       <span className="sheet-health-dot" aria-hidden="true" />

@@ -27,7 +27,11 @@ export function NewsTicker({ items, connected }: Props) {
       <div className="news-ticker-viewport">
         <ul className="news-ticker-track">
           {[...items, ...items].map((item, i) => (
-            <li key={`${item.key}-${i}`} className={`ticker-item ${item.kind.toLowerCase()}`} aria-hidden={i >= items.length}>
+            <li
+              key={`${item.key}-${i}`}
+              className={`ticker-item ${item.kind.toLowerCase()}`}
+              aria-hidden={i >= items.length}
+            >
               {item.companies.slice(0, 2).map((c) => (
                 <span key={c.symbol} className="ticker-symbol">
                   {c.symbol}

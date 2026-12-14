@@ -152,10 +152,14 @@ function buildRoundupPreview(now: Date, email: EmailSettings, kind: RoundupKind)
           ['Paid in', '', '£500.00'],
           ['Bought Games Workshop', 'Thu', '£250.00'],
         ]) +
-        table(`Dividends expected ${kind === 'WEEKLY' ? 'next week' : 'next month'}`, 'about £61.30, going by last year’s payments', [
-          ['Unilever', 'around Fri', '£38.90'],
-          ['National Grid', 'around Tue', '£22.40'],
-        ])
+        table(
+          `Dividends expected ${kind === 'WEEKLY' ? 'next week' : 'next month'}`,
+          'about £61.30, going by last year’s payments',
+          [
+            ['Unilever', 'around Fri', '£38.90'],
+            ['National Grid', 'around Tue', '£22.40'],
+          ],
+        )
   const html =
     `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c1917">` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px">` +
@@ -232,7 +236,10 @@ function buildEmailPreview(now: Date, email: EmailSettings): EmailPreview {
         ['Games Workshop <span style="color:#6b7280">GAW.L</span>', '+1.85%', green, '+£41.22'],
       ]),
     ) +
-    table('Top fallers', rows([['Lloyds Banking Group <span style="color:#6b7280">LLOY.L</span>', '−1.40%', red, '−£18.75']])) +
+    table(
+      'Top fallers',
+      rows([['Lloyds Banking Group <span style="color:#6b7280">LLOY.L</span>', '−1.40%', red, '−£18.75']]),
+    ) +
     '</table></body></html>'
   return { subject: `Daily Portfolio Update for ${day}`, from: email.from, to: email.recipient, html, text: '' }
 }
@@ -334,7 +341,8 @@ export class MockApi {
       if (change.currentPassword !== (this.password ?? MOCK_DEFAULT_PASSWORD)) {
         return problem(400, 'Current password is wrong.')
       }
-      if ((change.newPassword ?? '').length < 10) return problem(400, 'The new password must be at least 10 characters.')
+      if ((change.newPassword ?? '').length < 10)
+        return problem(400, 'The new password must be at least 10 characters.')
       this.password = change.newPassword
       return json(me())
     }
@@ -405,7 +413,8 @@ export class MockApi {
       const company = findCompany(decodeURIComponent(m[1]))
       if (!company) return problem(404, `Unknown company: ${decodeURIComponent(m[1])}`)
       const { assetType } = body as { assetType: Company['assetType'] }
-      if (assetType !== 'STOCK' && assetType !== 'ETF' && assetType !== 'FUND') return problem(400, 'Invalid asset type')
+      if (assetType !== 'STOCK' && assetType !== 'ETF' && assetType !== 'FUND')
+        return problem(400, 'Invalid asset type')
       company.assetType = assetType
       return json(company)
     }
@@ -449,11 +458,20 @@ export class MockApi {
       return json(empty ? [] : buildHistory(this.now).filter((p) => !from || p.date >= from))
     }
     if (route === 'GET /api/portfolio/contributions') {
-      return json(empty ? { netContributed: 0, averageMonthly: null, firstDeposit: null, movements: [] } : buildContributions(this.now))
+      return json(
+        empty
+          ? { netContributed: 0, averageMonthly: null, firstDeposit: null, movements: [] }
+          : buildContributions(this.now),
+      )
     }
     if (route === 'GET /api/portfolio/history/status') return json(buildSnapshotStatus(this.now, empty))
     if (route === 'POST /api/portfolio/history/snapshot') {
-      return json({ asOf: new Date().toISOString().slice(0, 10), at: new Date().toISOString(), saved: ['ISA'], skipped: [] })
+      return json({
+        asOf: new Date().toISOString().slice(0, 10),
+        at: new Date().toISOString(),
+        saved: ['ISA'],
+        skipped: [],
+      })
     }
 
     if (route === 'GET /api/admin/ingest/status') return json({ providers: this.providers, cursors: this.cursors })
@@ -519,7 +537,10 @@ export class MockApi {
       item.source === 'TRADING212' &&
       (input.status !== item.status || input.shares !== item.shares || input.costBasis !== item.costBasis)
     ) {
-      return problem(409, `${item.company.symbol} is synced from Trading 212: its status, shares and cost can't be edited here`)
+      return problem(
+        409,
+        `${item.company.symbol} is synced from Trading 212: its status, shares and cost can't be edited here`,
+      )
     }
     Object.assign(item, input)
     return json(item)
@@ -544,7 +565,11 @@ export class MockApi {
             lastError: null,
             count: empty ? 0 : this.brokerDividends().length,
           },
-          transactions: { lastSyncedAt: this.brokerSyncedAt, lastError: null, count: empty ? 0 : buildMovements(this.now).length },
+          transactions: {
+            lastSyncedAt: this.brokerSyncedAt,
+            lastError: null,
+            count: empty ? 0 : buildMovements(this.now).length,
+          },
           figures: {
             currency: 'GBP',
             totalValue: empty ? 0 : 38_516.17,
@@ -571,24 +596,52 @@ export class MockApi {
         const pence = w.costBasisCurrency === 'GBX'
         const value = w.shares! * w.costBasis! * (pence ? 0.01 : w.costBasisCurrency === 'USD' ? 0.79 : 1)
         return {
-          account: 'ISA', symbol: w.company.symbol, name: w.company.name, ticker: t212Ticker(w.company.symbol),
-          side: 'BUY', orderType: 'MARKET', quantity: w.shares!, price: w.costBasis, priceCurrency: w.costBasisCurrency,
-          filledAt: w.addedAt, netValue: Math.round(value * 100) / 100, walletCurrency: 'GBP', realisedProfitLoss: null,
+          account: 'ISA',
+          symbol: w.company.symbol,
+          name: w.company.name,
+          ticker: t212Ticker(w.company.symbol),
+          side: 'BUY',
+          orderType: 'MARKET',
+          quantity: w.shares!,
+          price: w.costBasis,
+          priceCurrency: w.costBasisCurrency,
+          filledAt: w.addedAt,
+          netValue: Math.round(value * 100) / 100,
+          walletCurrency: 'GBP',
+          realisedProfitLoss: null,
           fees: w.company.market === 'UK' ? Math.round(value * 0.5) / 100 : null,
         }
       })
     orders.push({
-      account: 'ISA', symbol: 'LLOY.L', name: 'Lloyds Banking Group plc', ticker: 'LLOYl_EQ', side: 'SELL',
-      orderType: 'LIMIT', quantity: 3000, price: 58.1, priceCurrency: 'GBX', filledAt: iso(londonAt(this.now, 90, 10, 2)),
-      netValue: 1743, walletCurrency: 'GBP', realisedProfitLoss: 171, fees: null,
+      account: 'ISA',
+      symbol: 'LLOY.L',
+      name: 'Lloyds Banking Group plc',
+      ticker: 'LLOYl_EQ',
+      side: 'SELL',
+      orderType: 'LIMIT',
+      quantity: 3000,
+      price: 58.1,
+      priceCurrency: 'GBX',
+      filledAt: iso(londonAt(this.now, 90, 10, 2)),
+      netValue: 1743,
+      walletCurrency: 'GBP',
+      realisedProfitLoss: 171,
+      fees: null,
     })
     return orders.sort((a, b) => b.filledAt.localeCompare(a.filledAt))
   }
 
   private brokerDividends(): BrokerDividend[] {
     const paid = (symbol: string, name: string, daysAgo: number, perShare: number, shares: number): BrokerDividend => ({
-      account: 'ISA', symbol, name, ticker: t212Ticker(symbol), amount: Math.round(perShare * shares) / 100,
-      currency: 'GBP', grossPerShare: perShare, tickerCurrency: 'GBX', quantity: shares,
+      account: 'ISA',
+      symbol,
+      name,
+      ticker: t212Ticker(symbol),
+      amount: Math.round(perShare * shares) / 100,
+      currency: 'GBP',
+      grossPerShare: perShare,
+      tickerCurrency: 'GBX',
+      quantity: shares,
       paidOn: iso(londonAt(this.now, daysAgo, 9, 0)),
     })
     return [
@@ -661,9 +714,22 @@ export class MockApi {
       // Cost per share in pounds and in the listing currency.
       const basis = w.costBasis
       const costGbpPerShare =
-        basis === null ? null : w.costBasisCurrency === 'GBX' ? basis / 100 : w.costBasisCurrency === 'USD' ? basis / GBP_USD : basis
+        basis === null
+          ? null
+          : w.costBasisCurrency === 'GBX'
+            ? basis / 100
+            : w.costBasisCurrency === 'USD'
+              ? basis / GBP_USD
+              : basis
       const costGbp = costGbpPerShare === null ? null : round(shares * costGbpPerShare)
-      const cost = costGbp === null ? null : uk ? costGbp : w.costBasisCurrency === 'USD' ? round(shares * basis!) : round(costGbp * GBP_USD)
+      const cost =
+        costGbp === null
+          ? null
+          : uk
+            ? costGbp
+            : w.costBasisCurrency === 'USD'
+              ? round(shares * basis!)
+              : round(costGbp * GBP_USD)
       const valueGbp = value === null ? null : uk ? value : round(value / GBP_USD)
       const gain = value !== null && cost !== null ? round(value - cost) : null
       const gainGbp = valueGbp !== null && costGbp !== null ? round(valueGbp - costGbp) : null
@@ -716,10 +782,17 @@ export class MockApi {
       startedAt: iso(minutesAgo(finishedAt, 0.5)),
       finishedAt: iso(finishedAt),
       targets: provider.kind === 'FEED_NEWS' ? 6 : this.watchlist.length,
-      fetched: 24, created: 0, duplicates: 22, irrelevant: 2, blocked: 0, failures: 0,
+      fetched: 24,
+      created: 0,
+      duplicates: 22,
+      irrelevant: 2,
+      blocked: 0,
+      failures: 0,
     }
     this.cursors = this.cursors.map((c) =>
-      c.provider === name ? { ...c, lastError: null, lastFetchedAt: iso(finishedAt), lastSuccessAt: iso(finishedAt) } : c,
+      c.provider === name
+        ? { ...c, lastError: null, lastFetchedAt: iso(finishedAt), lastSuccessAt: iso(finishedAt) }
+        : c,
     )
     return json({ provider: name, status: 'started' }, 202)
   }
@@ -756,7 +829,7 @@ function summariseDividends(all: BrokerDividend[], now: Date): DividendSummary[]
   if (all.length === 0) return []
   const yearAgo = now.getTime() - 365 * 86_400_000
   const sum = (list: BrokerDividend[]) => Math.round(list.reduce((s, d) => s + d.amount, 0) * 100) / 100
-  const groupBy = <K,>(key: (d: BrokerDividend) => K) => {
+  const groupBy = <K>(key: (d: BrokerDividend) => K) => {
     const groups = new Map<K, BrokerDividend[]>()
     for (const d of all) groups.set(key(d), [...(groups.get(key(d)) ?? []), d])
     return groups
@@ -773,8 +846,12 @@ function summariseDividends(all: BrokerDividend[], now: Date): DividendSummary[]
         .map((list) => {
           const latest = [...list].sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0]
           return {
-            symbol: latest.symbol, name: latest.name, ticker: latest.ticker, amount: sum(list),
-            payments: list.length, lastPaidOn: latest.paidOn,
+            symbol: latest.symbol,
+            name: latest.name,
+            ticker: latest.ticker,
+            amount: sum(list),
+            payments: list.length,
+            lastPaidOn: latest.paidOn,
           }
         })
         .sort((a, b) => b.amount - a.amount),

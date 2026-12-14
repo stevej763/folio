@@ -7,12 +7,7 @@ import { useProjectionSettings } from '../hooks/useProjectionSettings'
 import { sumFigure } from '../lib/broker'
 import { formatMoney } from '../lib/format'
 import { formatCompactGbp } from '../lib/history'
-import {
-  ISA_ALLOWANCE,
-  projectMonteCarlo,
-  projectScenarios,
-  type ProjectionInputs,
-} from '../lib/projection'
+import { ISA_ALLOWANCE, projectMonteCarlo, projectScenarios, type ProjectionInputs } from '../lib/projection'
 
 /** One row for the chart, whichever mode: a shaded band, a central line, and what was paid in. */
 interface Row {
@@ -68,7 +63,14 @@ export function ProjectionPanel() {
         expected: settings.expected,
         volatility: settings.volatility,
         runs: clamp(settings.runs, 100, 10_000),
-      }).map((p) => ({ year: p.year, band: [p.p10, p.p90], low: p.p10, mid: p.p50, high: p.p90, contributed: p.contributed }))
+      }).map((p) => ({
+        year: p.year,
+        band: [p.p10, p.p90],
+        low: p.p10,
+        mid: p.p50,
+        high: p.p90,
+        contributed: p.contributed,
+      }))
     }
     return projectScenarios(inputs, settings).map((p) => ({
       year: p.year,
@@ -82,7 +84,12 @@ export function ProjectionPanel() {
 
   const labels = montecarlo
     ? { band: '10th–90th percentile', mid: 'Median', low: '10th percentile', high: '90th percentile' }
-    : { band: `${settings.low}–${settings.high}% a year`, mid: `${settings.expected}% a year`, low: `${settings.low}%`, high: `${settings.high}%` }
+    : {
+        band: `${settings.low}–${settings.high}% a year`,
+        mid: `${settings.expected}% a year`,
+        low: `${settings.low}%`,
+        high: `${settings.high}%`,
+      }
   const end = rows[rows.length - 1]
 
   return (
@@ -127,24 +134,26 @@ export function ProjectionPanel() {
               In today’s money ({settings.inflation}% inflation)
             </label>
             <label className="check">
-              <input type="checkbox" checked={inputs.reinvestDividends} onChange={(e) => setReinvest(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={inputs.reinvestDividends}
+                onChange={(e) => setReinvest(e.target.checked)}
+              />
               Reinvest dividends
               {!inputs.reinvestDividends && ` (yield ${inputs.dividendYield.toFixed(1)}% taken out)`}
             </label>
           </div>
-          {settings.monthly === null ? (
-            contributions?.averageMonthly != null && (
-              <p className="chart-note muted">Monthly amount defaults to your average over the last 12 months.</p>
-            )
-          ) : (
-            settings.monthly !== suggestedMonthly && (
-              <p className="chart-note muted">
-                <button type="button" className="button-quiet" onClick={() => updateSettings({ monthly: null })}>
-                  Use my 12-month average ({formatMoney(suggestedMonthly, 'GBP')})
-                </button>
-              </p>
-            )
-          )}
+          {settings.monthly === null
+            ? contributions?.averageMonthly != null && (
+                <p className="chart-note muted">Monthly amount defaults to your average over the last 12 months.</p>
+              )
+            : settings.monthly !== suggestedMonthly && (
+                <p className="chart-note muted">
+                  <button type="button" className="button-quiet" onClick={() => updateSettings({ monthly: null })}>
+                    Use my 12-month average ({formatMoney(suggestedMonthly, 'GBP')})
+                  </button>
+                </p>
+              )}
           {inputs.monthlyContribution * 12 > ISA_ALLOWANCE && (
             <p className="callout">
               £{(inputs.monthlyContribution * 12).toLocaleString('en-GB')} a year is over the £20,000 ISA allowance.
@@ -153,7 +162,9 @@ export function ProjectionPanel() {
           {end && (
             <dl className="summary-figures">
               <div className="summary-figure summary-value">
-                <dt>{montecarlo ? 'Median' : 'Expected'} in {end.year} years</dt>
+                <dt>
+                  {montecarlo ? 'Median' : 'Expected'} in {end.year} years
+                </dt>
                 <dd className="num">{formatMoney(end.mid, 'GBP')}</dd>
               </div>
               <div className="summary-figure">
@@ -171,7 +182,8 @@ export function ProjectionPanel() {
           <ProjectionChart rows={rows} labels={labels} />
           <p className="chart-note muted">
             {inputs.real ? 'In today’s money. ' : 'In future pounds. '}
-            Contributions rise with inflation. Not a forecast: returns vary year to year and past performance is no guide.
+            Contributions rise with inflation. Not a forecast: returns vary year to year and past performance is no
+            guide.
           </p>
         </>
       )}
@@ -250,11 +262,17 @@ function ProjectionTooltip({ active, payload, labels }: ProjectionTooltipProps) 
       <dl>
         <dt>{labels.high}</dt>
         <dd className="num">{formatMoney(r.high, 'GBP')}</dd>
-        <dt><span className="swatch swatch-projection" />{labels.mid}</dt>
+        <dt>
+          <span className="swatch swatch-projection" />
+          {labels.mid}
+        </dt>
         <dd className="num">{formatMoney(r.mid, 'GBP')}</dd>
         <dt>{labels.low}</dt>
         <dd className="num">{formatMoney(r.low, 'GBP')}</dd>
-        <dt><span className="swatch swatch-paid" />Paid in</dt>
+        <dt>
+          <span className="swatch swatch-paid" />
+          Paid in
+        </dt>
         <dd className="num">{formatMoney(r.contributed, 'GBP')}</dd>
       </dl>
     </div>
