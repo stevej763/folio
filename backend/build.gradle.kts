@@ -1,3 +1,6 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.gradle.api.tasks.testing.logging.TestLogEvent
+
 plugins {
 	java
 	id("org.springframework.boot") version "4.2.0"
@@ -43,4 +46,28 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+
+	// Print only failures (with a short, filtered stack trace) and one total line at the end.
+	testLogging {
+		events(TestLogEvent.FAILED)
+		exceptionFormat = TestExceptionFormat.FULL
+		showExceptions = true
+		showCauses = true
+		showStackTraces = true
+		showStandardStreams = false
+	}
+	addTestListener(object : TestListener {
+		override fun beforeSuite(suite: TestDescriptor) {}
+		override fun beforeTest(testDescriptor: TestDescriptor) {}
+		override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {}
+		override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+			if (suite.parent == null) {
+				val seconds = (result.endTime - result.startTime) / 1000
+				println(
+					"${result.testCount} tests, ${result.failedTestCount} failed, " +
+						"${result.skippedTestCount} skipped (${seconds}s)"
+				)
+			}
+		}
+	})
 }

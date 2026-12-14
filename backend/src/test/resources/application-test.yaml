@@ -15,3 +15,8 @@ app:
   email:
     from: folio@example.test
     scheduler-enabled: false
+# Keep the JVM shutdown (closing the pool and JPA) out of the Gradle test output.
+logging:
+  level:
+    com.zaxxer.hikari: WARN
+    org.springframework.orm.jpa: WARN
