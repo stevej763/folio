@@ -72,6 +72,12 @@
   }
 }
 
+/* Phone only: the Holdings | Latest switch and, on Latest, a one-line summary. */
+.view-switch,
+.phone-summary {
+  display: none;
+}
+
 /* ---------------------------------------------------------------- News ticker */
 .news-ticker {
   display: flex;
@@ -835,5 +841,97 @@
 
   .summary-figures {
     gap: var(--space-2) var(--space-5);
+  }
+}
+
+/* ---------------------------------------------------------------- Phone: one view at a time */
+@media (max-width: 720px) {
+  .view-switch {
+    position: sticky;
+    top: calc(var(--topbar-h-phone) + var(--strip-h-phone) + 2px);
+    z-index: 5;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 3px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .view-switch button {
+    gap: var(--space-2);
+    min-height: 38px;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--fs-lg);
+    font-weight: 500;
+  }
+
+  .view-switch button[aria-selected='false']:hover:not(:disabled) {
+    background: transparent;
+    color: var(--text);
+  }
+
+  .view-switch button[aria-selected='true'] {
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  .view-switch button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .view-count {
+    font-size: var(--fs-xs);
+    font-weight: 500;
+  }
+
+  .dashboard[data-view='holdings'] .panel-feed,
+  .dashboard[data-view='latest'] .panel-holdings,
+  .dashboard[data-view='latest'] .news-ticker {
+    display: none;
+  }
+
+  .phone-summary {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 0 var(--space-1);
+    font-size: var(--fs-md);
+  }
+
+  .phone-summary-value {
+    font-size: var(--fs-xl);
+    font-weight: 600;
+  }
+
+  /* The switch names the view, so the panels' own titles are only read out. The Holdings title bar
+     keeps its sync status, as a plain line. */
+  .dashboard h2.panel-title,
+  .dashboard .panel-title > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dashboard .panel-holdings .panel-title {
+    margin: 0 0 var(--space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .dashboard .panel-holdings .panel-meta {
+    margin-left: 0;
+  }
+
+  .dashboard .panel-holdings .panel-title:not(:has(.sync-bar)) {
+    display: none;
   }
 }
