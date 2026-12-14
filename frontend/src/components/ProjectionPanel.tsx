@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useContributions, useDividendSummary, useTrading212Status } from '../api/hooks'
+import { NumberInput } from './NumberInput'
 import { useProjectionSettings } from '../hooks/useProjectionSettings'
 import { sumFigure } from '../lib/broker'
 import { formatMoney } from '../lib/format'
@@ -25,7 +26,7 @@ interface Row {
 
 /** Where the portfolio could get to, from today's value and what's paid in each month. */
 export function ProjectionPanel() {
-  const [settings] = useProjectionSettings()
+  const [settings, updateSettings] = useProjectionSettings()
   const broker = useTrading212Status().data
   const contributions = useContributions().data
   const dividends = useDividendSummary().data
@@ -34,13 +35,12 @@ export function ProjectionPanel() {
   const suggestedMonthly = Math.max(0, Math.round(contributions?.averageMonthly ?? 0))
   const trailingDividends = dividends?.find((d) => d.currency === 'GBP')?.last12Months ?? 0
 
-  const [years, setYears] = useState<number | null>(null)
-  const [monthly, setMonthly] = useState<number | null>(null)
   const [real, setReal] = useState<boolean | null>(null)
   const [reinvest, setReinvest] = useState<boolean | null>(null)
 
-  const monthlyContribution = monthly ?? suggestedMonthly
-  const projectedYears = clamp(years ?? settings.years, 1, 60)
+  // Years and the monthly amount are saved in this browser, so they survive a reload.
+  const monthlyContribution = Math.max(0, settings.monthly ?? suggestedMonthly)
+  const projectedYears = clamp(settings.years, 1, 60)
   const inToday = real ?? settings.real
   const reinvestDividends = reinvest ?? settings.reinvestDividends
   const dividendYield = startValue && startValue > 0 ? (trailingDividends / startValue) * 100 : 0
@@ -105,22 +105,21 @@ export function ProjectionPanel() {
           <div className="projection-inputs">
             <label className="field">
               Years
-              <input
-                type="number"
+              <NumberInput
                 min={1}
                 max={60}
-                value={years ?? settings.years}
-                onChange={(e) => setYears(e.target.value === '' ? null : Number(e.target.value))}
+                step={1}
+                value={projectedYears}
+                onValue={(n) => updateSettings({ years: clamp(Math.round(n), 1, 60) })}
               />
             </label>
             <label className="field">
               Paid in each month (£)
-              <input
-                type="number"
+              <NumberInput
                 min={0}
                 step={50}
-                value={monthly ?? suggestedMonthly}
-                onChange={(e) => setMonthly(e.target.value === '' ? null : Math.max(0, Number(e.target.value)))}
+                value={monthlyContribution}
+                onValue={(n) => updateSettings({ monthly: Math.max(0, n) })}
               />
             </label>
             <label className="check">
@@ -133,8 +132,18 @@ export function ProjectionPanel() {
               {!inputs.reinvestDividends && ` (yield ${inputs.dividendYield.toFixed(1)}% taken out)`}
             </label>
           </div>
-          {monthly === null && contributions?.averageMonthly != null && (
-            <p className="chart-note muted">Monthly amount defaults to your average over the last 12 months.</p>
+          {settings.monthly === null ? (
+            contributions?.averageMonthly != null && (
+              <p className="chart-note muted">Monthly amount defaults to your average over the last 12 months.</p>
+            )
+          ) : (
+            settings.monthly !== suggestedMonthly && (
+              <p className="chart-note muted">
+                <button type="button" className="button-quiet" onClick={() => updateSettings({ monthly: null })}>
+                  Use my 12-month average ({formatMoney(suggestedMonthly, 'GBP')})
+                </button>
+              </p>
+            )
           )}
           {inputs.monthlyContribution * 12 > ISA_ALLOWANCE && (
             <p className="callout">

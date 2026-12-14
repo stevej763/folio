@@ -1,3 +1,4 @@
+import { NumberInput } from './NumberInput'
 import { useProjectionSettings, type ProjectionMode, type ProjectionSettings } from '../hooks/useProjectionSettings'
 
 const MODES: { value: ProjectionMode; label: string; hint: string }[] = [
@@ -18,16 +19,12 @@ export function ProjectionSettingsForm() {
   const number = (key: NumberKey, label: string, opts: { min?: number; max?: number; step?: number } = {}) => (
     <label className="field">
       {label}
-      <input
-        type="number"
+      <NumberInput
         min={opts.min}
         max={opts.max}
         step={opts.step ?? 0.5}
         value={settings[key]}
-        onChange={(e) => {
-          const n = Number(e.target.value)
-          if (e.target.value !== '' && Number.isFinite(n)) update({ [key]: n })
-        }}
+        onValue={(n) => update({ [key]: n })}
       />
     </label>
   )
@@ -59,7 +56,7 @@ export function ProjectionSettingsForm() {
           </>
         )}
         {number('inflation', 'Inflation (% a year)', { min: 0, max: 20, step: 0.1 })}
-        {number('years', 'Default years', { min: 1, max: 60, step: 1 })}
+        {number('years', 'Years', { min: 1, max: 60, step: 1 })}
       </div>
       <div className="setting-fields">
         <label className="check">
