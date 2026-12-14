@@ -23,7 +23,8 @@ for (const route of ROUTES) {
 
 test('text fields are 16px on touch screens, so iOS does not zoom in on focus', async ({ page }) => {
   await page.goto('/watchlist')
-  // The add-company search and the table filter's search.
+  // The add-company search and the table filter's search (in the panel behind the Filter button).
+  await page.getByRole('button', { name: /^Filter and search watchlist/ }).click()
   const boxes = page.getByRole('searchbox')
   await expect(boxes).toHaveCount(2)
   for (const box of await boxes.all()) {

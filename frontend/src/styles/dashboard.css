@@ -999,3 +999,143 @@
     font-weight: 600;
   }
 }
+
+/* ---------------------------------------------------------------- Phone: one filter row */
+@media (max-width: 720px) {
+  .phone-filters,
+  .phone-feed-filters {
+    margin-bottom: var(--space-2);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .phone-filter-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* Type as pill chips: still radio inputs in labels; the input is hidden, the chip shows the choice. */
+  .type-chips {
+    display: flex;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .type-chips label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: 18px;
+    font-size: var(--fs-md);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  /* A 44 px tall tap area around the 36 px chip. */
+  .type-chips label::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  .type-chips input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .type-chips label:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--filing-bg);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .type-chips label:has(input:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .icon-filter-button {
+    position: relative;
+    flex: none;
+    width: var(--touch);
+    height: var(--touch);
+    margin-left: auto;
+    padding: 0;
+  }
+
+  .icon-filter-button .icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .icon-filter-button[data-active='true'],
+  .icon-filter-button[aria-expanded='true'] {
+    border-color: var(--accent);
+  }
+
+  .filter-badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  /* The feed's row: Market and Companies share the width, then Filters (and search on a company page). */
+  .phone-feed-filters select {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 36px;
+  }
+
+  .phone-feed-filters .filter-button {
+    flex: none;
+    min-height: 36px;
+  }
+
+  .phone-feed-filters .icon-filter-button {
+    margin-left: 0;
+  }
+
+  .phone-filter-panel {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+  }
+
+  .phone-filter-panel select,
+  .phone-filter-panel input[type='search'],
+  .phone-filter-panel button {
+    width: 100%;
+    min-height: var(--touch);
+  }
+
+  .phone-filter-panel .filter-option {
+    min-height: var(--touch);
+    padding: 0;
+    font-size: var(--fs-md);
+  }
+
+  .phone-filter-panel .filter-option:hover {
+    background: none;
+  }
+}
