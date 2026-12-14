@@ -22,16 +22,15 @@ as a pull request against `main` for review.
 
 - Make one worktree per piece of work (a feature, a fix, a chore). Never do the work directly in
   the main checkout, and never reuse another task's worktree or branch.
-- Branch from an up-to-date `main`: `git fetch origin` first, then make the worktree from
-  `origin/main`, unless the work deliberately builds on an unmerged branch (say which one in the PR).
-- Put worktrees under `.claude/worktrees/<name>` (the built-in worktree tool does this).
-  Otherwise use `git worktree add .claude/worktrees/<name> -b <branch> origin/main`.
+- Start it with `scripts/new-worktree.sh <branch>` (from the main checkout or any worktree). It
+  fetches, adds `.claude/worktrees/<topic>` from `origin/main`, copies `.env`, runs `npm install` in
+  `frontend/` and gives the worktree its own backend and Vite ports (in `.env.ports`, printed at the
+  end). Use `--from <branch>` when the work deliberately builds on an unmerged branch (say which one
+  in the PR).
 - Name branches `feature/<topic>`, `fix/<topic>` or `chore/<topic>` in kebab-case, e.g.
-  `feature/trading212-sync`.
-- A new worktree has no gitignored files. Copy `.env` across from the main checkout, if the work
-  needs it, and run `npm install` in `frontend/` before running anything there.
-- Dev servers in two worktrees clash on ports (8080, 5173). Stop the other one first, or run on a
-  different port.
+  `feature/trading212-sync`. The script refuses other names.
+- Dev servers in different worktrees can run at the same time, each on its own ports. The main
+  checkout keeps 8080 and 5173.
 
 ### 2. Commit in stages
 
@@ -63,4 +62,4 @@ as a pull request against `main` for review.
   new env vars, follow-ups).
 - Don't merge the PR yourself. It's for review. Push follow-up fixes from review to the same
   branch as new commits.
-- Once the PR is merged, remove the worktree (`git worktree remove .claude/worktrees/<name>`).
+- Once the PR is merged, remove the worktree and its branch with `scripts/remove-worktree.sh <topic>`.
