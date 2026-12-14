@@ -5,8 +5,12 @@ import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.BinaryOperator;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +20,8 @@ import app.folio.market.Currencies;
 import app.folio.market.FxService;
 import app.folio.market.Quote;
 import app.folio.market.QuoteService;
+import app.folio.trading212.BrokerPosition;
+import app.folio.trading212.BrokerPositionRepository;
 import app.folio.watchlist.WatchlistItem;
 import app.folio.watchlist.WatchlistRepository;
 import app.folio.watchlist.WatchlistStatus;
@@ -31,11 +37,14 @@ public class PortfolioService {
     private final WatchlistRepository watchlist;
     private final QuoteService quotes;
     private final FxService fx;
+    private final BrokerPositionRepository positions;
 
-    public PortfolioService(WatchlistRepository watchlist, QuoteService quotes, FxService fx) {
+    public PortfolioService(WatchlistRepository watchlist, QuoteService quotes, FxService fx,
+                            BrokerPositionRepository positions) {
         this.watchlist = watchlist;
         this.quotes = quotes;
         this.fx = fx;
+        this.positions = positions;
     }
 
     /** One holding. "Native" amounts are in {@code currency}, the listing's major currency. */
@@ -57,9 +66,10 @@ public class PortfolioService {
     public Portfolio portfolio() {
         List<Holding> holdings = new ArrayList<>();
         boolean pricesPending = false;
+        Map<Long, Quote> brokerPrices = brokerPrices();
         for (WatchlistItem item : watchlist.findAllWithCompany()) {
             if (item.getStatus() == WatchlistStatus.OWNED && item.getShares() != null && item.getShares().signum() > 0) {
-                holdings.add(holding(item));
+                holdings.add(holding(item, brokerPrices));
                 pricesPending |= quotes.isPending(item.getCompany().parsedSymbol());
             }
         }
@@ -67,12 +77,31 @@ public class PortfolioService {
                 pricesPending);
     }
 
-    private Holding holding(WatchlistItem item) {
+    /**
+     * Trading 212's price for each company, from the last positions sync (the latest one if several
+     * accounts hold it). Used until a live quote arrives; it has no day change.
+     */
+    private Map<Long, Quote> brokerPrices() {
+        BinaryOperator<BrokerPosition> latest = BinaryOperator.maxBy(Comparator.comparing(BrokerPosition::getSyncedAt));
+        return positions.findAll().stream()
+                .filter(p -> p.getCompanyId() != null && p.getCurrentPrice() != null
+                        && Currencies.normalize(p.getPriceCurrency()) != null)
+                .collect(Collectors.toMap(BrokerPosition::getCompanyId, p -> p, latest))
+                .entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, e -> {
+                    BrokerPosition p = e.getValue();
+                    return new Quote(p.getBrokerTicker(), p.getCurrentPrice(), Currencies.normalize(p.getPriceCurrency()),
+                            null, null, null, p.getSyncedAt(), "trading212");
+                }));
+    }
+
+    private Holding holding(WatchlistItem item, Map<Long, Quote> brokerPrices) {
         Company company = item.getCompany();
         BigDecimal shares = item.getShares();
         String currency = Currencies.major(company.getCurrency());
         // Never waits for a price provider: a missing price is fetched in the background (see pricesPending).
-        Optional<Quote> quote = quotes.cachedQuote(company.parsedSymbol());
+        Optional<Quote> quote = quotes.cachedQuote(company.parsedSymbol())
+                .or(() -> Optional.ofNullable(brokerPrices.get(company.getId())));
 
         BigDecimal value = quote.map(q -> shares.multiply(Currencies.toMajor(q.price(), q.currency()))).orElse(null);
         BigDecimal cost = costInListingCurrency(item, currency).map(shares::multiply).orElse(null);
