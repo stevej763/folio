@@ -63,6 +63,26 @@ scripts/remove-worktree.sh my-topic     # or the branch name; --force if the PR 
 That removes the worktree and deletes its local branch. It refuses if the PR isn't merged (checked
 with `gh`), unless you pass `--force`, and always refuses if the worktree has uncommitted changes.
 
+### Pull requests
+
+Each worktree's work ends as a PR against `main`, described with `.github/pull_request_template.md`
+(What, Why, Impact, Testing, then a checklist). In Claude Code, `/finish-pr` (`.claude/skills/finish-pr/`) does the whole
+finish: it runs the checks that cover the changed files, takes screenshots when UI or email rendering
+changed, pushes, and opens the PR with `gh pr create --base main`. It stops before pushing if a check
+fails, and never merges. By hand, pick the checks the same way:
+
+| Changed | Run |
+| --- | --- |
+| `backend/` code, resources or build files | `scripts/check.sh backend` |
+| `frontend/` code, config or dependencies | `scripts/check.sh frontend` |
+| User-facing flows (pages, the API they use, `frontend/e2e/`, `Dockerfile`, `compose.e2e.yaml`) | `scripts/check.sh e2e` |
+| Pages or CSS | `npm run screenshots -- --changed` (see Screenshots) |
+| How an email looks (`app/folio/email/`: the `*Renderer`s, `EmailFormat`, `EmailWriter`, the quips, `EmailPreviews`) | `npm run screenshots:emails` (see Emails locally) |
+| Only docs, `.claude/`, `.github/` or scripts | none of the suites; `shellcheck` any shell script |
+
+Commit the screenshots that changed and paste each `before-after.md` the runs wrote into the PR
+description. PRs aren't merged by their author: review fixes go to the same branch as new commits.
+
 ### Emails locally
 
 `compose.dev.yaml` includes Mailpit, which catches outgoing mail:
