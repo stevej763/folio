@@ -57,6 +57,8 @@ as a pull request against `main` for review.
     whose pixels changed; narrow it further with `--only=phone|desktop` or `--pages=dashboard,status`).
     Commit the images it changed, and paste the generated `docs/design/screens/before-after.md` into the
     PR description.
+  - Emails: when an email's rendering changes, run `cd frontend && npm run screenshots:emails` and
+    commit the images it changed.
 - Push the branch and open the PR with `gh pr create --base main`. The description should say
   what changed and why, how it was tested, and anything the reviewer should check (migrations,
   new env vars, follow-ups).

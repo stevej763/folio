@@ -77,6 +77,18 @@ Set a recipient on the Account page, pick an email (the daily update or a round-
 test email*, or *Preview* to see it without sending. The message appears at http://localhost:8025. It needs at least one portfolio snapshot (taken nightly, or on start-up before
 08:00). See docs/DEPLOYMENT.md for real SMTP.
 
+To see every email without a backend, database or SMTP, render them from fixed sample data:
+
+```sh
+./gradlew renderEmails                # from backend/: build/emails/index.html links each email (HTML and text)
+npm run screenshots:emails            # from frontend/: renders them, then updates docs/design/emails/*.png
+```
+
+The samples (`backend/src/test/java/app/folio/email/EmailPreviews.java`) cover each kind plus the states
+that look different (stale, first snapshot, a round-up "so far" or since tracking began), and render
+byte-identically every run. Like `npm run screenshots`, the script rewrites only images whose pixels
+changed and writes `docs/design/emails/before-after.md` for the PR description.
+
 ### Mock-data mode (frontend only, for design work)
 
 ```sh
