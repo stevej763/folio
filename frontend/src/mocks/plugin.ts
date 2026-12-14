@@ -9,6 +9,7 @@ import type { Plugin } from 'vite'
 import type { FeedItem } from '../api/types.ts'
 import { COMPANIES, liveItem } from './fixtures.ts'
 import { type AuthMode, DEFAULT_SCENARIO, MockApi, type Scenario } from './state.ts'
+import { mockNow } from './time.ts'
 
 const COOKIE = 'mock-scenario'
 const SLOW_MS = 1500
@@ -148,7 +149,7 @@ class LiveStream {
   private schedule() {
     this.timer = setTimeout(
       () => {
-        const item = liveItem(this.count++, new Date())
+        const item = liveItem(this.count++, mockNow())
         if (this.api.isTickerWorthy(item)) {
           this.api.addLiveItem(item)
           this.broadcast(item)

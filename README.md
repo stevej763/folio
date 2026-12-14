@@ -76,7 +76,35 @@ Pick a scenario by opening any page with a query string. `?mock=` is remembered 
 | `?mock=reset` | Back to normal data, signed in |
 
 Combine flags with commas, e.g. `?mock=empty,slow`. `MOCK_AUTH=signed-out npm run dev:mock` sets the
-starting auth state.
+starting auth state, and `MOCK_NOW=2026-12-14T10:30:00Z` fixes the mock data's clock.
+
+### Screenshots (design docs and PRs)
+
+```sh
+cd frontend && npm run screenshots                 # every page at 1440 px and 375 px, light and dark
+cd frontend && npm run screenshots -- --changed    # only the pages this branch's changes touch
+```
+
+The script starts the mock app on a free port and stops it afterwards, so it needs no other terminal
+(set `BASE_URL` to use one that's already running). The clock is fixed, in the mock data and the
+browser, so the pictures don't change with the time they're taken. Each new screenshot is compared
+with the PNG in `docs/design/screens/` pixel by pixel, and the file is rewritten only when it really
+differs: git shows just the images that changed. It prints `unchanged`, `changed (N% of pixels)` or `new`
+for each image, then the totals.
+
+- `--changed` picks pages from the files changed since `origin/main`, committed or not: a page's own
+  file and what it imports (`src/pages/StatusPage.tsx` -> status), or every page for the app shell,
+  shared CSS (`src/styles/`, `src/index.css`), assets and mock data. It prints what it picked and why,
+  and does nothing if no page is affected. The mapping is at the top of `frontend/scripts/screenshots.mjs`.
+- `--pages=dashboard,status` and `--only=phone|desktop` narrow the run, also together with `--changed`.
+  `--base=<branch>` compares with another branch than `origin/main`.
+- When any images differ from `origin/main`, the run writes `docs/design/screens/before-after.md`
+  (gitignored): a table with the before image from `main` and the after image from your branch. Commit
+  and push the images, then paste it into the PR description.
+- Every run also writes `docs/design/screens/index.html` (gitignored): a report to open in a browser with
+  every screenshot grouped by page, filters for size and theme, and the images that differ from
+  `origin/main` marked, each with an After/Before switch (the before copies go in `.before/` next to it).
+  `npm run screenshots -- --report` rebuilds it without taking any screenshots.
 
 ### Production (home server)
 

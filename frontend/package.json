@@ -33,6 +33,8 @@
     "jsdom": "^31.3.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.94.0",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"

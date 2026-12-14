@@ -2,6 +2,15 @@
 
 const LONDON = 'Europe/London'
 
+/**
+ * The mock data's "now": the real time, or the instant in MOCK_NOW (e.g. 2026-12-14T10:30:00Z) if set.
+ * The screenshot script sets it, so the images don't change with the date and time they're taken at.
+ */
+export function mockNow(): Date {
+  const fixed = process.env.MOCK_NOW
+  return fixed ? new Date(fixed) : new Date()
+}
+
 /** Minutes London is ahead of UTC at a given instant (0 in winter, 60 in summer). */
 function londonOffsetMinutes(at: Date): number {
   const parts = new Intl.DateTimeFormat('en-GB', {
