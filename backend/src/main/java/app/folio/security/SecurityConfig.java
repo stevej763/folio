@@ -36,11 +36,28 @@ public class SecurityConfig {
 
     static final String LOGIN_URL = "/api/auth/login";
 
+    /**
+     * Scripts, styles, fonts and API calls come only from this app. Images may also be https (company logos
+     * come from the data providers). No plugins, framing, or forms posting elsewhere.
+     */
+    static final String CONTENT_SECURITY_POLICY = String.join("; ",
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self'",
+            "img-src 'self' data: https:",
+            "font-src 'self' data:",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'");
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthProperties auth, LoginAttemptGuard guard,
                                             SessionRegistry sessions) throws Exception {
         return http
-                .headers(h -> h.frameOptions(f -> f.deny()))
+                .headers(h -> h.frameOptions(f -> f.deny())
+                        .contentSecurityPolicy(c -> c.policyDirectives(CONTENT_SECURITY_POLICY)))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/auth/password").authenticated()
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/health/**").permitAll()

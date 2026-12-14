@@ -3,6 +3,7 @@ package app.folio.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,6 +52,18 @@ class SecurityTest extends IntegrationTest {
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
         mvc.perform(get("/company/VOD.L")).andExpect(status().isOk());
+    }
+
+    @Test
+    void pagesAndApiCarryAStrictContentSecurityPolicy() throws Exception {
+        mvc.perform(get("/company/VOD.L"))
+                .andExpect(header().string("Content-Security-Policy", SecurityConfig.CONTENT_SECURITY_POLICY))
+                .andExpect(header().string("X-Frame-Options", "DENY"));
+        mvc.perform(get("/api/auth/me"))
+                .andExpect(header().string("Content-Security-Policy", SecurityConfig.CONTENT_SECURITY_POLICY));
+        assertThat(SecurityConfig.CONTENT_SECURITY_POLICY)
+                .contains("script-src 'self'", "frame-ancestors 'none'", "object-src 'none'")
+                .doesNotContain("unsafe-inline", "unsafe-eval");
     }
 
     @Test
