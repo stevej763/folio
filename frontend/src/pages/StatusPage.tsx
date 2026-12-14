@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import {
   useBankHolidays,
@@ -17,7 +17,8 @@ import {
 import type { ProviderInfo } from '../api/types'
 import { ACCOUNT_LABEL } from '../lib/broker'
 import { formatDate, formatLondonTime, formatMoney, timeAgo } from '../lib/format'
-import { emailState, providerState } from '../lib/health'
+import { ROUNDUPS } from '../lib/emails'
+import { anyEmailFailing, emailState, providerState } from '../lib/health'
 
 const KIND_LABEL: Record<ProviderInfo['kind'], string> = {
   COMPANY_NEWS: 'News (per company)',
@@ -34,7 +35,7 @@ export function StatusPage() {
         <p>Broker sync, the daily email, news and filings sources, what is stored, and blocked publishers.</p>
       </header>
       <Broker />
-      <DailyEmail />
+      <Emails />
       <Providers />
       <Problems />
       <div className="status-columns">
@@ -156,18 +157,18 @@ function Broker() {
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const day = (iso: string) => DAY.format(new Date(`${iso}T00:00:00Z`))
 
-/** The weekday-morning email: whether the last send worked, and the bank holidays it skips. */
-function DailyEmail() {
+/** The emails: whether the last send of each worked, and the bank holidays the daily one skips. */
+function Emails() {
   const { data } = useEmailSettings()
   if (!data) return null
   const { key, label } = emailState(data)
   return (
     <section className="panel" aria-labelledby="email-heading">
       <h2 id="email-heading" className="panel-title">
-        Daily email
+        Emails
       </h2>
       <dl className="storage email-status">
-        <dt>State</dt>
+        <dt>Daily update</dt>
         <dd>
           <span className="state-pill" data-state={key}>
             {label}
@@ -192,11 +193,39 @@ function DailyEmail() {
             </dd>
           </>
         )}
+        {ROUNDUPS.map(({ kind, label, when }) => {
+          const r = data.roundups?.find((x) => x.kind === kind)
+          if (!r) return null
+          const state = emailState(data, r)
+          return (
+            <Fragment key={kind}>
+              <dt>{label}</dt>
+              <dd>
+                <span className="state-pill" data-state={state.key}>
+                  {state.label}
+                </span>
+                {r.enabled && data.mailConfigured && (
+                  <span className="muted">
+                    {' '}
+                    {when}; last sent {r.lastSentOn ? day(r.lastSentOn) : 'never'}
+                  </span>
+                )}
+                {r.lastError && (
+                  <div className="cell-error">
+                    {r.lastError}
+                    {r.lastAttemptAt && <span className="muted"> ({formatLondonTime(r.lastAttemptAt)})</span>}
+                  </div>
+                )}
+              </dd>
+            </Fragment>
+          )
+        })}
       </dl>
       <BankHolidays />
       <p className="panel-note">
-        Change the recipient and send time, preview it or send a test in <Link to="/account#email">Account</Link>.
-        {data.lastError && ' A failed send is tried again every 15 minutes for 4 hours after the send time.'}
+        Change the recipient and send time, switch the round-ups on, preview them or send a test in{' '}
+        <Link to="/account#email">Account</Link>.
+        {anyEmailFailing(data) && ' A failed send is tried again every 15 minutes for 4 hours after the send time.'}
       </p>
     </section>
   )

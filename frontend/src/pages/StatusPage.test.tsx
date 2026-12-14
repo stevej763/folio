@@ -49,6 +49,11 @@ const trading212: Trading212Status = {
 const email: EmailSettings = {
   enabled: true, recipient: 'me@example.com', sendTime: '07:30', mailConfigured: true, from: 'folio@example.com',
   lastSentOn: '2026-12-11', lastAttemptAt: '2026-12-14T07:45:00Z', lastError: '535 Authentication failed',
+  roundups: [
+    { kind: 'WEEKLY', enabled: true, lastSentOn: '2026-12-12', lastAttemptAt: null, lastError: null },
+    { kind: 'MONTHLY', enabled: true, lastSentOn: null, lastAttemptAt: '2026-12-01T07:30:00Z', lastError: '421 Try later' },
+    { kind: 'YEARLY', enabled: false, lastSentOn: null, lastAttemptAt: null, lastError: null },
+  ],
 }
 const holidays: BankHolidayStatus = {
   known: 75, next: { day: '2026-12-25', title: 'Christmas Day' }, knownUntil: '2029-12-26',
@@ -102,7 +107,7 @@ describe('StatusPage', () => {
     expect(within(broker).getByRole('button', { name: 'Sync now' })).toBeEnabled()
   })
 
-  it('shows when the daily email failed, and the bank holidays it skips', async () => {
+  it('shows when each email failed, and the bank holidays the daily one skips', async () => {
     stubServer()
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -112,8 +117,13 @@ describe('StatusPage', () => {
       </QueryClientProvider>,
     )
 
-    const panel = (await screen.findByRole('heading', { name: 'Daily email' })).parentElement!
-    expect(await within(panel).findByText('Failing')).toHaveAttribute('data-state', 'errors')
+    const panel = (await screen.findByRole('heading', { name: 'Emails' })).parentElement!
+    const failing = await within(panel).findAllByText('Failing')
+    expect(failing).toHaveLength(2)
+    expect(failing[0]).toHaveAttribute('data-state', 'errors')
+    expect(panel).toHaveTextContent('Weekly round-upOK Saturday mornings: the week against the week before; last sent Sat 12 Dec')
+    expect(panel).toHaveTextContent('421 Try later')
+    expect(panel).toHaveTextContent('End of year reviewOff')
     expect(panel).toHaveTextContent('Weekdays at 07:30 to me@example.com, except bank holidays')
     expect(panel).toHaveTextContent('Last sentFri 11 Dec')
     expect(panel).toHaveTextContent('535 Authentication failed')

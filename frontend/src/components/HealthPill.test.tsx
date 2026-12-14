@@ -13,7 +13,7 @@ const run = (failures: number) => ({
 
 const email: EmailSettings = {
   enabled: true, recipient: 'me@example.com', sendTime: '07:30', mailConfigured: true, from: 'folio@example.com',
-  lastSentOn: '2026-12-11', lastAttemptAt: '2026-12-14T07:30:00Z', lastError: null,
+  lastSentOn: '2026-12-11', lastAttemptAt: '2026-12-14T07:30:00Z', lastError: null, roundups: [],
 }
 
 function serve(ingest: IngestStatus | null, emailSettings: EmailSettings = email) {
@@ -67,6 +67,17 @@ describe('HealthPill', () => {
     serve(
       { providers: [{ name: 'a', kind: 'FILINGS', enabled: true, pausedUntil: null, lastRun: run(0) }], cursors: [] },
       { ...email, lastError: '535 Authentication failed' },
+    )
+    renderPill()
+    const link = await screen.findByRole('link', { name: 'Status: 1 needs attention' })
+    expect(link).toHaveAttribute('data-level', 'error')
+  })
+
+  it('counts a failed round-up', async () => {
+    const weekly = { kind: 'WEEKLY' as const, enabled: true, lastSentOn: null, lastAttemptAt: null, lastError: '421' }
+    serve(
+      { providers: [{ name: 'a', kind: 'FILINGS', enabled: true, pausedUntil: null, lastRun: run(0) }], cursors: [] },
+      { ...email, roundups: [weekly] },
     )
     renderPill()
     const link = await screen.findByRole('link', { name: 'Status: 1 needs attention' })

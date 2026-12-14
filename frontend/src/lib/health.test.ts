@@ -77,9 +77,25 @@ describe('summariseHealth', () => {
 function email(overrides: Partial<EmailSettings> = {}): EmailSettings {
   return {
     enabled: true, recipient: 'me@example.com', sendTime: '07:30', mailConfigured: true, from: 'folio@example.com',
-    lastSentOn: '2026-12-11', lastAttemptAt: null, lastError: null, ...overrides,
+    lastSentOn: '2026-12-11', lastAttemptAt: null, lastError: null, roundups: [], ...overrides,
   }
 }
+
+describe('the round-ups', () => {
+  const weekly = { kind: 'WEEKLY' as const, enabled: true, lastSentOn: null, lastAttemptAt: null, lastError: 'nope' }
+
+  it('each has its own state', () => {
+    expect(emailState(email(), weekly)).toEqual({ key: 'errors', label: 'Failing' })
+    expect(emailState(email(), { ...weekly, enabled: false })).toEqual({ key: 'off', label: 'Off' })
+  })
+
+  it('a failing round-up counts as one error with the daily email', () => {
+    expect(summariseHealth(ingest(provider('a')), broker(), email({ lastError: 'x', roundups: [weekly] }))).toEqual({
+      level: 'error',
+      count: 1,
+    })
+  })
+})
 
 describe('the daily email', () => {
   it('has a state like a source', () => {

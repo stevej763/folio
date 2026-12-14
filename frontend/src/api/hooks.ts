@@ -20,6 +20,7 @@ import type {
   DividendSummary,
   Contributions,
   BankHolidayStatus,
+  EmailKind,
   EmailPreview,
   EmailSettings,
   EmailSettingsInput,
@@ -336,14 +337,18 @@ export function useSaveEmailSettings() {
   })
 }
 
-/** Sends today's summary to the saved recipient now. */
+/** Sends today's email of one kind to the saved recipient now. */
 export function useSendTestEmail() {
-  return useMutation({ mutationFn: () => apiSend<void>('POST', '/api/settings/email/test') })
+  return useMutation({
+    mutationFn: (kind: EmailKind) => apiSend<void>('POST', `/api/settings/email/test?kind=${kind.toLowerCase()}`),
+  })
 }
 
-/** Today's email as it would be sent, fetched on demand (a fresh copy each time). */
+/** Today's email of one kind as it would be sent, fetched on demand (a fresh copy each time). */
 export function useEmailPreview() {
-  return useMutation({ mutationFn: () => apiGet<EmailPreview>('/api/settings/email/preview') })
+  return useMutation({
+    mutationFn: (kind: EmailKind) => apiGet<EmailPreview>(`/api/settings/email/preview?kind=${kind.toLowerCase()}`),
+  })
 }
 
 export function useBankHolidays() {

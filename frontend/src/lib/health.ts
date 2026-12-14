@@ -12,13 +12,28 @@ export function providerState(p: ProviderInfo): { key: ProviderStateKey; label: 
   return { key: 'waiting', label: 'Waiting for first run' }
 }
 
-/** The daily email's state for the Status page: failing only while it's switched on and the last send failed. */
-export function emailState(e: EmailSettings): { key: ProviderStateKey; label: string } {
+/** One email's switch and last send: the daily one's, or a round-up's. */
+interface EmailRecord {
+  enabled: boolean
+  lastSentOn: string | null
+  lastError: string | null
+}
+
+/**
+ * An email's state for the Status page: failing only while it's switched on and the last send failed. Given
+ * just the settings, it's the daily email's; given a round-up too, that round-up's.
+ */
+export function emailState(e: EmailSettings, email: EmailRecord = e): { key: ProviderStateKey; label: string } {
   if (!e.mailConfigured) return { key: 'off', label: 'Off (not configured)' }
-  if (!e.enabled) return { key: 'off', label: 'Off' }
-  if (e.lastError) return { key: 'errors', label: 'Failing' }
-  if (e.lastSentOn) return { key: 'ok', label: 'OK' }
+  if (!email.enabled) return { key: 'off', label: 'Off' }
+  if (email.lastError) return { key: 'errors', label: 'Failing' }
+  if (email.lastSentOn) return { key: 'ok', label: 'OK' }
   return { key: 'waiting', label: 'Waiting for first send' }
+}
+
+/** Whether any email (the daily one or a round-up) is switched on and failing. */
+export function anyEmailFailing(e: EmailSettings): boolean {
+  return [e, ...(e.roundups ?? [])].some((r) => emailState(e, r).key === 'errors')
 }
 
 export type HealthLevel = 'ok' | 'warning' | 'error' | 'unknown'
@@ -31,7 +46,7 @@ export interface HealthSummary {
 
 /**
  * Whether anything needs attention: an enabled provider whose last run failed, a broker account whose
- * last sync failed, or a daily email whose last send failed, is an error; a paused (rate-limited) provider
+ * last sync failed, or an email (daily or round-up) whose last send failed, is an error; a paused (rate-limited) provider
  * is a warning. Each is counted once, in the same state the Status page shows for it. Unknown until the
  * sources are loaded; the email counts once it is.
  */
@@ -47,7 +62,7 @@ export function summariseHealth(ingest?: IngestStatus, broker?: Trading212Status
   for (const a of broker.accounts ?? []) {
     if (a.lastError) errors++
   }
-  if (email && emailState(email).key === 'errors') errors++
+  if (email && anyEmailFailing(email)) errors++
   const level = errors > 0 ? 'error' : warnings > 0 ? 'warning' : 'ok'
   return { level, count: errors + warnings }
 }
