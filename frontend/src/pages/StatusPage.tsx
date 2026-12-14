@@ -32,7 +32,7 @@ export function StatusPage() {
     <div className="page status-page">
       <header className="page-header">
         <h1>Status</h1>
-        <p>Broker sync, the daily email, news and filings sources, what is stored, and blocked publishers.</p>
+        <p>Broker sync, the emails, news and filings sources, what is stored, and blocked publishers.</p>
       </header>
       <Broker />
       <Emails />
