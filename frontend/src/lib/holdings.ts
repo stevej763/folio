@@ -73,6 +73,15 @@ export function subtotal(holdings: Holding[]): Subtotal {
   }
 }
 
+/**
+ * A value's share of the whole portfolio, as a percentage; null when either is missing. Always against
+ * the whole portfolio, so a holding's weight doesn't change when the table is filtered.
+ */
+export function weight(valueGbp: number | null, portfolioGbp: number | null): number | null {
+  if (valueGbp === null || portfolioGbp === null || portfolioGbp === 0) return null
+  return (valueGbp * 100) / portfolioGbp
+}
+
 /** Holdings split into groups, in display order, leaving out empty groups. */
 export function groupHoldings(holdings: Holding[]) {
   return ASSET_GROUPS.map(({ group, label }) => {

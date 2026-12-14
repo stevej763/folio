@@ -23,10 +23,10 @@ export function formatMoney(amount: number | null | undefined, currency: string 
   }
 }
 
-export function formatPercent(value: number | null | undefined, signed = true): string {
+export function formatPercent(value: number | null | undefined, signed = true, decimals = 2): string {
   if (value === null || value === undefined) return '–'
   const sign = signed && value > 0 ? '+' : ''
-  return `${sign}${value.toFixed(2)}%`
+  return `${sign}${value.toFixed(decimals)}%`
 }
 
 /** Index levels and FX rates: no currency symbol. */

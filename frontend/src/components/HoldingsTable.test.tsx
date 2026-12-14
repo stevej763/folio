@@ -44,21 +44,53 @@ describe('HoldingsTable', () => {
     expect(document.querySelectorAll('.summary-skeleton .skeleton')).toHaveLength(3)
   })
 
-  it('shows pence prices, native values and pound totals', async () => {
+  it('has one £ value column and a weight column', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })))
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <HoldingsTable />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderTable()
+
+    await screen.findByText('115.50p')
+    const headers = screen.getAllByRole('columnheader').map((th) => th.textContent)
+    expect(headers).toEqual(['Company', 'Shares', 'Price', 'Today', 'Value (£)', 'Weight', 'Gain (£)', 'Gain %'])
+  })
+
+  it('shows pence prices, pound values with US$ under US rows only, and pound totals', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })))
+    renderTable()
 
     expect(await screen.findByText('115.50p')).toBeInTheDocument()
-    expect(screen.getByText('US$1,693.25')).toBeInTheDocument()
-    expect(screen.getByText('£1,306.82')).toBeInTheDocument()
+    expect(cell('AAPL', 'Value (£)')).toHaveTextContent(/^£1,306\.82US\$1,693\.25$/)
+    expect(within(cell('AAPL', 'Value (£)')).getByText('US$1,693.25')).toHaveClass('value-native')
+    expect(cell('VOD.L', 'Value (£)')).toHaveTextContent(/^£1,155\.00$/)
+    expect(document.querySelectorAll('.value-native')).toHaveLength(1)
     expect(screen.getByText('£2,461.82')).toBeInTheDocument()
     expect(screen.getByText(/ECB exchange rates from 2026-12-11/)).toBeInTheDocument()
+  })
+
+  it("shows each holding's weight in the portfolio, and 100% in total", async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(portfolio), { status: 200 })))
+    renderTable()
+
+    await screen.findByText('115.50p')
+    // 1,155 / 2,461.82 and 1,306.82 / 2,461.82
+    expect(cell('VOD.L', 'Weight')).toHaveTextContent('46.9%')
+    expect(cell('AAPL', 'Weight')).toHaveTextContent('53.1%')
+    const bar = cell('AAPL', 'Weight').querySelector<HTMLElement>('.weight-bar')!
+    expect(bar.style.getPropertyValue('--w')).toMatch(/^53\.08\d*%$/)
+    expect(totalRow().querySelector('[data-label="Weight"]')).toHaveTextContent('100.0%')
+  })
+
+  it('shows – for the weight of a holding with no value', async () => {
+    const partial: Portfolio = {
+      ...portfolio,
+      holdings: [portfolio.holdings[0], { ...portfolio.holdings[1], value: null, valueGbp: null, gain: null, gainGbp: null }],
+      totals: { ...portfolio.totals, valueGbp: 1155, complete: false },
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(partial), { status: 200 })))
+    renderTable()
+
+    await screen.findByText('115.50p')
+    expect(cell('AAPL', 'Weight')).toHaveTextContent(/^–$/)
+    expect(cell('VOD.L', 'Weight')).toHaveTextContent('100.0%')
   })
 
   it('has no group headings when every holding is the same kind', async () => {
@@ -85,6 +117,13 @@ describe('HoldingsTable', () => {
     // 3,536.80 + 3,138.00
     expect(within(funds).getByText('£6,674.80')).toBeInTheDocument()
     expect(screen.getByText('£9,136.62')).toBeInTheDocument()
+
+    // Weights against the whole portfolio (£9,136.62); each subtotal is its group's share.
+    expect(cell('ISF.L', 'Weight')).toHaveTextContent('38.7%')
+    expect(cell('SMT.L', 'Weight')).toHaveTextContent('34.3%')
+    expect(stocks.querySelector('.subtotal-row [data-label="Weight"]')).toHaveTextContent('26.9%')
+    expect(funds.querySelector('.subtotal-row [data-label="Weight"]')).toHaveTextContent('73.1%')
+    expect(totalRow().querySelector('[data-label="Weight"]')).toHaveTextContent('100.0%')
   })
 
   it('filters by type and search, totalling only what is shown', async () => {
@@ -96,6 +135,9 @@ describe('HoldingsTable', () => {
     expect(screen.getByText('ISF.L')).toBeInTheDocument()
     expect(screen.getByRole('rowheader', { name: 'Total shown' })).toBeInTheDocument()
     expect(screen.getByText(/Showing 2 of 4 holdings/)).toBeInTheDocument()
+    // Weights stay shares of the whole portfolio, so the total shown is the funds' share.
+    expect(cell('ISF.L', 'Weight')).toHaveTextContent('38.7%')
+    expect(totalRow().querySelector('[data-label="Weight"]')).toHaveTextContent('73.1%')
 
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search holdings' }), { target: { value: 'scottish' } })
     expect(screen.queryByText('ISF.L')).not.toBeInTheDocument()
@@ -125,6 +167,16 @@ const withFunds: Portfolio = {
     },
   ],
   totals: { valueGbp: 9136.62, costGbp: 7866.61, gainGbp: 1270.01, gainPercent: 16.14, complete: true },
+}
+
+/** The cell in a holding's row under the given column. */
+function cell(symbol: string, column: string): HTMLElement {
+  const row = screen.getByRole('link', { name: symbol }).closest('tr')!
+  return row.querySelector(`[data-label="${column}"]`) as HTMLElement
+}
+
+function totalRow(): HTMLElement {
+  return document.querySelector('.total-row') as HTMLElement
 }
 
 function renderTable() {

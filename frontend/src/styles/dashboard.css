@@ -318,20 +318,43 @@
 }
 
 /* ---------------------------------------------------------------- Holdings */
+/* Slightly tighter than other tables, so all eight columns fit the panel at 1440 px. */
+.holdings th,
+.holdings td {
+  padding-right: var(--space-2);
+  padding-left: var(--space-2);
+}
+
+/* Full names: they wrap rather than being cut off. */
 .holdings .cell-company {
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 200px;
 }
 
 .holdings .company-name {
   font-size: var(--fs-sm);
 }
 
-/* For London rows the listing-currency value repeats the £ value; quieten it. */
-.holdings .same-currency {
+/* US rows: the value in dollars under the £ value. */
+.holdings .value-native {
+  display: block;
   color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+/* Share of the whole portfolio: a 32 px bar filled to --w, then the percentage. */
+.holdings .cell-weight {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.holdings .weight-bar {
+  display: inline-block;
+  width: 32px;
+  height: 4px;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: linear-gradient(var(--link), var(--link)) no-repeat 0 0 / var(--w, 0%) 100%, var(--border);
 }
 
 .holdings tbody tr:hover {
@@ -684,10 +707,6 @@
   .holdings .table-note td {
     grid-column: 1 / -1;
     max-width: none;
-  }
-
-  .holdings .col-native.same-currency {
-    display: none;
   }
 
   .holdings .total-row {

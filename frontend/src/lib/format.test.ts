@@ -18,6 +18,7 @@ describe('formatPercent and changeClass', () => {
   it('signs gains', () => {
     expect(formatPercent(3.678)).toBe('+3.68%')
     expect(formatPercent(-0.81)).toBe('-0.81%')
+    expect(formatPercent(46.917, false, 1)).toBe('46.9%')
     expect(changeClass(-1)).toBe('down')
     expect(changeClass(0)).toBe('flat')
   })
