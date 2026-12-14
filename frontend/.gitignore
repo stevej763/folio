@@ -27,3 +27,6 @@ dist-ssr
 /test-results/
 /playwright-report/
 /e2e/.auth/
+
+# Check script logs (scripts/check.sh)
+/build/
