@@ -4,6 +4,7 @@ import { AuthGate } from './components/AuthGate'
 import { HealthPill } from './components/HealthPill'
 import { MarketStrip } from './components/MarketStrip'
 import { MoreSheet } from './components/MoreSheet'
+import { PhoneBack } from './components/PhoneBack'
 import { PhoneBarTools } from './components/PhoneBarTools'
 import { TabBar } from './components/TabBar'
 import { UserMenu } from './components/UserMenu'
@@ -41,6 +42,7 @@ function Shell() {
             <Link to="/" className="app-home">
               <Wordmark />
             </Link>
+            <PhoneBack />
             <nav className="app-nav" aria-label="Main">
               <NavLink to="/" end>
                 Dashboard

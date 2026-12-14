@@ -505,19 +505,142 @@
   }
 }
 
+/* Phone only: the position strip and the tabs. */
+.your-position,
+.company-tabs,
+.tab-empty {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .company-header {
     grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
   }
 
+  .company-logo,
+  .company-monogram {
+    width: 40px;
+    height: 40px;
+  }
+
+  .company-title h1 {
+    font-size: var(--fs-xl);
+  }
+
+  .company-facts {
+    font-size: var(--fs-sm);
+  }
+
+  /* Price, change, then "as of" pushed to the right. */
   .company-quote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
     grid-column: 1 / -1;
     text-align: left;
   }
 
   .company-quote .quote-price {
     display: inline;
-    margin-right: var(--space-2);
+    font-size: 28px;
+  }
+
+  .company-quote .quote-change {
+    font-size: 15px;
+  }
+
+  .company-quote .quote-asof {
+    display: inline;
+    margin-left: auto;
+  }
+
+  .your-position {
+    display: block;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .position-title {
+    margin-bottom: var(--space-1);
+    color: var(--text-muted);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .your-position dl {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .your-position dt {
+    color: var(--text-muted);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 500;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .your-position dd {
+    margin: 0;
+    overflow: hidden;
+    font-size: var(--fs-md);
+    font-weight: 600;
+    text-overflow: ellipsis;
+  }
+
+  .company-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--border);
+  }
+
+  .company-tabs button {
+    min-height: var(--touch);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--fs-lg);
+    font-weight: 500;
+  }
+
+  .company-tabs button[aria-selected='true'] {
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .company-tabs button:hover:not(:disabled) {
+    background: transparent;
+  }
+
+  .company-tabs button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* One tab at a time. */
+  .company-page[data-tab='news'] .company-side,
+  .company-page:not([data-tab='news']) .company-body > .panel-feed,
+  .company-page:not([data-tab='info']) .lei-callout,
+  .company-page:not([data-tab='info']) .company-reference,
+  .company-page:not([data-tab='trades']) .company-trades,
+  .company-page:not([data-tab='dividends']) .company-dividends {
+    display: none;
+  }
+
+  .company-page[data-tab='trades'] .company-side:not(:has(.company-trades)) .tab-empty-trades,
+  .company-page[data-tab='dividends'] .company-side:not(:has(.company-dividends)) .tab-empty-dividends {
+    display: block;
   }
 }
 

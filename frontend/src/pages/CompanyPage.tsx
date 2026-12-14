@@ -1,22 +1,54 @@
-import { useParams } from 'react-router'
-import { useCompany, useQuotes, useUpdateAssetType } from '../api/hooks'
-import type { AssetType, Company } from '../api/types'
+import type { KeyboardEvent } from 'react'
+import { useParams, useSearchParams } from 'react-router'
+import { useCompany, usePortfolio, useQuotes, useUpdateAssetType } from '../api/hooks'
+import type { AssetType, Company, Holding } from '../api/types'
 import { CompanyDividends, CompanyTrades } from '../components/CompanyHistory'
 import { FeedList } from '../components/FeedList'
-import { changeClass, formatLondonTime, formatPercent, formatPrice } from '../lib/format'
+import { changeClass, formatLondonTime, formatMoney, formatPercent, formatPrice } from '../lib/format'
+
+const TABS = [
+  { id: 'news', label: 'News' },
+  { id: 'trades', label: 'Trades' },
+  { id: 'dividends', label: 'Dividends' },
+  { id: 'info', label: 'Info' },
+] as const
+type Tab = (typeof TABS)[number]['id']
 
 export function CompanyPage() {
   const symbol = (useParams().symbol ?? '').toUpperCase()
   const company = useCompany(symbol)
   const quotes = useQuotes(symbol ? [symbol] : [])
   const quote = quotes.data?.[symbol]
+  const holding = usePortfolio().data?.holdings.find((h) => h.symbol === symbol)
+  // Phones show one part of the page at a time, picked with tabs kept in ?tab=.
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = TABS.find((t) => t.id === params.get('tab'))?.id ?? 'news'
+
+  function show(next: Tab) {
+    if (next === tab) return
+    setParams((p) => {
+      const copy = new URLSearchParams(p)
+      if (next === 'news') copy.delete('tab')
+      else copy.set('tab', next)
+      return copy
+    })
+  }
+
+  function onTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const at = TABS.findIndex((t) => t.id === tab)
+    const next = TABS[(at + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id
+    show(next)
+    document.getElementById(`company-tab-${next}`)?.focus()
+  }
 
   if (company.isPending) return <p className="state state-loading">Loading…</p>
   if (company.isError) return <p className="state state-error">{company.error.message}</p>
   const c = company.data
 
   return (
-    <div className="page company-page">
+    <div className="page company-page" data-tab={tab}>
       <header className="company-header">
         {c.logoUrl ? (
           <img className="company-logo" src={c.logoUrl} alt="" width={48} height={48} />
@@ -45,8 +77,26 @@ export function CompanyPage() {
         )}
       </header>
 
+      {holding && <YourPosition holding={holding} />}
+
+      <div className="company-tabs" role="tablist" aria-label="Company" onKeyDown={onTabKeyDown}>
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`company-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1}
+            onClick={() => show(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {c.market === 'UK' && !c.lei && (
-        <p className="callout" role="note">
+        <p className="callout lei-callout" role="note">
           <strong>No LEI found.</strong> RNS announcements can’t be fetched for this company until it has one; news and
           Companies House filings still arrive.
         </p>
@@ -56,6 +106,9 @@ export function CompanyPage() {
         <div className="company-side">
           <CompanyTrades symbol={c.symbol} />
           <CompanyDividends symbol={c.symbol} />
+          {/* Phones, when that tab's panel has nothing to show. */}
+          <p className="state state-empty tab-empty tab-empty-trades">No Trading 212 trades for this company.</p>
+          <p className="state state-empty tab-empty tab-empty-dividends">No dividends from this company yet.</p>
           <aside className="panel company-reference" aria-labelledby="reference-heading">
             <h2 id="reference-heading" className="panel-title">
               Reference
@@ -117,6 +170,39 @@ export function CompanyPage() {
         </section>
       </div>
     </div>
+  )
+}
+
+/** Phones: shares, average price, value and gain for a company you hold. */
+function YourPosition({ holding: h }: { holding: Holding }) {
+  const avg = h.cost !== null && h.shares ? h.cost / h.shares : null
+  // Shown like the price: London in pence.
+  const pence = h.priceCurrency === 'GBX' || h.priceCurrency === 'GBp'
+  const avgText = avg === null ? '–' : pence ? formatPrice(avg * 100, 'GBX') : formatPrice(avg, h.currency)
+  return (
+    <section className="your-position" aria-labelledby="position-heading">
+      <h2 id="position-heading" className="position-title">
+        Your position
+      </h2>
+      <dl>
+        <div>
+          <dt>Shares</dt>
+          <dd className="num">{h.shares.toLocaleString('en-GB', { maximumFractionDigits: 6 })}</dd>
+        </div>
+        <div>
+          <dt>Avg</dt>
+          <dd className="num">{avgText}</dd>
+        </div>
+        <div>
+          <dt>Value</dt>
+          <dd className="num">{formatMoney(h.valueGbp, 'GBP')}</dd>
+        </div>
+        <div>
+          <dt>Gain %</dt>
+          <dd className={`num ${changeClass(h.gainPercent)}`}>{formatPercent(h.gainPercent)}</dd>
+        </div>
+      </dl>
+    </section>
   )
 }
 

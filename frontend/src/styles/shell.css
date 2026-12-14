@@ -451,6 +451,7 @@
 
 /* Phone-only parts of the shell: the top bar's icon buttons and the bottom tab bar. */
 .phone-tools,
+.phone-back,
 .tab-bar {
   display: none;
 }
@@ -485,6 +486,28 @@
     display: flex;
     align-items: center;
     margin-left: auto;
+  }
+
+  /* Company pages: Back and the symbol instead of the wordmark. */
+  .app-bar:has(.phone-back) .app-home {
+    display: none;
+  }
+
+  .phone-back {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: calc(-1 * var(--space-3));
+  }
+
+  .phone-back .phone-icon-button {
+    color: var(--header-text);
+  }
+
+  .phone-back-symbol {
+    font-family: var(--font-num);
+    font-size: var(--fs-lg);
+    font-weight: 600;
   }
 
   .phone-icon-button {

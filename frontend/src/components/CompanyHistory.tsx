@@ -6,7 +6,7 @@ export function CompanyTrades({ symbol }: { symbol: string }) {
   const { data } = useBrokerOrders(symbol)
   if (!data || data.length === 0) return null
   return (
-    <section className="panel company-history" aria-labelledby="trades-heading">
+    <section className="panel company-history company-trades" aria-labelledby="trades-heading">
       <h2 id="trades-heading" className="panel-title">
         Your trades
       </h2>
@@ -53,7 +53,7 @@ export function CompanyDividends({ symbol }: { symbol: string }) {
   const sameCurrency = data.every((d) => d.currency === currency)
   const total = data.reduce((sum, d) => sum + d.amount, 0)
   return (
-    <section className="panel company-history" aria-labelledby="company-dividends-heading">
+    <section className="panel company-history company-dividends" aria-labelledby="company-dividends-heading">
       <h2 id="company-dividends-heading" className="panel-title">
         Dividends received
       </h2>
