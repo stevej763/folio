@@ -40,6 +40,8 @@ class DailySummaryServiceTest extends IntegrationTest {
         jdbc.update("delete from position_snapshot");
         jdbc.update("delete from portfolio_snapshot");
         jdbc.update("delete from broker_transaction");
+        jdbc.update("delete from bank_holiday");
+        jdbc.update("delete from index_snapshot");
         jdbc.update("delete from company where symbol like 'EMAILTEST%'");
     }
 
@@ -156,10 +158,51 @@ class DailySummaryServiceTest extends IntegrationTest {
     }
 
     @Test
-    void previousWeekdaySkipsWeekends() {
-        assertThat(DailySummaryService.previousWeekday(MON)).isEqualTo(FRI);
-        assertThat(DailySummaryService.previousWeekday(SUN)).isEqualTo(FRI);
-        assertThat(DailySummaryService.previousWeekday(TUE)).isEqualTo(MON);
+    void skipsBankHolidaysOnBothSidesOfTheComparison() {
+        holiday(MON, "Made-up Monday");
+        portfolio(THU, "1000.00", "0");
+        portfolio(FRI, "1010.00", "0");
+        portfolio(MON, "1010.00", "0"); // the snapshot still runs, but the market was shut
+        portfolio(TUE, "1030.20", "0");
+
+        DailySummary tuesday = service.summary(TUE).orElseThrow();
+        assertThat(tuesday.asOf()).isEqualTo(FRI);
+        assertThat(tuesday.stale()).isFalse(); // Monday was a holiday, so Friday is the last close
+
+        DailySummary wednesday = service.summary(WED).orElseThrow();
+        assertThat(wednesday.asOf()).isEqualTo(TUE);
+        assertThat(wednesday.baseline()).isEqualTo(FRI);
+        assertThat(wednesday.dayChangePercent()).isEqualByComparingTo("2.00");
+        assertThat(wednesday.stale()).isFalse();
+    }
+
+    @Test
+    void comparesTheIndicesOverTheSameTwoCloses() {
+        portfolio(THU, "1000.00", "0");
+        portfolio(FRI, "1010.00", "0");
+        index(THU, "^FTSE", "FTSE 100", "10000", null, THU);
+        index(FRI, "^FTSE", "FTSE 100", "10050", "0.40", FRI); // own change is ignored: the closes give 0.50%
+        index(FRI, "^FTMC", "FTSE 250", "20000", "-1.234", FRI); // no Thursday row: falls back to its own change
+        index(THU, "^GSPC", "S&P 500", "6000", null, THU);
+        index(FRI, "^GSPC", "S&P 500", "6000", "0", THU); // didn't trade on Friday: left out
+
+        DailySummary s = service.summary(MON).orElseThrow();
+
+        assertThat(s.indices()).extracting(DailySummary.IndexMove::label).containsExactly("FTSE 100", "FTSE 250");
+        assertThat(s.indices().get(0).changePercent()).isEqualByComparingTo("0.50");
+        assertThat(s.indices().get(1).changePercent()).isEqualByComparingTo("-1.23");
+    }
+
+    private void index(LocalDate day, String symbol, String label, String close, String changePercent,
+                       LocalDate marketDate) {
+        jdbc.update("""
+                insert into index_snapshot (as_of, symbol, label, close, change_percent, market_date, taken_at)
+                values (?, ?, ?, ?, ?, ?, now())""", Date.valueOf(day), symbol, label, new BigDecimal(close),
+                changePercent == null ? null : new BigDecimal(changePercent), Date.valueOf(marketDate));
+    }
+
+    private void holiday(LocalDate day, String title) {
+        jdbc.update("insert into bank_holiday (day, title, synced_at) values (?, ?, now())", Date.valueOf(day), title);
     }
 
     private void portfolio(LocalDate day, String value, String cash) {

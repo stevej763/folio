@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.sql.Date;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -15,6 +14,8 @@ import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import app.folio.calendar.TradingCalendar;
+import app.folio.email.DailySummary.IndexMove;
 import app.folio.email.DailySummary.Mover;
 import app.folio.history.PortfolioHistoryService;
 import app.folio.history.PortfolioHistoryService.Point;
@@ -23,8 +24,8 @@ import app.folio.market.FxService;
 
 /**
  * Builds the daily email from the nightly snapshots, not live quotes, so it matches the Performance chart.
- * It compares the latest weekday snapshot with the weekday one before it: on a Monday that is Friday's close
- * against Thursday's, as weekend snapshots only repeat Friday's prices.
+ * It compares the latest trading-day snapshot with the trading-day one before it: on a Monday that is Friday's
+ * close against Thursday's, as weekend and bank holiday snapshots only repeat the last close.
  */
 @Service
 public class DailySummaryService {
@@ -35,24 +36,32 @@ public class DailySummaryService {
     private final JdbcTemplate jdbc;
     private final PortfolioHistoryService history;
     private final FxService fx;
+    private final TradingCalendar calendar;
 
-    public DailySummaryService(JdbcTemplate jdbc, PortfolioHistoryService history, FxService fx) {
+    public DailySummaryService(JdbcTemplate jdbc, PortfolioHistoryService history, FxService fx,
+                               TradingCalendar calendar) {
         this.jdbc = jdbc;
         this.history = history;
         this.fx = fx;
+        this.calendar = calendar;
     }
 
     /** The summary to send on {@code today} (a London date); empty when there are no snapshots before it. */
     public Optional<DailySummary> summary(LocalDate today) {
-        List<LocalDate> days = jdbc.queryForList(
-                "select distinct as_of from portfolio_snapshot where as_of < ? order by as_of desc limit 10",
-                LocalDate.class, Date.valueOf(today)).stream().filter(DailySummaryService::isWeekday).toList();
+        List<LocalDate> recent = jdbc.queryForList(
+                "select distinct as_of from portfolio_snapshot where as_of < ? order by as_of desc limit 14",
+                LocalDate.class, Date.valueOf(today));
+        if (recent.isEmpty()) {
+            return Optional.empty();
+        }
+        var trading = calendar.tradingDays(recent.getLast(), today);
+        List<LocalDate> days = recent.stream().filter(trading).toList();
         if (days.isEmpty()) {
             return Optional.empty();
         }
         LocalDate asOf = days.get(0);
         LocalDate baseline = days.size() > 1 ? days.get(1) : null;
-        boolean stale = !asOf.equals(previousWeekday(today));
+        boolean stale = !asOf.equals(calendar.previousTradingDay(today));
 
         List<Point> points = history.history(baseline == null ? asOf : baseline, asOf);
         Point end = find(points, asOf);
@@ -78,7 +87,30 @@ public class DailySummaryService {
 
         return Optional.of(new DailySummary(asOf, baseline, stale, value, end == null ? null : end.cash(),
                 dayChange, dayChangePercent, netContributed, totalGain, percent(totalGain, netContributed),
-                gainers, losers));
+                gainers, losers, baseline == null ? List.of() : indices(baseline, asOf)));
+    }
+
+    /**
+     * Each index's move between the two closes, from the index snapshots. An index that didn't trade on
+     * {@code asOf} (its quote is from an earlier day, e.g. a US holiday) is left out. Without a baseline
+     * snapshot (the first night after the indices started being saved) its own day change is used.
+     */
+    private List<IndexMove> indices(LocalDate baseline, LocalDate asOf) {
+        return jdbc.query("""
+                select d.label, d.close, d.change_percent, b.close as before_close
+                from index_snapshot d
+                left join index_snapshot b on b.as_of = ? and b.symbol = d.symbol
+                where d.as_of = ? and d.market_date = d.as_of
+                order by d.label
+                """, (rs, i) -> {
+                    BigDecimal before = rs.getBigDecimal("before_close");
+                    BigDecimal change = before != null && before.signum() > 0
+                            ? rs.getBigDecimal("close").divide(before, MathContext.DECIMAL64).subtract(BigDecimal.ONE)
+                                    .multiply(HUNDRED)
+                            : rs.getBigDecimal("change_percent");
+                    return change == null ? null
+                            : new IndexMove(rs.getString("label"), change.setScale(2, RoundingMode.HALF_UP));
+                }, Date.valueOf(baseline), Date.valueOf(asOf)).stream().filter(java.util.Objects::nonNull).toList();
     }
 
     /**
@@ -119,18 +151,6 @@ public class DailySummaryService {
                     a.impact() == null || b.impact() == null ? null : a.impact().add(b.impact())));
         }
         return List.copyOf(byTicker.values());
-    }
-
-    static LocalDate previousWeekday(LocalDate day) {
-        LocalDate d = day.minusDays(1);
-        while (!isWeekday(d)) {
-            d = d.minusDays(1);
-        }
-        return d;
-    }
-
-    private static boolean isWeekday(LocalDate d) {
-        return d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY;
     }
 
     private static Point find(List<Point> points, LocalDate day) {

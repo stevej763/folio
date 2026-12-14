@@ -1,5 +1,6 @@
 package app.folio.history;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 
@@ -14,8 +15,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Takes the nightly portfolio snapshot just after midnight London time, dated the day before (the day
- * whose closing prices it holds). If the app was down at midnight and starts before the London open, it
+ * Takes the nightly portfolio snapshot, and saves the market indices' closes, just after midnight London
+ * time, dated the day before (the day whose closing prices they hold). If the app was down at midnight and starts before the London open, it
  * catches up; later than that the prices have moved on, so the day is left as a gap.
  * Off with app.ingest.enabled=false.
  */
@@ -27,31 +28,38 @@ public class PortfolioSnapshotScheduler {
     private static final LocalTime CATCH_UP_UNTIL = LocalTime.of(8, 0);
 
     private final PortfolioSnapshotService snapshots;
+    private final IndexSnapshotService indices;
     private final TaskExecutor executor;
 
-    public PortfolioSnapshotScheduler(PortfolioSnapshotService snapshots,
+    public PortfolioSnapshotScheduler(PortfolioSnapshotService snapshots, IndexSnapshotService indices,
                                       @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
         this.snapshots = snapshots;
+        this.indices = indices;
         this.executor = executor;
     }
 
     @Scheduled(cron = "${app.history.snapshot-cron:0 5 0 * * *}", zone = "Europe/London")
     public void nightly() {
+        LocalDate yesterday = snapshots.today().minusDays(1);
         if (snapshots.isConfigured()) {
-            snapshots.snapshot(snapshots.today().minusDays(1));
+            snapshots.snapshot(yesterday);
         }
+        indices.snapshot(yesterday);
     }
 
     @EventListener(ApplicationReadyEvent.class)
     public void catchUp() {
-        if (!snapshots.isConfigured()) {
+        ZonedDateTime now = ZonedDateTime.now(PortfolioSnapshotService.LONDON);
+        LocalDate yesterday = now.toLocalDate().minusDays(1);
+        if (!now.toLocalTime().isBefore(CATCH_UP_UNTIL)) {
             return;
         }
-        ZonedDateTime now = ZonedDateTime.now(PortfolioSnapshotService.LONDON);
-        var yesterday = now.toLocalDate().minusDays(1);
-        if (now.toLocalTime().isBefore(CATCH_UP_UNTIL) && !snapshots.has(yesterday)) {
+        if (snapshots.isConfigured() && !snapshots.has(yesterday)) {
             log.info("No snapshot for {}: taking it now", yesterday);
             executor.execute(() -> snapshots.snapshot(yesterday));
+        }
+        if (!indices.has(yesterday)) {
+            executor.execute(() -> indices.snapshot(yesterday));
         }
     }
 }

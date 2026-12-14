@@ -1,11 +1,15 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import {
+  useBankHolidays,
   useBlockedPublishers,
   useBlockPublisher,
+  useEmailSettings,
   useIngestStatus,
   useRunProvider,
   useStorage,
   useSnapshotStatus,
+  useSyncBankHolidays,
   useTrading212Status,
   useTrading212Sync,
   useUnblockPublisher,
@@ -13,7 +17,7 @@ import {
 import type { ProviderInfo } from '../api/types'
 import { ACCOUNT_LABEL } from '../lib/broker'
 import { formatDate, formatLondonTime, formatMoney, timeAgo } from '../lib/format'
-import { providerState } from '../lib/health'
+import { emailState, providerState } from '../lib/health'
 
 const KIND_LABEL: Record<ProviderInfo['kind'], string> = {
   COMPANY_NEWS: 'News (per company)',
@@ -27,9 +31,10 @@ export function StatusPage() {
     <div className="page status-page">
       <header className="page-header">
         <h1>Status</h1>
-        <p>Broker sync, news and filings sources, what is stored, and blocked publishers.</p>
+        <p>Broker sync, the daily email, news and filings sources, what is stored, and blocked publishers.</p>
       </header>
       <Broker />
+      <DailyEmail />
       <Providers />
       <Problems />
       <div className="status-columns">
@@ -145,6 +150,85 @@ function Broker() {
         </>
       )}
     </section>
+  )
+}
+
+const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+const day = (iso: string) => DAY.format(new Date(`${iso}T00:00:00Z`))
+
+/** The weekday-morning email: whether the last send worked, and the bank holidays it skips. */
+function DailyEmail() {
+  const { data } = useEmailSettings()
+  if (!data) return null
+  const { key, label } = emailState(data)
+  return (
+    <section className="panel" aria-labelledby="email-heading">
+      <h2 id="email-heading" className="panel-title">
+        Daily email
+      </h2>
+      <dl className="storage email-status">
+        <dt>State</dt>
+        <dd>
+          <span className="state-pill" data-state={key}>
+            {label}
+          </span>
+        </dd>
+        {data.enabled && data.mailConfigured && (
+          <>
+            <dt>Schedule</dt>
+            <dd>
+              Weekdays at {data.sendTime} to {data.recipient}, except bank holidays
+            </dd>
+            <dt>Last sent</dt>
+            <dd>{data.lastSentOn ? day(data.lastSentOn) : 'never'}</dd>
+          </>
+        )}
+        {data.lastError && (
+          <>
+            <dt>Last error</dt>
+            <dd className="cell-error">
+              {data.lastError}
+              {data.lastAttemptAt && <span className="muted"> ({formatLondonTime(data.lastAttemptAt)})</span>}
+            </dd>
+          </>
+        )}
+      </dl>
+      <BankHolidays />
+      <p className="panel-note">
+        Change the recipient and send time, preview it or send a test in <Link to="/account#email">Account</Link>.
+        {data.lastError && ' A failed send is tried again every 15 minutes for 4 hours after the send time.'}
+      </p>
+    </section>
+  )
+}
+
+function BankHolidays() {
+  const { data } = useBankHolidays()
+  const sync = useSyncBankHolidays()
+  if (!data) return null
+  const error = data.lastSync?.error
+  return (
+    <p className="panel-note">
+      Bank holidays (England and Wales, from GOV.UK):{' '}
+      {data.known === 0 ? (
+        'none known yet, so only weekends are skipped.'
+      ) : (
+        <>
+          {data.next ? `next is ${data.next.title}, ${day(data.next.day)}` : 'none coming up'}; known until{' '}
+          {formatDate(data.knownUntil!)}.
+        </>
+      )}
+      {data.lastSync && !error && (
+        <>
+          {' '}
+          Synced <time dateTime={data.lastSync.at}>{timeAgo(data.lastSync.at)} ago</time>.
+        </>
+      )}
+      {error && <span className="state-error"> The last sync failed: {error}</span>}{' '}
+      <button type="button" className="button-quiet" onClick={() => sync.mutate()} disabled={sync.isPending}>
+        {sync.isPending ? 'Syncing…' : 'Sync bank holidays'}
+      </button>
+    </p>
   )
 }
 

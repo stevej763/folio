@@ -186,19 +186,26 @@ list of blocked publishers (add one there, or with *Block* on any article in the
 ### Daily email
 
 On weekday mornings Folio can email a summary: the portfolio's value at the last close, the change
-since the trading day before (money paid in or out doesn't count as a gain), and the three biggest
-risers and fallers. It is built from the nightly snapshots, so it matches the Performance chart. On
-a Monday it reports Friday's close.
+since the trading day before (money paid in or out doesn't count as a gain), whether that beat the
+FTSE 100, FTSE 250 and S&P 500 over the same two closes, and the three biggest risers and fallers.
+It is built from the nightly snapshots, which also save the indices' closes, so it matches the
+Performance chart. On a Monday it reports Friday's close.
+
+No email is sent on England and Wales bank holidays, and the day after one compares the last two
+trading days. The holidays are fetched from GOV.UK (`https://www.gov.uk/bank-holidays.json`) at
+startup and weekly, and stored, so the server needs outbound HTTPS to www.gov.uk. If it can't reach
+it, the holidays already stored are used. The Status page shows what is known and has a sync button.
 
 1. Set SMTP in `.env` (see `.env.example`). The server only needs outbound access to the SMTP
    server; nothing has to reach it from outside. With Gmail, use an app password, not your normal
    one.
 2. Restart, then on the **Account** page add the recipient, choose the send time (London time,
-   default 07:30), switch it on and click *Send test email*.
+   default 07:30), switch it on and click *Send test email*. *Preview* shows the email in the page
+   without sending it, and works before SMTP is set up.
 
 The email goes out once per weekday. If the app is down at the send time, it still sends when the app
 comes back, for up to four hours after the send time. A failed send is retried every 15 minutes in
-that window, and the error is shown on the Account page.
+that window. A failure shows in the header's status pill and on the Status and Account pages.
 
 ## 7. Backups
 

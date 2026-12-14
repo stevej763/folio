@@ -129,6 +129,39 @@
   font-size: var(--fs-sm);
 }
 
+.email-preview {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.email-headers {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.email-headers dt {
+  color: var(--text-muted);
+}
+
+.email-headers dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The email brings its own light background, as it has in a mail client. */
+.email-frame {
+  width: 100%;
+  max-width: 600px;
+  height: 720px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: #f5f5f4;
+}
+
 .theme-toggle.large button {
   min-height: 32px;
   padding: 0 var(--space-3);

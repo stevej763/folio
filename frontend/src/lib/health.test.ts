@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { BrokerAccountStatus, IngestStatus, ProviderInfo, Trading212Status } from '../api/types'
-import { providerState, summariseHealth } from './health'
+import type { BrokerAccountStatus, EmailSettings, IngestStatus, ProviderInfo, Trading212Status } from '../api/types'
+import { emailState, providerState, summariseHealth } from './health'
 
 const run = (failures: number) => ({
   provider: 'p', startedAt: '2026-12-14T08:00:00Z', finishedAt: '2026-12-14T08:01:00Z',
@@ -71,5 +71,34 @@ describe('summariseHealth', () => {
   it('is unknown until both are loaded', () => {
     expect(summariseHealth(undefined, broker())).toEqual({ level: 'unknown', count: 0 })
     expect(summariseHealth(ingest(), undefined)).toEqual({ level: 'unknown', count: 0 })
+  })
+})
+
+function email(overrides: Partial<EmailSettings> = {}): EmailSettings {
+  return {
+    enabled: true, recipient: 'me@example.com', sendTime: '07:30', mailConfigured: true, from: 'folio@example.com',
+    lastSentOn: '2026-12-11', lastAttemptAt: null, lastError: null, ...overrides,
+  }
+}
+
+describe('the daily email', () => {
+  it('has a state like a source', () => {
+    expect(emailState(email())).toEqual({ key: 'ok', label: 'OK' })
+    expect(emailState(email({ lastError: 'nope' }))).toEqual({ key: 'errors', label: 'Failing' })
+    expect(emailState(email({ lastSentOn: null }))).toEqual({ key: 'waiting', label: 'Waiting for first send' })
+    expect(emailState(email({ enabled: false, lastError: 'nope' }))).toEqual({ key: 'off', label: 'Off' })
+    expect(emailState(email({ mailConfigured: false }))).toEqual({ key: 'off', label: 'Off (not configured)' })
+  })
+
+  it('counts as an error while its last send failed', () => {
+    expect(summariseHealth(ingest(provider('a')), broker(), email({ lastError: 'nope' }))).toEqual({
+      level: 'error',
+      count: 1,
+    })
+    expect(summariseHealth(ingest(provider('a')), broker(), email({ enabled: false, lastError: 'nope' }))).toEqual({
+      level: 'ok',
+      count: 0,
+    })
+    expect(summariseHealth(ingest(provider('a')), broker(), undefined)).toEqual({ level: 'ok', count: 0 })
   })
 })

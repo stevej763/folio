@@ -343,3 +343,28 @@ export interface EmailSettings {
 }
 
 export type EmailSettingsInput = Pick<EmailSettings, 'enabled' | 'recipient' | 'sendTime'>
+
+/** Today's daily email as it would be sent (GET /api/settings/email/preview). */
+export interface EmailPreview {
+  subject: string
+  from: string | null
+  to: string | null
+  html: string
+  text: string
+}
+
+export interface BankHoliday {
+  day: string
+  title: string
+}
+
+/** UK bank holidays synced from GOV.UK (GET /api/calendar/holidays/status). */
+export interface BankHolidayStatus {
+  known: number
+  /** The next holiday from today, or null when none is known. */
+  next: BankHoliday | null
+  /** The last holiday GOV.UK has published so far. */
+  knownUntil: string | null
+  /** The last sync since the app started; error is set when it failed. */
+  lastSync: { at: string; saved: number; error: string | null } | null
+}

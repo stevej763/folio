@@ -19,6 +19,8 @@ import type {
   BrokerOrder,
   DividendSummary,
   Contributions,
+  BankHolidayStatus,
+  EmailPreview,
   EmailSettings,
   EmailSettingsInput,
   HistoryPoint,
@@ -51,6 +53,7 @@ export const keys = {
   contributions: ['history', 'contributions'] as const,
   snapshotStatus: ['history', 'status'] as const,
   emailSettings: ['settings', 'email'] as const,
+  bankHolidays: ['calendar', 'holidays'] as const,
 }
 
 export function useWatchlist() {
@@ -336,4 +339,25 @@ export function useSaveEmailSettings() {
 /** Sends today's summary to the saved recipient now. */
 export function useSendTestEmail() {
   return useMutation({ mutationFn: () => apiSend<void>('POST', '/api/settings/email/test') })
+}
+
+/** Today's email as it would be sent, fetched on demand (a fresh copy each time). */
+export function useEmailPreview() {
+  return useMutation({ mutationFn: () => apiGet<EmailPreview>('/api/settings/email/preview') })
+}
+
+export function useBankHolidays() {
+  return useQuery({
+    queryKey: keys.bankHolidays,
+    queryFn: () => apiGet<BankHolidayStatus>('/api/calendar/holidays/status'),
+  })
+}
+
+/** Syncs the bank holidays from GOV.UK now. */
+export function useSyncBankHolidays() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiSend<BankHolidayStatus>('POST', '/api/calendar/holidays/sync'),
+    onSuccess: (status) => client.setQueryData(keys.bankHolidays, status),
+  })
 }

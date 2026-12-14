@@ -57,6 +57,12 @@ public class EmailSettingsController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Today's email as it would be sent (subject, addresses, HTML and text), without sending it. */
+    @GetMapping("/preview")
+    public DailyEmailService.Preview preview() {
+        return email.preview();
+    }
+
     private EmailSettingsDto dto(EmailSettings s) {
         return new EmailSettingsDto(s.isEnabled(), s.getRecipient(), s.getSendTime(), mail.isConfigured(),
                 mail.from(), s.getLastSentOn(), s.getLastAttemptAt(), s.getLastError());

@@ -14,6 +14,8 @@ import type {
   BrokerDividend,
   BrokerOrder,
   DividendSummary,
+  BankHolidayStatus,
+  EmailPreview,
   EmailSettings,
   EmailSettingsInput,
   WatchlistItem,
@@ -77,6 +79,70 @@ function buildEmailSettings(): EmailSettings {
     lastError: null,
   }
 }
+/** The last weekday before today, as the email names it ("Friday 11 Dec"). */
+function lastClose(now: Date): Date {
+  const d = new Date(now)
+  do d.setDate(d.getDate() - 1)
+  while (d.getDay() === 0 || d.getDay() === 6)
+  return d
+}
+
+/** A copy of the real email's layout with made-up figures, for the Account page's preview. */
+function buildEmailPreview(now: Date, email: EmailSettings): EmailPreview {
+  const day = lastClose(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })
+  const green = '#1a7f37'
+  const red = '#c62828'
+  const muted = '#6b7280'
+  const cell = 'padding:4px 0;border-top:1px solid #e7e5e4'
+  const rows = (items: [string, string, string, string][]) =>
+    items
+      .map(
+        ([name, pct, colour, extra]) =>
+          `<tr><td style="${cell}">${name}</td><td align="right" style="${cell};color:${colour}">${pct}</td>` +
+          `<td align="right" style="${cell};padding-left:12px;color:${extra.startsWith('Behind') ? red : extra.startsWith('Beat') ? green : muted}">${extra}</td></tr>`,
+      )
+      .join('')
+  const table = (heading: string, body: string) =>
+    `<tr><td><div style="font-size:13px;font-weight:600;padding-top:24px;padding-bottom:4px">${heading}</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${body}</table></td></tr>`
+  const html =
+    `<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c1917">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px">` +
+    `<tr><td><div style="font-size:15px">Hi Steve, here’s your daily portfolio update for ${day}.</div></td></tr>` +
+    `<tr><td><div style="font-size:15px;font-style:italic;color:${muted};padding-top:12px">Green across the board. Try not to tell everyone at once.</div></td></tr>` +
+    `<tr><td><div style="font-size:32px;font-weight:600;padding-top:20px">£48,213.07</div></td></tr>` +
+    `<tr><td><div style="font-size:16px;font-weight:600;color:${green}">+£402.18 (+0.84%) <span style="font-weight:400;color:${muted}">since the day before</span></div></td></tr>` +
+    `<tr><td><div style="font-size:13px;color:${muted};padding-top:8px">Total gain <span style="color:${green}">+£6,213.07 (+14.79%)</span> on £42,000.00 paid in &middot; Cash £312.40</div></td></tr>` +
+    table(
+      `Against the market <span style="font-weight:400;color:${muted}">You beat 2 of 3.</span>`,
+      rows([
+        ['FTSE 100', '+0.40%', green, 'Beat it by 0.44 pts'],
+        ['FTSE 250', '+1.10%', green, 'Behind by 0.26 pts'],
+        ['S&amp;P 500', '−0.20%', red, 'Beat it by 1.04 pts'],
+      ]),
+    ) +
+    table(
+      'Top gainers',
+      rows([
+        ['Rolls-Royce Holdings <span style="color:#6b7280">RR.L</span>', '+3.12%', green, '+£96.40'],
+        ['Games Workshop <span style="color:#6b7280">GAW.L</span>', '+1.85%', green, '+£41.22'],
+      ]),
+    ) +
+    table('Top fallers', rows([['Lloyds Banking Group <span style="color:#6b7280">LLOY.L</span>', '−1.40%', red, '−£18.75']])) +
+    '</table></body></html>'
+  return { subject: `Daily Portfolio Update for ${day}`, from: email.from, to: email.recipient, html, text: '' }
+}
+
+function buildBankHolidays(now: Date): BankHolidayStatus {
+  const year = now.getFullYear()
+  return {
+    known: 75,
+    next: { day: `${year}-12-25`, title: 'Christmas Day' },
+    knownUntil: `${year + 3}-12-26`,
+    lastSync: { at: new Date(now.getTime() - 3 * 3_600_000).toISOString(), saved: 75, error: null },
+  }
+}
+
 /** The .env default password: signs in only until a permanent password is chosen (first-run mode). */
 export const MOCK_DEFAULT_PASSWORD = 'default-password'
 /** The permanent password in signed-in and signed-out modes. */
@@ -181,7 +247,24 @@ export class MockApi {
     let m: RegExpMatchArray | null
 
     if (route === 'GET /api/settings/email') {
-      return json(empty ? { ...this.email, mailConfigured: false, from: null, lastSentOn: null } : this.email)
+      if (empty) return json({ ...this.email, mailConfigured: false, from: null, lastSentOn: null })
+      if (scenario.data === 'partial') {
+        return json({
+          ...this.email,
+          lastSentOn: null,
+          lastAttemptAt: new Date(this.now.getTime() - 20 * 60_000).toISOString(),
+          lastError: '535 5.7.8 Username and Password not accepted.',
+        })
+      }
+      return json(this.email)
+    }
+    if (route === 'GET /api/settings/email/preview') {
+      if (empty) return problem(409, 'There are no portfolio snapshots yet: the first is taken just after midnight.')
+      return json(buildEmailPreview(this.now, this.email))
+    }
+    if (route === 'GET /api/calendar/holidays/status' || route === 'POST /api/calendar/holidays/sync') {
+      if (empty) return json({ known: 0, next: null, knownUntil: null, lastSync: null })
+      return json(buildBankHolidays(this.now))
     }
     if (route === 'PUT /api/settings/email') return this.saveEmailSettings(body as EmailSettingsInput)
     if (route === 'POST /api/settings/email/test') {

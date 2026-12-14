@@ -115,6 +115,35 @@ class EmailSettingsTest extends IntegrationTest {
     }
 
     @Test
+    void previewsTodaysEmailWithoutSendingIt() throws Exception {
+        mvc.perform(get("/api/settings/email/preview"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith("There are no portfolio snapshots")));
+
+        jdbc.update("update email_settings set recipient = 'me@example.com'");
+        jdbc.update("""
+                insert into portfolio_snapshot (as_of, account, currency, total_value, cash, taken_at)
+                values (?, 'ISA', 'GBP', 1234.56, 0, now())""", Date.valueOf(lastWeekday()));
+
+        mvc.perform(get("/api/settings/email/preview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subject").value(org.hamcrest.Matchers.startsWith("Daily Portfolio Update for ")))
+                .andExpect(jsonPath("$.from").value("folio@example.test"))
+                .andExpect(jsonPath("$.to").value("me@example.com"))
+                .andExpect(jsonPath("$.html").value(org.hamcrest.Matchers.containsString("£1,234.56")))
+                .andExpect(jsonPath("$.text").value(org.hamcrest.Matchers.startsWith("Hi Me, ")));
+        verify(mailSender, never()).send(any(MimeMessage.class));
+    }
+
+    private static LocalDate lastWeekday() {
+        LocalDate day = LocalDate.now(app.folio.history.PortfolioSnapshotService.LONDON).minusDays(1);
+        while (day.getDayOfWeek().getValue() > 5) {
+            day = day.minusDays(1);
+        }
+        return day;
+    }
+
+    @Test
     void aTestEmailNeedsARecipientAndASnapshot() throws Exception {
         mvc.perform(post("/api/settings/email/test").with(csrf()))
                 .andExpect(status().isConflict())

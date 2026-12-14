@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { BlockedPublisher, IngestStatus, Storage, Trading212Status } from '../api/types'
+import { MemoryRouter } from 'react-router'
+import type { BankHolidayStatus, BlockedPublisher, EmailSettings, IngestStatus, Storage, Trading212Status } from '../api/types'
 import { StatusPage } from './StatusPage'
 
 const now = new Date().toISOString()
@@ -45,6 +46,15 @@ const trading212: Trading212Status = {
   unmapped: [{ ticker: 'SAPd_EQ', name: 'SAP', isin: 'DE0007164600' }],
 }
 
+const email: EmailSettings = {
+  enabled: true, recipient: 'me@example.com', sendTime: '07:30', mailConfigured: true, from: 'folio@example.com',
+  lastSentOn: '2026-12-11', lastAttemptAt: '2026-12-14T07:45:00Z', lastError: '535 Authentication failed',
+}
+const holidays: BankHolidayStatus = {
+  known: 75, next: { day: '2026-12-25', title: 'Christmas Day' }, knownUntil: '2029-12-26',
+  lastSync: { at: now, saved: 75, error: null },
+}
+
 function stubServer() {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
@@ -57,7 +67,11 @@ function stubServer() {
           ? trading212
           : url === '/api/portfolio/history/status'
             ? { latest: '2026-12-13', days: 3, lastRun: null }
-            : blocked
+            : url === '/api/settings/email'
+              ? email
+              : url === '/api/calendar/holidays/status'
+                ? holidays
+                : blocked
     return new Response(JSON.stringify(body), { status: 200 })
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -71,7 +85,9 @@ describe('StatusPage', () => {
     stubServer()
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <StatusPage />
+        <MemoryRouter>
+          <StatusPage />
+        </MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -86,11 +102,33 @@ describe('StatusPage', () => {
     expect(within(broker).getByRole('button', { name: 'Sync now' })).toBeEnabled()
   })
 
+  it('shows when the daily email failed, and the bank holidays it skips', async () => {
+    stubServer()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <StatusPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const panel = (await screen.findByRole('heading', { name: 'Daily email' })).parentElement!
+    expect(await within(panel).findByText('Failing')).toHaveAttribute('data-state', 'errors')
+    expect(panel).toHaveTextContent('Weekdays at 07:30 to me@example.com, except bank holidays')
+    expect(panel).toHaveTextContent('Last sentFri 11 Dec')
+    expect(panel).toHaveTextContent('535 Authentication failed')
+    expect(await within(panel).findByText(/next is Christmas Day, Fri 25 Dec; known until 26 Dec 2029/)).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/account#email')
+    expect(within(panel).getByRole('button', { name: 'Sync bank holidays' })).toBeEnabled()
+  })
+
   it('shows each source state, failing companies, storage and the blocklist', async () => {
     stubServer()
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <StatusPage />
+        <MemoryRouter>
+          <StatusPage />
+        </MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -114,7 +152,9 @@ describe('StatusPage', () => {
     const fetchMock = stubServer()
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <StatusPage />
+        <MemoryRouter>
+          <StatusPage />
+        </MemoryRouter>
       </QueryClientProvider>,
     )
 
