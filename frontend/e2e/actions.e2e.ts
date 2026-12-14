@@ -7,6 +7,7 @@ test.describe('keeping articles and blocking publishers', () => {
     await item.getByRole('button', { name: 'Keep' }).click()
     await expect(item.getByRole('button', { name: 'Kept' })).toBeVisible()
 
+    await page.getByRole('button', { name: 'Filters' }).click()
     await page.getByLabel('Kept only').check()
     const feed = page.locator('.feed')
     await expect(feed.getByRole('link', { name: 'Vodafone completes tower sale' })).toBeVisible()

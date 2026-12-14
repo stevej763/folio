@@ -27,6 +27,7 @@ test.describe('dashboard', () => {
     await expect(feed.getByRole('link', { name: 'Apple unveils new chip' })).toBeVisible()
     await expect(feed.getByRole('link', { name: 'Transaction in Own Shares' })).toHaveCount(0)
 
+    await page.getByRole('button', { name: 'Filters' }).click()
     await page.getByLabel('Show routine filings').check()
     await expect(feed.getByRole('link', { name: 'Transaction in Own Shares' })).toBeVisible()
 

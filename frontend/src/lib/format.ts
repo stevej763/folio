@@ -46,6 +46,40 @@ export function formatLondonTime(iso: string): string {
   }).format(new Date(iso))
 }
 
+/** The London calendar day a moment falls on, as "2026-12-14": for grouping by day. */
+export function londonDayKey(iso: string | Date): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: LONDON,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(iso))
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+/** "07:05" in London time. */
+export function formatLondonClock(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: LONDON, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
+    new Date(iso),
+  )
+}
+
+/** A heading for a London day: "Today · Mon 14 Dec", "Yesterday · Sun 13 Dec", or "Fri 12 Dec". */
+export function formatLondonDay(iso: string, now: Date = new Date()): string {
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: LONDON, weekday: 'short', day: 'numeric', month: 'short' }).format(
+    new Date(iso),
+  )
+  const key = londonDayKey(iso)
+  const today = londonDayKey(now)
+  if (key === today) return `Today · ${day}`
+  // The day before today's date, by calendar (noon UTC avoids any clock-change edge).
+  const yesterday = new Date(`${today}T12:00:00Z`)
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1)
+  if (key === yesterday.toISOString().slice(0, 10)) return `Yesterday · ${day}`
+  return day
+}
+
 /** "2 Nov 2026", in London time. */
 export function formatDate(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone: LONDON, day: 'numeric', month: 'short', year: 'numeric' }).format(
