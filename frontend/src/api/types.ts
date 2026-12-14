@@ -325,3 +325,21 @@ export interface SnapshotStatus {
   days: number
   lastRun: SnapshotOutcome | null
 }
+
+/** The daily summary email's settings (GET/PUT /api/settings/email). SMTP itself is set in .env. */
+export interface EmailSettings {
+  enabled: boolean
+  recipient: string | null
+  /** London time, HH:mm. */
+  sendTime: string
+  /** False until SMTP_HOST (and a sender address) are set in .env. */
+  mailConfigured: boolean
+  from: string | null
+  /** London date of the last scheduled email (test sends don't count). */
+  lastSentOn: string | null
+  lastAttemptAt: string | null
+  /** Why the last scheduled send failed; cleared by the next success. */
+  lastError: string | null
+}
+
+export type EmailSettingsInput = Pick<EmailSettings, 'enabled' | 'recipient' | 'sendTime'>
