@@ -3,6 +3,8 @@ package app.folio.email;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 
@@ -29,15 +31,24 @@ public class EmailSettingsController {
     }
 
     /**
-     * The daily email's settings. {@code mailConfigured} is false until SMTP is set up in .env; {@code from}
-     * is the sender address, for the "add it to your contacts" hint.
+     * The email settings. {@code enabled} and the {@code last*} fields are the daily email's; each round-up
+     * has its own in {@code roundups}. {@code mailConfigured} is false until SMTP is set up in .env;
+     * {@code from} is the sender address, for the "add it to your contacts" hint.
      */
     public record EmailSettingsDto(boolean enabled, String recipient, @JsonFormat(pattern = "HH:mm") LocalTime sendTime, boolean mailConfigured,
-                                   String from, LocalDate lastSentOn, Instant lastAttemptAt, String lastError) {
+                                   String from, LocalDate lastSentOn, Instant lastAttemptAt, String lastError,
+                                   List<RoundupDto> roundups) {
     }
 
+    /** A round-up email's switch and last send. */
+    public record RoundupDto(EmailKind kind, boolean enabled, LocalDate lastSentOn, Instant lastAttemptAt,
+                             String lastError) {
+    }
+
+    /** {@code roundups} switches round-ups on or off by kind; it may be left out, or name only some. */
     public record EmailSettingsUpdate(boolean enabled, String recipient,
-                                      @JsonFormat(pattern = "HH:mm") LocalTime sendTime) {
+                                      @JsonFormat(pattern = "HH:mm") LocalTime sendTime,
+                                      Map<EmailKind, Boolean> roundups) {
     }
 
     @GetMapping
@@ -47,7 +58,7 @@ public class EmailSettingsController {
 
     @PutMapping
     public EmailSettingsDto update(@RequestBody EmailSettingsUpdate update) {
-        return dto(settings.update(update.enabled(), update.recipient(), update.sendTime()));
+        return dto(settings.update(update.enabled(), update.recipient(), update.sendTime(), update.roundups()));
     }
 
     /** Sends today's summary to the saved recipient now; 409 when email or the recipient isn't set up. */
@@ -65,6 +76,8 @@ public class EmailSettingsController {
 
     private EmailSettingsDto dto(EmailSettings s) {
         return new EmailSettingsDto(s.isEnabled(), s.getRecipient(), s.getSendTime(), mail.isConfigured(),
-                mail.from(), s.getLastSentOn(), s.getLastAttemptAt(), s.getLastError());
+                mail.from(), s.getLastSentOn(), s.getLastAttemptAt(), s.getLastError(),
+                settings.roundups().stream().map(r -> new RoundupDto(r.getKind(), r.isEnabled(), r.getLastSentOn(),
+                        r.getLastAttemptAt(), r.getLastError())).toList());
     }
 }

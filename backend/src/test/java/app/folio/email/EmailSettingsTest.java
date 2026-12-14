@@ -43,7 +43,43 @@ class EmailSettingsTest extends IntegrationTest {
         jdbc.update("""
                 update email_settings set enabled = false, recipient = null, send_time = '07:30',
                     last_sent_on = null, last_attempt_at = null, last_error = null""");
+        jdbc.update("""
+                update email_roundup set enabled = false, last_sent_on = null, last_attempt_at = null,
+                    last_error = null""");
         jdbc.update("delete from portfolio_snapshot");
+    }
+
+    @Test
+    void switchesTheRoundupsOnAndOff() throws Exception {
+        mvc.perform(get("/api/settings/email"))
+                .andExpect(jsonPath("$.roundups[*].kind").value(org.hamcrest.Matchers.contains("WEEKLY", "MONTHLY",
+                        "YEARLY")))
+                .andExpect(jsonPath("$.roundups[0].enabled").value(false));
+
+        mvc.perform(put("/api/settings/email").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"enabled": false, "recipient": "me@example.com", "sendTime": "07:30",
+                                 "roundups": {"WEEKLY": true, "YEARLY": true}}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.roundups[0].enabled").value(true))
+                .andExpect(jsonPath("$.roundups[1].enabled").value(false))
+                .andExpect(jsonPath("$.roundups[2].enabled").value(true));
+
+        // Leaving roundups out keeps them as they are.
+        mvc.perform(put("/api/settings/email").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"enabled": true, "recipient": "me@example.com", "sendTime": "07:30"}"""))
+                .andExpect(jsonPath("$.roundups[0].enabled").value(true));
+    }
+
+    @Test
+    void aRoundupNeedsARecipientToo() throws Exception {
+        mvc.perform(put("/api/settings/email").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"enabled": false, "recipient": "", "sendTime": "07:30",
+                                 "roundups": {"MONTHLY": true}}"""))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

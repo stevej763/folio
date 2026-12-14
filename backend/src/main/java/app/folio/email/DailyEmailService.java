@@ -63,11 +63,11 @@ public class DailyEmailService {
         }
         try {
             send(today, s.getRecipient());
-            settings.recordSent(today, now);
+            settings.recordSent(EmailKind.DAILY, today, now);
             log.info("Sent the daily email for {}", today);
         } catch (RuntimeException e) {
             log.warn("Daily email failed: {}", e.getMessage());
-            settings.recordFailure(now, message(e));
+            settings.recordFailure(EmailKind.DAILY, now, message(e));
         }
     }
 
