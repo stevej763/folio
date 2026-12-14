@@ -37,6 +37,16 @@ public class EmailSettings {
     protected EmailSettings() {
     }
 
+    /** For tests. */
+    EmailSettings(boolean enabled, String recipient, LocalTime sendTime, LocalDate lastSentOn, Instant lastAttemptAt) {
+        this.id = ID;
+        this.enabled = enabled;
+        this.recipient = recipient;
+        this.sendTime = sendTime;
+        this.lastSentOn = lastSentOn;
+        this.lastAttemptAt = lastAttemptAt;
+    }
+
     public boolean isEnabled() {
         return enabled;
     }

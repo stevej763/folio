@@ -1,12 +1,22 @@
 package app.folio.email;
 
 import static app.folio.TestCsrf.csrf;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Date;
+import java.time.LocalDate;
+
 import org.junit.jupiter.api.AfterEach;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -15,6 +25,9 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import app.folio.IntegrationTest;
+
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 
 @WithMockUser
 class EmailSettingsTest extends IntegrationTest {
@@ -30,6 +43,7 @@ class EmailSettingsTest extends IntegrationTest {
         jdbc.update("""
                 update email_settings set enabled = false, recipient = null, send_time = '07:30',
                     last_sent_on = null, last_attempt_at = null, last_error = null""");
+        jdbc.update("delete from portfolio_snapshot");
     }
 
     @Test
@@ -75,5 +89,40 @@ class EmailSettingsTest extends IntegrationTest {
                         .content("""
                                 {"enabled": false, "recipient": null, "sendTime": "07:30"}"""))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void sendsATestEmailToTheSavedRecipient() throws Exception {
+        when(mailSender.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
+        jdbc.update("update email_settings set recipient = 'me@example.com'");
+        LocalDate yesterday = LocalDate.now(app.folio.history.PortfolioSnapshotService.LONDON).minusDays(1);
+        while (yesterday.getDayOfWeek().getValue() > 5) {
+            yesterday = yesterday.minusDays(1);
+        }
+        jdbc.update("""
+                insert into portfolio_snapshot (as_of, account, currency, total_value, cash, taken_at)
+                values (?, 'ISA', 'GBP', 1234.56, 0, now())""", Date.valueOf(yesterday));
+
+        mvc.perform(post("/api/settings/email/test").with(csrf())).andExpect(status().isNoContent());
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertThat(sent.getValue().getAllRecipients()[0].toString()).isEqualTo("me@example.com");
+        assertThat(sent.getValue().getFrom()[0].toString()).contains("folio@example.test");
+        assertThat(sent.getValue().getSubject()).startsWith("Folio: £1,235 for ");
+        // A test send isn't the day's email.
+        mvc.perform(get("/api/settings/email")).andExpect(jsonPath("$.lastSentOn").isEmpty());
+    }
+
+    @Test
+    void aTestEmailNeedsARecipientAndASnapshot() throws Exception {
+        mvc.perform(post("/api/settings/email/test").with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Save a recipient first."));
+
+        jdbc.update("update email_settings set recipient = 'me@example.com'");
+        mvc.perform(post("/api/settings/email/test").with(csrf()))
+                .andExpect(status().isConflict());
+        verify(mailSender, never()).send(any(MimeMessage.class));
     }
 }

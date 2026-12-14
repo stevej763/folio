@@ -6,7 +6,9 @@ import java.time.LocalTime;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,10 +20,12 @@ public class EmailSettingsController {
 
     private final EmailSettingsService settings;
     private final MailConfiguration mail;
+    private final DailyEmailService email;
 
-    public EmailSettingsController(EmailSettingsService settings, MailConfiguration mail) {
+    public EmailSettingsController(EmailSettingsService settings, MailConfiguration mail, DailyEmailService email) {
         this.settings = settings;
         this.mail = mail;
+        this.email = email;
     }
 
     /**
@@ -44,6 +48,13 @@ public class EmailSettingsController {
     @PutMapping
     public EmailSettingsDto update(@RequestBody EmailSettingsUpdate update) {
         return dto(settings.update(update.enabled(), update.recipient(), update.sendTime()));
+    }
+
+    /** Sends today's summary to the saved recipient now; 409 when email or the recipient isn't set up. */
+    @PostMapping("/test")
+    public ResponseEntity<Void> sendTest() {
+        email.sendTest();
+        return ResponseEntity.noContent().build();
     }
 
     private EmailSettingsDto dto(EmailSettings s) {
