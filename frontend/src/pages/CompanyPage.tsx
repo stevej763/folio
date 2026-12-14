@@ -1,6 +1,6 @@
 import { useParams } from 'react-router'
-import { useCompany, useQuotes } from '../api/hooks'
-import type { Company } from '../api/types'
+import { useCompany, useQuotes, useUpdateAssetType } from '../api/hooks'
+import type { AssetType, Company } from '../api/types'
 import { CompanyDividends, CompanyTrades } from '../components/CompanyHistory'
 import { FeedList } from '../components/FeedList'
 import { changeClass, formatLondonTime, formatPercent, formatPrice } from '../lib/format'
@@ -61,6 +61,10 @@ export function CompanyPage() {
               Reference
             </h2>
             <dl className="identifiers">
+              <dt>Type</dt>
+              <dd>
+                <AssetTypeSelect company={c} />
+              </dd>
               <dt>LEI</dt>
               <dd>
                 {c.lei ? (
@@ -124,4 +128,29 @@ function monogram(c: Company): string {
     .filter((w) => w && !/^(plc|p\.?l\.?c|group|holdings|inc|corporation|limited|ltd|the)$/i.test(w))
   const letters = words.slice(0, 2).map((w) => w[0])
   return (letters.join('') || c.baseSymbol.slice(0, 2)).toUpperCase()
+}
+
+/** Stock / ETF / fund. Worked out from Yahoo, which calls investment trusts shares, so it can be changed here. */
+function AssetTypeSelect({ company }: { company: Company }) {
+  const update = useUpdateAssetType(company.symbol)
+  return (
+    <>
+      <select
+        aria-label="Type"
+        value={company.assetType ?? 'STOCK'}
+        disabled={update.isPending}
+        onChange={(e) => update.mutate(e.target.value as AssetType)}
+      >
+        <option value="STOCK">Stock</option>
+        <option value="ETF">ETF</option>
+        <option value="FUND">Fund or investment trust</option>
+      </select>
+      {update.isError && (
+        <span className="error" role="alert">
+          {' '}
+          {update.error.message}
+        </span>
+      )}
+    </>
+  )
 }

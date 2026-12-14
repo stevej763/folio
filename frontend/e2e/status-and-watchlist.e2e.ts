@@ -25,3 +25,30 @@ test('watchlist shows both markets and saves an edit', async ({ page }) => {
   await vod.getByRole('button', { name: 'Save' }).click()
   await expect(vod).toContainText('1,500')
 })
+
+test('watchlist filters narrow the rows and are kept in the URL', async ({ page }) => {
+  await page.goto('/watchlist')
+  const vodLink = page.getByRole('link', { name: 'VOD.L' })
+  const aaplLink = page.getByRole('link', { name: 'AAPL' })
+  await expect(aaplLink).toBeVisible()
+
+  await page.getByRole('combobox', { name: 'Filter watchlist by market' }).selectOption('UK')
+  await expect(aaplLink).toBeHidden()
+  await expect(vodLink).toBeVisible()
+  await expect(page).toHaveURL(/market=uk/)
+
+  // Survives a reload.
+  await page.reload()
+  await expect(vodLink).toBeVisible()
+  await expect(aaplLink).toBeHidden()
+
+  // Neither seeded company is an ETF or fund.
+  await page.getByRole('radio', { name: 'ETFs & funds' }).click()
+  await expect(page.getByRole('radio', { name: 'ETFs & funds' })).toBeChecked()
+  await expect(page.getByText('Nothing matches these filters.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await page.getByRole('searchbox', { name: 'Search watchlist' }).fill('apple')
+  await expect(aaplLink).toBeVisible()
+  await expect(vodLink).toBeHidden()
+})

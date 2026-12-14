@@ -2,40 +2,61 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useRemoveFromWatchlist, useUpdateWatchlistItem, useWatchlist } from '../api/hooks'
 import type { WatchlistItem, WatchlistStatus } from '../api/types'
+import { useTableFilter } from '../hooks/useTableFilter'
 import { currencyLabel, formatLondonTime, formatPrice } from '../lib/format'
+import { filterWatchlist, isFiltering } from '../lib/holdings'
+import { TableFilters } from './TableFilters'
 
 export function WatchlistTable() {
   const { data, isPending, isError } = useWatchlist()
+  const [filter, setFilter, clearFilter] = useTableFilter()
   if (isPending) return <p className="state state-loading">Loading…</p>
   if (isError) return <p className="state state-error">Could not load the watchlist.</p>
   if (data.length === 0) return <p className="state state-empty">Your watchlist is empty. Search above to add a company.</p>
   // Owned first, then watching, each alphabetical: the two groups are easy to tell apart.
-  const sorted = [...data].sort(
+  const sorted = filterWatchlist(data, filter).sort(
     (a, b) => a.status.localeCompare(b.status) || a.company.symbol.localeCompare(b.company.symbol),
   )
   return (
-    <div className="table-wrap">
-      <table className="watchlist">
-        <thead>
-          <tr>
-            <th scope="col">Company</th>
-            <th scope="col">Market</th>
-            <th scope="col">Status</th>
-            <th scope="col" className="num">Shares</th>
-            <th scope="col" className="num">Average price</th>
-            <th scope="col">Notes</th>
-            <th scope="col">
-              <span className="visually-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((item) => (
-            <WatchlistRow key={item.id} item={item} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <TableFilters filter={filter} onChange={setFilter} onClear={clearFilter} noun="watchlist" showStatus />
+      {isFiltering(filter) && (
+        <p className="filter-count muted" role="status">
+          Showing {sorted.length} of {data.length}
+        </p>
+      )}
+      {sorted.length === 0 ? (
+        <p className="state state-empty">
+          Nothing matches these filters.{' '}
+          <button type="button" onClick={clearFilter}>
+            Clear filters
+          </button>
+        </p>
+      ) : (
+        <div className="table-wrap">
+          <table className="watchlist">
+            <thead>
+              <tr>
+                <th scope="col">Company</th>
+                <th scope="col">Market</th>
+                <th scope="col">Status</th>
+                <th scope="col" className="num">Shares</th>
+                <th scope="col" className="num">Average price</th>
+                <th scope="col">Notes</th>
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((item) => (
+                <WatchlistRow key={item.id} item={item} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -198,6 +219,12 @@ function HoldingBadges({ item }: { item: WatchlistItem }) {
       <span className={`status-badge ${item.status === 'OWNED' ? 'owned' : 'watching'}`}>
         {item.status === 'OWNED' ? 'Owned' : 'Watching'}
       </span>
+      {(item.company.assetType === 'ETF' || item.company.assetType === 'FUND') && (
+        <>
+          {' '}
+          <span className="status-badge asset-type">{item.company.assetType === 'ETF' ? 'ETF' : 'Fund'}</span>
+        </>
+      )}
       {item.source === 'TRADING212' && (
         <>
           {' '}

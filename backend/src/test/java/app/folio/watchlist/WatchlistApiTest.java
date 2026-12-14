@@ -50,6 +50,8 @@ class WatchlistApiTest extends IntegrationTest {
         when(yahoo.chart("VOD.L")).thenReturn(Optional.of(meta("VOD.L", "GBp", "LSE", "LSE",
                 "Vodafone Group Public Limited Company", "115.5")));
         when(yahoo.chart("AAPL")).thenReturn(Optional.of(meta("AAPL", "USD", "NMS", "NasdaqGS", "Apple Inc.", "338.65")));
+        when(yahoo.chart("VUSA.L")).thenReturn(Optional.of(new ChartMeta("VUSA.L", "GBP", "LSE", "LSE", "ETF",
+                "Vanguard S&P 500 UCITS ETF", null, new BigDecimal("98.5"), null, null, 1797007487L)));
         when(yahoo.chart("BRK-B")).thenReturn(Optional.of(meta("BRK-B", "USD", "NYQ", "NYSE",
                 "Berkshire Hathaway Inc.", "560.72")));
 
@@ -161,6 +163,35 @@ class WatchlistApiTest extends IntegrationTest {
         mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"symbol":"AAPL","status":"OWNED","shares":-1}
                         """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void classifiesEtfsFromYahooAndAcceptsAManualType() throws Exception {
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"symbol\":\"VUSA.L\",\"status\":\"WATCHING\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.company.assetType").value("ETF"));
+        mvc.perform(post("/api/watchlist").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"symbol\":\"VOD.L\",\"status\":\"WATCHING\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.company.assetType").value("STOCK"));
+
+        // An investment trust looks like a share to Yahoo: the user marks it as a fund.
+        mvc.perform(put("/api/companies/VOD.L/asset-type").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assetType\":\"FUND\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assetType").value("FUND"));
+        mvc.perform(get("/api/portfolio"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/watchlist"))
+                .andExpect(jsonPath("$[?(@.company.symbol == 'VOD.L')].company.assetType").value("FUND"));
+
+        mvc.perform(put("/api/companies/VOD.L/asset-type").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"assetType\":\"BOND\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/companies/VOD.L/asset-type").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
                 .andExpect(status().isBadRequest());
     }
 

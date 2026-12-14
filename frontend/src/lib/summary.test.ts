@@ -3,7 +3,7 @@ import type { Holding, Portfolio } from '../api/types'
 import { signed, summarise } from './summary'
 
 const holding = (valueGbp: number | null, dayChangePercent: number | null): Holding => ({
-  symbol: 'X', name: 'X', shares: 1, price: 1, priceCurrency: 'GBX', dayChangePercent, currency: 'GBP',
+  symbol: 'X', name: 'X', market: 'UK', assetType: 'STOCK', shares: 1, price: 1, priceCurrency: 'GBX', dayChangePercent, currency: 'GBP',
   value: valueGbp, cost: 1, gain: 0, gainPercent: 0, valueGbp, costGbp: 1, gainGbp: 0,
 })
 

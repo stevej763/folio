@@ -1,5 +1,7 @@
 export type Market = 'UK' | 'US'
 export type WatchlistStatus = 'OWNED' | 'WATCHING'
+/** A single share, an ETF, or a fund such as an investment trust (set by hand; Yahoo calls those shares). */
+export type AssetType = 'STOCK' | 'ETF' | 'FUND'
 
 export interface Company {
   id: number
@@ -18,6 +20,8 @@ export interface Company {
   industry: string | null
   logoUrl: string | null
   aliases: string[]
+  /** Null until classified; treated as a stock. */
+  assetType: AssetType | null
 }
 
 export interface WatchlistItem {
@@ -74,6 +78,8 @@ export interface IndexQuote {
 export interface Holding {
   symbol: string
   name: string
+  market: Market
+  assetType: AssetType | null
   shares: number
   price: number | null
   priceCurrency: string | null

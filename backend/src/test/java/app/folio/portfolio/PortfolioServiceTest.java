@@ -18,8 +18,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import app.folio.company.AssetType;
 import app.folio.company.Company;
 import app.folio.market.FxService;
+import app.folio.market.Market;
 import app.folio.market.Quote;
 import app.folio.market.QuoteService;
 import app.folio.market.Symbols;
@@ -65,6 +67,7 @@ class PortfolioServiceTest {
         vod.update(WatchlistStatus.OWNED, new BigDecimal("1000"), new BigDecimal("100"), "GBX", null);
 
         Company apple = new Company(Symbols.parse("AAPL"), "Apple Inc.", "USD");
+        apple.setAssetType(AssetType.STOCK);
         WatchlistItem aapl = new WatchlistItem(apple);
         // Cost recorded in pounds although the shares trade in dollars.
         aapl.update(WatchlistStatus.OWNED, new BigDecimal("10"), new BigDecimal("240"), "GBP", null);
@@ -88,9 +91,13 @@ class PortfolioServiceTest {
         assertThat(v.cost()).isEqualByComparingTo("1000.00");
         assertThat(v.gainPercent()).isEqualByComparingTo("15.50");
         assertThat(v.valueGbp()).isEqualByComparingTo("1155.00");
+        assertThat(v.market()).isEqualTo(Market.UK);
+        assertThat(v.assetType()).isNull();   // not classified yet
 
         var a = portfolio.holdings().get(1);
         assertThat(a.currency()).isEqualTo("USD");
+        assertThat(a.market()).isEqualTo(Market.US);
+        assertThat(a.assetType()).isEqualTo(AssetType.STOCK);
         assertThat(a.value()).isEqualByComparingTo("3386.50");
         assertThat(a.cost()).isEqualByComparingTo("3000.00");
         assertThat(a.gain()).isEqualByComparingTo("386.50");

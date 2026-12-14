@@ -93,6 +93,30 @@ public class CompanyService {
         return company;
     }
 
+    /** Overrides the automatic type, e.g. to mark an investment trust (which Yahoo calls EQUITY) as a FUND. */
+    @Transactional
+    public Company updateAssetType(String rawSymbol, AssetType type) {
+        Company company = get(rawSymbol);
+        company.setAssetType(type);
+        return company;
+    }
+
+    /**
+     * Classifies one company stored before types were recorded, from Yahoo. Returns false if Yahoo had no
+     * answer, leaving it unclassified so a later run tries again.
+     */
+    @Transactional
+    public boolean classify(Long companyId) {
+        Company company = companies.findById(companyId).orElse(null);
+        if (company == null || company.getAssetType() != null) {
+            return true;
+        }
+        return yahoo.chart(company.getSymbol()).map(meta -> {
+            company.setAssetType(AssetType.fromYahoo(meta.instrumentType()));
+            return true;
+        }).orElse(false);
+    }
+
     /** Sets registry identifiers by hand when automatic matching got them wrong or found none. */
     @Transactional
     public Company updateIdentifiers(String rawSymbol, String lei, String companiesHouseNumber, String cik) {
@@ -122,6 +146,7 @@ public class CompanyService {
             company.setExchangeMic(mic);
         }
         company.setAliases(CompanyNames.aliasesFor(name));
+        company.setAssetType(AssetType.fromYahoo(meta.instrumentType()));
 
         switch (symbol.market()) {
             case UK -> enrichUk(company);

@@ -358,6 +358,53 @@
   font-size: var(--fs-xs);
 }
 
+/* Stocks, then ETFs & funds: a heading row and a subtotal row around each group. */
+.holdings .group-row th {
+  padding-top: var(--space-3);
+  border-bottom: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-family: var(--font-num);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--label-tracking);
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.holdings .holding-group:first-of-type .group-row th {
+  padding-top: var(--space-1);
+}
+
+.holdings .group-count {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.holdings tbody .group-row:hover,
+.holdings tbody .subtotal-row:hover {
+  background: none;
+}
+
+.holdings .subtotal-row th,
+.holdings .subtotal-row td {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.holdings .subtotal-row th {
+  font-family: var(--font-num);
+  font-size: var(--fs-xs);
+  letter-spacing: var(--label-tracking);
+  text-align: right;
+  text-transform: uppercase;
+}
+
+/* The holdings filters sit between the summary and the table. */
+.table-filters {
+  margin-bottom: var(--space-2);
+}
+
 /* ---------------------------------------------------------------- Feed */
 .feed-filters {
   display: flex;
@@ -632,6 +679,8 @@
 
   .holdings .cell-company,
   .holdings .total-row th,
+  .holdings .group-row th,
+  .holdings .subtotal-row th,
   .holdings .table-note td {
     grid-column: 1 / -1;
     max-width: none;
@@ -643,6 +692,14 @@
 
   .holdings .total-row {
     border-top: 1px solid var(--border-strong);
+  }
+
+  .holdings .group-row {
+    border-bottom-color: var(--border-strong);
+  }
+
+  .holdings .subtotal-row th {
+    text-align: left;
   }
 
   .filter-selects select {
