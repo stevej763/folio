@@ -13,6 +13,8 @@ export interface ProjectionSettings {
   /** Monte Carlo: how many random paths. */
   runs: number
   years: number
+  /** Paid in each month, £; null means use the average of the last 12 months. */
+  monthly: number | null
   inflation: number
   real: boolean
   reinvestDividends: boolean
@@ -28,6 +30,7 @@ export const DEFAULT_PROJECTION: ProjectionSettings = {
   volatility: 15,
   runs: 2_000,
   years: 20,
+  monthly: null,
   inflation: 2.5,
   real: true,
   reinvestDividends: true,
@@ -45,6 +48,7 @@ function read(): ProjectionSettings {
     for (const key of Object.keys(DEFAULT_PROJECTION) as (keyof ProjectionSettings)[]) {
       if (typeof stored[key] === typeof DEFAULT_PROJECTION[key]) (merged as Record<string, unknown>)[key] = stored[key]
     }
+    merged.monthly = typeof stored.monthly === 'number' && Number.isFinite(stored.monthly) ? stored.monthly : null
     if (merged.mode !== 'scenario' && merged.mode !== 'montecarlo') merged.mode = 'scenario'
     return merged
   } catch {

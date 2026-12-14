@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { HistoryPoint } from '../api/types'
 import { londonToday } from '../lib/history'
+import { PROJECTION_KEY, setProjectionSettings } from '../hooks/useProjectionSettings'
 import { PerformancePage } from './PerformancePage'
 
 const today = londonToday()
@@ -47,6 +48,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   localStorage.clear()
+  setProjectionSettings(null)
 })
 
 describe('PerformancePage', () => {
@@ -81,8 +83,31 @@ describe('PerformancePage', () => {
     expect(screen.getByText(/over the £20,000 ISA allowance/)).toBeInTheDocument()
   })
 
+  it('keeps the years and monthly amount in this browser, and lets the field be cleared while typing', async () => {
+    serve({
+      '/api/portfolio/history': history,
+      '/api/trading212/status': status,
+      '/api/portfolio/contributions': { netContributed: 0, averageMonthly: 375, firstDeposit: null, movements: [] },
+      '/api/trading212/dividends/summary': [],
+    })
+    renderPage()
+
+    const monthly = await screen.findByLabelText('Paid in each month (£)')
+    expect(monthly).toHaveValue(375)
+    fireEvent.change(monthly, { target: { value: '' } })
+    expect(monthly).toHaveValue(null)
+    fireEvent.change(monthly, { target: { value: '500' } })
+    fireEvent.blur(monthly)
+    expect(monthly).toHaveValue(500)
+
+    fireEvent.change(screen.getByLabelText('Years'), { target: { value: '30' } })
+    expect(JSON.parse(localStorage.getItem(PROJECTION_KEY)!)).toMatchObject({ monthly: 500, years: 30 })
+
+    fireEvent.click(screen.getByRole('button', { name: /Use my 12-month average/ }))
+    expect(monthly).toHaveValue(375)
+  })
+
   it('uses Monte Carlo when chosen in settings', async () => {
-    const { setProjectionSettings } = await import('../hooks/useProjectionSettings')
     setProjectionSettings({ mode: 'montecarlo', runs: 200 })
     serve({
       '/api/portfolio/history': history,
