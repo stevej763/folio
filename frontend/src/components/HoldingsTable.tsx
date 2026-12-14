@@ -2,20 +2,35 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { usePortfolio } from '../api/hooks'
 import type { Holding } from '../api/types'
+import { PHONE, useMediaQuery } from '../hooks/useMediaQuery'
 import { useTableFilter } from '../hooks/useTableFilter'
 import { changeClass, formatMoney, formatPercent, formatPrice } from '../lib/format'
 import { filterHoldings, groupHoldings, isFiltering, type Subtotal, subtotal, weight } from '../lib/holdings'
 import { signed } from '../lib/summary'
+import { HoldingsList, HoldingsListSkeleton } from './HoldingsList'
 import { TableFilters } from './TableFilters'
 
 /**
  * Owned holdings valued in pounds (US rows also in dollars), with each one's weight in the portfolio,
  * grouped into stocks and ETFs & funds, each with a subtotal, and a GBP total. Filters narrow the rows;
- * the total then covers only what is shown.
+ * the total then covers only what is shown. Phones get the same as a compact list (HoldingsList).
  */
 export function HoldingsTable() {
   const { data, isPending, isError } = usePortfolio()
   const [filter, setFilter, clearFilter] = useTableFilter()
+  const phone = useMediaQuery(PHONE)
+  if (isPending && phone) {
+    return (
+      <>
+        <p className="visually-hidden" role="status">
+          Loading holdings…
+        </p>
+        <div aria-busy="true">
+          <HoldingsListSkeleton />
+        </div>
+      </>
+    )
+  }
   if (isPending) {
     return (
       <>
@@ -74,6 +89,14 @@ export function HoldingsTable() {
   const grouped = groups.length > 1
   const total: Subtotal = filtering ? subtotal(shown) : data.totals
   const portfolioGbp = data.totals.valueGbp
+  const note = (!total.complete || data.fxDate || filtering) && (
+    <>
+      {filtering && `Showing ${shown.length} of ${data.holdings.length} holdings. `}
+      {!total.complete && 'Some prices or costs are missing, so totals are partial. '}
+      {data.fxDate && `£ values use ECB exchange rates from ${data.fxDate}.`}
+    </>
+  )
+  const totalLabel = filtering ? 'Total shown' : 'Total'
   return (
     <>
       <TableFilters filter={filter} onChange={setFilter} onClear={clearFilter} noun="holdings" />
@@ -84,6 +107,11 @@ export function HoldingsTable() {
             Clear filters
           </button>
         </p>
+      ) : phone ? (
+        <>
+          <HoldingsList groups={groups} grouped={grouped} total={total} totalLabel={totalLabel} />
+          {note && <p className="panel-note">{note}</p>}
+        </>
       ) : (
         <div className="table-wrap">
           <table className="holdings data-table">
@@ -124,16 +152,14 @@ export function HoldingsTable() {
             <tfoot>
               <tr className="total-row">
                 <th scope="row" colSpan={4}>
-                  {filtering ? 'Total shown' : 'Total'}
+                  {totalLabel}
                 </th>
                 <TotalCells total={total} portfolioGbp={portfolioGbp} />
               </tr>
-              {(!total.complete || data.fxDate || filtering) && (
+              {note && (
                 <tr className="table-note">
                   <td colSpan={8} className="muted">
-                    {filtering && `Showing ${shown.length} of ${data.holdings.length} holdings. `}
-                    {!total.complete && 'Some prices or costs are missing, so totals are partial. '}
-                    {data.fxDate && `£ values use ECB exchange rates from ${data.fxDate}.`}
+                    {note}
                   </td>
                 </tr>
               )}

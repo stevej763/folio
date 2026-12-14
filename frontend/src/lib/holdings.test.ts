@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { AssetType, Holding, Market, WatchlistItem } from '../api/types'
-import { assetGroup, filterHoldings, filterWatchlist, groupHoldings, isFiltering, NO_FILTER, subtotal, weight } from './holdings'
+import {
+  assetGroup,
+  compactGain,
+  filterHoldings,
+  filterWatchlist,
+  groupHoldings,
+  isFiltering,
+  NO_FILTER,
+  subtotal,
+  weight,
+} from './holdings'
 
 const holding = (
   symbol: string,
@@ -86,5 +96,22 @@ describe('weight', () => {
     expect(weight(null, 1000)).toBeNull()
     expect(weight(250, null)).toBeNull()
     expect(weight(250, 0)).toBeNull()
+  })
+})
+
+describe('compactGain', () => {
+  it('shows pence and one decimal place when that fits', () => {
+    expect(compactGain(132.72, 4.44)).toBe('+£132.72 · +4.4%')
+    expect(compactGain(-3.1, -0.52)).toBe('−£3.10 · −0.5%')
+  })
+
+  it('drops to whole pounds and whole percent when the full figure is too long', () => {
+    expect(compactGain(4534.12, 181.2)).toBe('+£4,534 · +181%')
+    expect(compactGain(-3086.4, -49.08)).toBe('−£3,086 · −49%')
+  })
+
+  it('copes with a missing gain or percentage', () => {
+    expect(compactGain(null, 4)).toBe('–')
+    expect(compactGain(12.5, null)).toBe('+£12.50')
   })
 })

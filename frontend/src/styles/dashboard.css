@@ -764,76 +764,6 @@
     flex-wrap: wrap;
   }
 
-  /* Holdings: one card per row, symbol first, then labelled figures in three columns. */
-  .holdings thead {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .holdings,
-  .holdings tbody,
-  .holdings tfoot {
-    display: block;
-  }
-
-  .holdings tr {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2px var(--space-3);
-    padding: var(--space-2) var(--space-1);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .holdings td,
-  .holdings th,
-  .holdings tfoot th,
-  .holdings tfoot .total-row td {
-    padding: 0;
-    border: 0;
-    text-align: left;
-  }
-
-  .holdings td.num {
-    text-align: left;
-  }
-
-  .holdings td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    color: var(--text-muted);
-    font-family: var(--font-num);
-    font-size: var(--fs-2xs);
-    font-weight: 500;
-    letter-spacing: var(--label-tracking);
-    text-transform: uppercase;
-  }
-
-  .holdings .cell-company,
-  .holdings .total-row th,
-  .holdings .group-row th,
-  .holdings .subtotal-row th,
-  .holdings .table-note td {
-    grid-column: 1 / -1;
-    max-width: none;
-  }
-
-  .holdings .total-row {
-    border-top: 1px solid var(--border-strong);
-  }
-
-  .holdings .group-row {
-    border-bottom-color: var(--border-strong);
-  }
-
-  .holdings .subtotal-row th {
-    text-align: left;
-  }
-
   .filter-selects select {
     flex: 1;
     max-width: none;
@@ -933,5 +863,139 @@
 
   .dashboard .panel-holdings .panel-title:not(:has(.sync-bar)) {
     display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- Phone: holdings list */
+@media (max-width: 720px) {
+  .holdings-list {
+    font-size: var(--fs-md);
+  }
+
+  .hl-head,
+  .hl-row,
+  .hl-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .hl-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .hl-today {
+    flex: none;
+    width: 64px;
+    text-align: right;
+  }
+
+  .hl-value {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    width: 124px;
+    text-align: right;
+  }
+
+  .hl-head {
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--text-muted);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .hl-head .hl-main {
+    flex-direction: row;
+  }
+
+  .hl-group + .hl-group .hl-head {
+    margin-top: var(--space-2);
+  }
+
+  .hl-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hl-row {
+    min-height: 60px;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  a.hl-row:active {
+    background: var(--surface-2);
+  }
+
+  .hl-row:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .hl-symbol {
+    color: var(--link);
+    font-family: var(--font-num);
+    font-size: var(--fs-lg);
+    font-weight: 600;
+  }
+
+  .hl-name {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hl-row .hl-today {
+    font-size: var(--fs-md);
+  }
+
+  .hl-amount {
+    font-size: var(--fs-lg);
+  }
+
+  .hl-gain {
+    font-size: var(--fs-sm);
+  }
+
+  .holdings-list-skeleton .skeleton + .skeleton {
+    margin-top: var(--space-1);
+  }
+
+  .hl-line {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-muted);
+  }
+
+  .hl-line .hl-main {
+    font-family: var(--font-num);
+    font-size: var(--fs-xs);
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .hl-line .hl-amount {
+    font-size: var(--fs-md);
+  }
+
+  .hl-total {
+    margin-top: var(--space-1);
+    border-top: 1px solid var(--border-strong);
+    color: var(--text);
+    font-weight: 600;
   }
 }
