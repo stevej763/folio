@@ -96,7 +96,8 @@ total     ok    3 steps passed (1m 0s)
 ```
 
 - `scripts/check.sh` (or `all`): backend, frontend and e2e. It runs every step even after one fails, and
-  exits non-zero if any did.
+  exits non-zero if any did. The one exception: when the frontend build fails it skips e2e, whose
+  Docker image runs the same build.
 - `scripts/check.sh backend`: `./gradlew test`. Extra arguments go to Gradle, e.g.
   `scripts/check.sh backend --tests '*FeedApiTest'` or `backend --rerun`.
 - `scripts/check.sh frontend`: `npm run lint`, `npm test` and `npm run build`, stopping at the first failure.

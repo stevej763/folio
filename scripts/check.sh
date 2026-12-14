@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the project's checks quietly and ends with a one-line summary per step.
 #
-#   scripts/check.sh [all]                   backend, frontend and e2e; runs every step even after a failure
+#   scripts/check.sh [all]                   backend, frontend and e2e; keeps going after a failure, but skips
+#                                            e2e when the frontend build fails (its image can't build either)
 #   scripts/check.sh backend [gradle args]   ./gradlew test, e.g. backend --tests '*FeedApiTest'
 #   scripts/check.sh frontend                npm run lint, npm test, npm run build (stops at the first failure)
 #   scripts/check.sh e2e                     npm run e2e (Playwright against the app in Docker)
@@ -25,7 +26,7 @@ else
 fi
 
 usage() {
-  sed -n '2,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 # Results, one entry per step, printed by print_summary.
@@ -34,6 +35,7 @@ STEP_STATUS=()
 STEP_DETAIL=()
 START_TIME=$SECONDS
 AFTER_FAILURE=
+FRONTEND_BUILD_FAILED=
 
 record() { # name status detail
   STEP_NAMES+=("$1")
@@ -230,11 +232,12 @@ run_frontend() {
 
   log="$dir/check-build.log"
   if ! run_logged "$FRONTEND" "$log" npm run build; then
+    FRONTEND_BUILD_FAILED=1
     show_failure "frontend build" "$log" "$(build_excerpt "$log")"
     local ts
     ts=$(strip_ansi <"$log" | grep -cE 'error TS[0-9]+:')
     if [ "$ts" -gt 0 ]; then
-      record frontend FAIL "build: $(plural "$ts" type error)   (log: $(rel "$log"))"
+      record frontend FAIL "build: $(plural "$ts" "type error")   (log: $(rel "$log"))"
     else
       record frontend FAIL "build: vite build failed   (log: $(rel "$log"))"
     fi
@@ -299,20 +302,21 @@ require_node_modules() {
 # ---------------------------------------------------------------------------------------------
 
 print_summary() {
-  local i failed=0 colour
+  local i failed=0 skipped=0 colour
   echo
   for i in "${!STEP_NAMES[@]}"; do
     case ${STEP_STATUS[$i]} in
       ok) colour=$GREEN ;;
       FAIL) colour=$RED failed=$((failed + 1)) ;;
-      *) colour=$DIM ;;
+      *) colour=$DIM skipped=$((skipped + 1)) ;;
     esac
     printf '%-9s %s%-5s%s %s\n' "${STEP_NAMES[$i]}" "$colour" "${STEP_STATUS[$i]}" "$RESET" "${STEP_DETAIL[$i]}"
   done
-  local took
+  local took skip_note=
   took=$(duration $((SECONDS - START_TIME)))
+  [ "$skipped" -gt 0 ] && skip_note=", $skipped skipped"
   if [ "$failed" -gt 0 ]; then
-    printf '%-9s %s%-5s%s %s\n' total "$RED" FAIL "$RESET" "$failed of $(plural ${#STEP_NAMES[@]} step) failed ($took)"
+    printf '%-9s %s%-5s%s %s\n' total "$RED" FAIL "$RESET" "$failed of $(plural ${#STEP_NAMES[@]} step) failed$skip_note ($took)"
   else
     printf '%-9s %s%-5s%s %s\n' total "$GREEN" ok "$RESET" "$(plural ${#STEP_NAMES[@]} step) passed ($took)"
   fi
@@ -336,7 +340,12 @@ case $mode in
     require_node_modules
     run_backend
     run_frontend
-    run_e2e
+    if [ -n "$FRONTEND_BUILD_FAILED" ]; then
+      # The e2e stack's image runs the same build, so it would only fail again, minutes later.
+      record e2e skip "frontend build failed, which the e2e image needs"
+    else
+      run_e2e
+    fi
     ;;
   backend)
     require_docker
