@@ -32,8 +32,16 @@ public final class DailySummaryRenderer {
     private DailySummaryRenderer() {
     }
 
-    public static Email render(DailySummary s, String appUrl) {
-        return new Email(subject(s), text(s, appUrl), html(s, appUrl));
+    /** {@code name} is who the greeting is for (the login name); null or blank leaves it as plain "Hi". */
+    public static Email render(DailySummary s, String name, String appUrl) {
+        return new Email(subject(s), text(s, name, appUrl), html(s, name, appUrl));
+    }
+
+    /** "Hi Steve, here's your daily portfolio update for Friday 11 Dec." */
+    static String greeting(DailySummary s, String name) {
+        String who = name == null || name.isBlank() ? ""
+                : " " + Character.toUpperCase(name.strip().charAt(0)) + name.strip().substring(1);
+        return "Hi" + who + ", here's your daily portfolio update for " + SUBJECT_DAY.format(s.asOf()) + ".";
     }
 
     /** Named for the day of the close the figures are from, e.g. Friday's on a Monday morning. */
@@ -41,9 +49,13 @@ public final class DailySummaryRenderer {
         return "Daily Portfolio Update for " + SUBJECT_DAY.format(s.asOf());
     }
 
-    private static String text(DailySummary s, String appUrl) {
+    private static String text(DailySummary s, String name, String appUrl) {
         StringBuilder out = new StringBuilder();
-        out.append("Your portfolio at the close on ").append(day(s.asOf())).append("\n\n");
+        out.append(greeting(s, name)).append("\n\n");
+        String quip = DailyQuips.pick(s.asOf(), s.dayChangePercent());
+        if (quip != null) {
+            out.append(quip).append("\n\n");
+        }
         if (s.stale()) {
             out.append("No newer snapshot was taken, so these are the latest figures.\n\n");
         }
@@ -54,10 +66,6 @@ public final class DailySummaryRenderer {
                 out.append(" (").append(signedPercent(s.dayChangePercent(), 2)).append(')');
             }
             out.append('\n');
-        }
-        String quip = DailyQuips.pick(s.asOf(), s.dayChangePercent());
-        if (quip != null) {
-            out.append(quip).append('\n');
         }
         if (s.totalGain() != null) {
             out.append("Total gain: ").append(signedPounds(s.totalGain()));
@@ -95,31 +103,30 @@ public final class DailySummaryRenderer {
         }
     }
 
-    private static String html(DailySummary s, String appUrl) {
+    private static String html(DailySummary s, String name, String appUrl) {
         StringBuilder out = new StringBuilder();
         out.append("<!DOCTYPE html><html><body style=\"margin:0;padding:24px;background:#f5f5f4;")
                 .append("font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;")
                 .append("color:#1c1917\">")
                 .append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" ")
                 .append("style=\"max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px\">");
-        row(out, "<div style=\"font-size:13px;color:" + MUTED + "\">Portfolio at the close on "
-                + esc(day(s.asOf())) + "</div>");
+        row(out, "<div style=\"font-size:15px\">" + esc(greeting(s, name)) + "</div>");
+        String quip = DailyQuips.pick(s.asOf(), s.dayChangePercent());
+        if (quip != null) {
+            row(out, "<div style=\"font-size:15px;font-style:italic;color:" + MUTED + ";padding-top:12px\">"
+                    + esc(quip) + "</div>");
+        }
         if (s.stale()) {
-            row(out, "<div style=\"font-size:13px;color:" + RED + ";padding-top:4px\">No newer snapshot was "
+            row(out, "<div style=\"font-size:13px;color:" + RED + ";padding-top:12px\">No newer snapshot was "
                     + "taken, so these are the latest figures.</div>");
         }
-        row(out, "<div style=\"font-size:32px;font-weight:600;padding-top:8px\">" + esc(pounds(s.value(), 2))
+        row(out, "<div style=\"font-size:32px;font-weight:600;padding-top:20px\">" + esc(pounds(s.value(), 2))
                 + "</div>");
         if (s.dayChange() != null) {
             String pct = s.dayChangePercent() == null ? "" : " (" + signedPercent(s.dayChangePercent(), 2) + ")";
             row(out, "<div style=\"font-size:16px;font-weight:600;color:" + colour(s.dayChange()) + "\">"
                     + esc(signedPounds(s.dayChange()) + pct) + " <span style=\"font-weight:400;color:" + MUTED
                     + "\">since " + esc(day(s.baseline())) + "</span></div>");
-        }
-        String quip = DailyQuips.pick(s.asOf(), s.dayChangePercent());
-        if (quip != null) {
-            row(out, "<div style=\"font-size:14px;font-style:italic;color:" + MUTED + ";padding-top:4px\">"
-                    + esc(quip) + "</div>");
         }
         StringBuilder facts = new StringBuilder();
         if (s.totalGain() != null) {

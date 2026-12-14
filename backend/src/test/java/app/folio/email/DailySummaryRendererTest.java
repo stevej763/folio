@@ -23,10 +23,11 @@ class DailySummaryRendererTest {
 
     @Test
     void textAndHtmlCarryTheFiguresAndMovers() {
-        Email email = DailySummaryRenderer.render(summary(false), "https://folio.home");
+        Email email = DailySummaryRenderer.render(summary(false), "steve", "https://folio.home");
 
         assertThat(email.text())
-                .contains("Value: £123,456.78")
+                .startsWith("Hi Steve, here's your daily portfolio update for Monday 14 Dec.\n\n"
+                        + DailyQuips.pick(MON, new BigDecimal("0.80")) + "\n\nValue: £123,456.78")
                 .contains("Change since Fri 11 Dec: +£980.00 (+0.80%)")
                 .contains("Total gain: +£23,456.78 (+23.46%) on £100,000.00 paid in")
                 .contains("Top gainers\n  Smith & Nephew <plc> (SN.L)  +4.20%, +£120.00")
@@ -41,17 +42,25 @@ class DailySummaryRendererTest {
     }
 
     @Test
-    void includesTheDaysQuipInBothParts() {
+    void greetsByNameThenTheQuipInTheHtml() {
         String quip = DailyQuips.pick(MON, new BigDecimal("0.80"));
-        Email email = DailySummaryRenderer.render(summary(false), null);
+        String html = DailySummaryRenderer.render(summary(false), "steve", null).html();
         assertThat(DailyQuips.UP).contains(quip);
-        assertThat(email.text()).contains("(+0.80%)\n" + quip + "\n");
-        assertThat(email.html()).contains(quip.replace("'", "&#39;"));
+        int greeting = html.indexOf("Hi Steve, here&#39;s your daily portfolio update for Monday 14 Dec.");
+        int line = html.indexOf(quip.replace("'", "&#39;"));
+        assertThat(greeting).isPositive();
+        assertThat(line).isGreaterThan(greeting).isLessThan(html.indexOf("£123,456.78"));
+    }
+
+    @Test
+    void greetingWithoutAName() {
+        assertThat(DailySummaryRenderer.greeting(summary(false), " ")).isEqualTo(
+                "Hi, here's your daily portfolio update for Monday 14 Dec.");
     }
 
     @Test
     void saysWhenTheFiguresAreOld() {
-        Email email = DailySummaryRenderer.render(summary(true), null);
+        Email email = DailySummaryRenderer.render(summary(true), "steve", null);
         assertThat(email.text()).contains("No newer snapshot was taken").doesNotContain("Open Folio");
         assertThat(email.html()).contains("No newer snapshot was taken");
     }
@@ -60,7 +69,7 @@ class DailySummaryRendererTest {
     void theFirstDayHasNoChange() {
         DailySummary first = new DailySummary(MON, null, false, new BigDecimal("1000"), null, null, null, null,
                 null, null, List.of(), List.of());
-        assertThat(DailySummaryRenderer.render(first, null).text()).doesNotContain("Change since");
+        assertThat(DailySummaryRenderer.render(first, "steve", null).text()).doesNotContain("Change since");
     }
 
     @Test

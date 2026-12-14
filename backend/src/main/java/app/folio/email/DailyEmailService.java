@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import app.folio.email.DailySummaryRenderer.Email;
 import app.folio.history.PortfolioSnapshotService;
+import app.folio.security.AuthProperties;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -35,12 +36,15 @@ public class DailyEmailService {
     private final EmailSettingsService settings;
     private final DailySummaryService summaries;
     private final MailConfiguration mail;
+    private final AuthProperties auth;
     private final Clock clock = Clock.systemUTC();
 
-    public DailyEmailService(EmailSettingsService settings, DailySummaryService summaries, MailConfiguration mail) {
+    public DailyEmailService(EmailSettingsService settings, DailySummaryService summaries, MailConfiguration mail,
+                             AuthProperties auth) {
         this.settings = settings;
         this.summaries = summaries;
         this.mail = mail;
+        this.auth = auth;
     }
 
     /** Sends today's email if it is due; called every minute by the scheduler. */
@@ -104,7 +108,7 @@ public class DailyEmailService {
 
     private void send(LocalDate today, String recipient) {
         DailySummary summary = summaries.summary(today).orElseThrow(NoSnapshots::new);
-        Email email = DailySummaryRenderer.render(summary, mail.appUrl());
+        Email email = DailySummaryRenderer.render(summary, auth.username(), mail.appUrl());
         JavaMailSender sender = mail.sender().orElseThrow();
         try {
             MimeMessage message = sender.createMimeMessage();
