@@ -21,3 +21,8 @@ export function lastSynced(status: Trading212Status): string | null {
     null,
   )
 }
+
+/** The configured Trading 212 accounts, e.g. "Stocks ISA + Invest". */
+export function accountNames(status: Trading212Status): string {
+  return status.accounts.map((a) => ACCOUNT_LABEL[a.account]).join(' + ')
+}

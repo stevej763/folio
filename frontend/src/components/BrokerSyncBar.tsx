@@ -1,6 +1,6 @@
 import { useTrading212Status, useTrading212Sync } from '../api/hooks'
 import type { Trading212Status } from '../api/types'
-import { ACCOUNT_LABEL, lastSynced } from '../lib/broker'
+import { ACCOUNT_LABEL, accountNames, lastSynced } from '../lib/broker'
 import { formatLondonTime, timeAgo } from '../lib/format'
 
 interface Props {
@@ -63,8 +63,4 @@ function SyncErrorList({ status }: { status: Trading212Status }) {
         {ACCOUNT_LABEL[a.account]}: last sync failed ({a.lastError})
       </span>
     ))
-}
-
-function accountNames(status: Trading212Status): string {
-  return status.accounts.map((a) => ACCOUNT_LABEL[a.account]).join(' + ')
 }

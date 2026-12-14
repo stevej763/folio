@@ -75,6 +75,11 @@
   max-width: 640px;
 }
 
+/* Clear of the sticky header when linked to (#projection). */
+.account-page > .panel {
+  scroll-margin-top: calc(var(--header-h) + var(--space-5));
+}
+
 .account-page .change-password {
   max-width: 360px;
 }
