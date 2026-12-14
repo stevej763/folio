@@ -34,6 +34,35 @@ no longer signs in.
 
 Homebrew's `openjdk@25` is keg-only, so set `export JAVA_HOME=/opt/homebrew/opt/openjdk@25` (e.g. in `~/.zshrc`).
 
+### Worktrees
+
+Each piece of work gets its own git worktree (see CLAUDE.md). Start one with:
+
+```sh
+scripts/new-worktree.sh feature/my-topic                 # from origin/main
+scripts/new-worktree.sh fix/follow-up --from feature/x   # building on an unmerged branch
+```
+
+It checks the branch name (`feature/`, `fix/` or `chore/` plus kebab-case), fetches, adds
+`.claude/worktrees/my-topic`, copies `.env` from the main checkout, runs `npm install` in `frontend/`,
+and ends with the worktree's ports and the commands to start it. It runs from the main checkout or
+any worktree.
+
+Each worktree gets its own backend and Vite ports (8081 and 5174 upwards, skipping ones in use or taken by another worktree), saved
+in its gitignored `.env.ports` as `BACKEND_PORT` and `FRONTEND_PORT`. The backend imports the file like
+`.env`, and Vite uses it for its own port and for where it proxies `/api`, so several worktrees can
+run side by side. Without the file (the main checkout) it's 8080 and 5173 as above. Environment
+variables of the same name override the file. Docker Compose and the e2e stack don't use it.
+
+When the PR is merged:
+
+```sh
+scripts/remove-worktree.sh my-topic     # or the branch name; --force if the PR isn't merged
+```
+
+That removes the worktree and deletes its local branch. It refuses if the PR isn't merged (checked
+with `gh`), unless you pass `--force`, and always refuses if the worktree has uncommitted changes.
+
 ### Emails locally
 
 `compose.dev.yaml` includes Mailpit, which catches outgoing mail:
