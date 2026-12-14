@@ -679,6 +679,17 @@
     background: rgba(0, 0, 0, 0.6);
   }
 
+  /* The handle and the user row: drag them down to close the sheet. */
+  .sheet-grab {
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .sheet-grab:active {
+    cursor: grabbing;
+  }
+
   .sheet-handle {
     width: 36px;
     height: 4px;

@@ -64,6 +64,42 @@ test('More opens a sheet with Sign out, and Escape closes it', async ({ page }) 
   await expect(sheet).toBeHidden()
 })
 
+test('dragging the top of the More sheet down closes it, and a short drag springs back', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: 'More' })
+  await expect(sheet).toBeVisible()
+  const grab = sheet.getByTestId('sheet-grab')
+  // Wait out the slide-up (and later the spring back) so the sheet is where it rests.
+  const settled = () => sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+
+  // A finger, not a mouse: phone emulation turns mouse input into touch, so send touch events directly.
+  const cdp = await page.context().newCDPSession(page)
+  async function dragBy(dy: number) {
+    const box = (await grab.boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    const touch = (type: string, ty: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: ty }] })
+    await touch('touchStart', y)
+    for (let i = 1; i <= 10; i++) {
+      await page.waitForTimeout(16)
+      await touch('touchMove', y + (dy * i) / 10)
+    }
+    await touch('touchEnd', y + dy)
+  }
+
+  await settled()
+  const restingTop = (await sheet.boundingBox())!.y
+  await dragBy(20)
+  await settled()
+  await expect(sheet).toBeVisible()
+  expect((await sheet.boundingBox())!.y).toBeCloseTo(restingTop, 0)
+
+  await dragBy((await sheet.boundingBox())!.height * 0.6)
+  await expect(sheet).toBeHidden()
+})
+
 test('the Latest tab shows the feed and hides the holdings', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.holdings-list')).toBeVisible()
