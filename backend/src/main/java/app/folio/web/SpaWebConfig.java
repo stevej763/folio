@@ -24,19 +24,23 @@ public class SpaWebConfig implements WebMvcConfigurer {
         registry.addResourceHandler("/**")
                 .addResourceLocations("classpath:/static/")
                 .resourceChain(true)
-                .addResolver(new PathResourceResolver() {
-                    @Override
-                    protected Resource getResource(String resourcePath, Resource location) throws IOException {
-                        Resource requested = location.createRelative(resourcePath);
-                        if (requested.exists() && requested.isReadable()) {
-                            return requested;
-                        }
-                        if (isBackendPath(resourcePath) || resourcePath.startsWith("assets/") || !INDEX.exists()) {
-                            return null;
-                        }
-                        return INDEX;
-                    }
-                });
+                .addResolver(new SpaResourceResolver());
+    }
+
+    /** Built files as they are; any other path that isn't API, actuator or an asset gets index.html. */
+    static final class SpaResourceResolver extends PathResourceResolver {
+        @Override
+        protected Resource getResource(String resourcePath, Resource location) throws IOException {
+            Resource requested = location.createRelative(resourcePath);
+            if (requested.exists() && requested.isReadable()) {
+                // The check the default resolver makes: never serve a file from outside /static.
+                return checkResource(requested, location) ? requested : null;
+            }
+            if (isBackendPath(resourcePath) || resourcePath.startsWith("assets/") || !INDEX.exists()) {
+                return null;
+            }
+            return INDEX;
+        }
     }
 
     private static boolean isBackendPath(String path) {
