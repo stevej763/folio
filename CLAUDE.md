@@ -4,6 +4,15 @@ Personal share tracker: Spring Boot 4 (Java 25) + Postgres/Flyway backend in `ba
 React + TypeScript frontend in `frontend/`. See [README.md](README.md) for running, mock-data mode
 and tests, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the home-server setup.
 
+## Backend tests
+
+- Integration tests extend `IntegrationTest`, which holds every `@MockitoBean`, so all of them share
+  one Spring context (one ~5s start). Don't add `@MockitoBean`, `@TestPropertySource`,
+  `@DirtiesContext` or another `@SpringBootTest` setup to a single test class: each one starts a
+  second context. Add a new mock to `IntegrationTest` instead, and clean up rows in `@AfterEach`.
+- Don't let tests wait on real time (rate limiters, retries, polling). Pass in a limiter, clock or
+  delay the test can make instant, as `Trading212ClientTest` does.
+
 ## Worktrees, commits and PRs
 
 Every piece of work happens in its own git worktree and branch, gets committed in stages, and ends
@@ -39,6 +48,8 @@ as a pull request against `main` for review.
 
 - Before opening the PR, run the checks that cover what changed:
   - backend: `cd backend && ./gradlew test` (needs Docker for Testcontainers)
+    While working, run just the tests you're changing, e.g. `./gradlew test --tests '*FeedApiTest'`
+    (about 5s, mostly the Spring context start), and the whole suite before the PR.
   - frontend: `cd frontend && npm run lint && npm test && npm run build`
   - UI flows: `cd frontend && npm run e2e` when user-facing flows changed
   - Look and layout: when a page looks different, regenerate the screenshots in `docs/design/screens/`

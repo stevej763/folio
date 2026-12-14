@@ -85,7 +85,17 @@ provide Postgres and a TLS reverse proxy; the app runs as one container with a s
 
 ## Tests
 
-- Backend: `cd backend && ./gradlew test` (uses Testcontainers, so Docker must be running).
+- Backend: `cd backend && ./gradlew test` (uses Testcontainers, so Docker must be running). It prints
+  only failing tests and ends with a total such as `191 tests, 0 failed, 0 skipped (9s)`. The Gradle
+  configuration and build caches are on (`backend/gradle.properties`), so a rerun with nothing
+  changed is up to date. Use `./gradlew test --rerun` to force the tests to run again, and
+  `./gradlew test --tests '*FeedApiTest'` (or `'*FeedApiTest.someMethod'`) to run one class or test.
+  - Faster local reruns (optional): add `testcontainers.reuse.enable=true` to
+    `~/.testcontainers.properties` once. The test Postgres container then stays running between runs,
+    one per checkout or worktree, instead of starting fresh each time. Each run drops and re-creates
+    the schema with Flyway first, so leftover rows or another branch's migrations don't leak in.
+    Reuse is always off when `CI` is set, and the e2e stack doesn't use Testcontainers. To remove the
+    kept containers: `docker rm -f $(docker ps -aq --filter label=app.folio.test-checkout)`.
 - Frontend: `cd frontend && npm test`.
 - Formatting (oxfmt, config in `frontend/.oxfmtrc.json`): `cd frontend && npm run format` rewrites files;
   `npm run lint` fails on unformatted ones. Claude Code formats frontend files it edits via a hook.
