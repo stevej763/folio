@@ -16,12 +16,16 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import app.folio.company.Company;
 import app.folio.market.FxService;
 import app.folio.market.Quote;
 import app.folio.market.QuoteService;
 import app.folio.market.Symbols;
+import app.folio.trading212.BrokerAccount;
+import app.folio.trading212.BrokerPosition;
+import app.folio.trading212.BrokerPositionRepository;
 import app.folio.watchlist.WatchlistItem;
 import app.folio.watchlist.WatchlistRepository;
 import app.folio.watchlist.WatchlistStatus;
@@ -34,7 +38,8 @@ class PortfolioServiceTest {
     private final WatchlistRepository watchlist = mock(WatchlistRepository.class);
     private final QuoteService quotes = mock(QuoteService.class);
     private final FxService fx = mock(FxService.class);
-    private final PortfolioService service = new PortfolioService(watchlist, quotes, fx);
+    private final BrokerPositionRepository positions = mock(BrokerPositionRepository.class);
+    private final PortfolioService service = new PortfolioService(watchlist, quotes, fx, positions);
 
     @BeforeEach
     void fakeFx() {
@@ -135,5 +140,28 @@ class PortfolioServiceTest {
 
     private static Quote quote(String symbol, String price, String currency) {
         return new Quote(symbol, new BigDecimal(price), currency, null, null, null, Instant.now(), "test");
+    }
+
+    @Test
+    void usesTrading212PriceUntilALiveQuoteArrives() {
+        Company vodafone = new Company(Symbols.parse("VOD.L"), "Vodafone", "GBX");
+        ReflectionTestUtils.setField(vodafone, "id", 7L);
+        WatchlistItem vod = new WatchlistItem(vodafone);
+        vod.update(WatchlistStatus.OWNED, new BigDecimal("1000"), new BigDecimal("100"), "GBX", null);
+        when(watchlist.findAllWithCompany()).thenReturn(List.of(vod));
+        when(quotes.cachedQuote(any())).thenReturn(Optional.empty());
+        when(quotes.isPending(Symbols.parse("VOD.L"))).thenReturn(true);
+        when(positions.findAll()).thenReturn(List.of(new BrokerPosition(BrokerAccount.values()[0], "VOD_UK_EQ", 7L,
+                new BigDecimal("1000"), null, new BigDecimal("100"), new BigDecimal("112"), "GBX", "GBP",
+                null, null, null, null, null, Instant.now())));
+
+        var portfolio = service.portfolio();
+
+        var v = portfolio.holdings().getFirst();
+        assertThat(v.price()).isEqualByComparingTo("112");
+        assertThat(v.valueGbp()).isEqualByComparingTo("1120.00");
+        assertThat(v.dayChangePercent()).isNull();
+        assertThat(portfolio.totals().complete()).isTrue();
+        assertThat(portfolio.pricesPending()).isTrue();
     }
 }
