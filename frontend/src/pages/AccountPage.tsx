@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { useMe } from '../api/auth'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
+import { DailyEmailSettingsForm } from '../components/DailyEmailSettingsForm'
 import { ProjectionSettingsForm } from '../components/ProjectionSettingsForm'
 import { ThemeToggle } from '../components/ThemeToggle'
 
@@ -32,6 +33,12 @@ export function AccountPage() {
           Projection
         </h2>
         <ProjectionSettingsForm />
+      </section>
+      <section className="panel" id="email" aria-labelledby="email-heading">
+        <h2 id="email-heading" className="panel-title">
+          Daily email
+        </h2>
+        <DailyEmailSettingsForm />
       </section>
       <section className="panel" aria-labelledby="password-heading">
         <h2 id="password-heading" className="panel-title">

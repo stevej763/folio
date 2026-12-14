@@ -14,6 +14,8 @@ import type {
   BrokerDividend,
   BrokerOrder,
   DividendSummary,
+  EmailSettings,
+  EmailSettingsInput,
   WatchlistItem,
   WatchlistItemInput,
 } from '../api/types.ts'
@@ -61,6 +63,20 @@ const problem = (status: number, detail: string): MockResponse => ({ status, bod
 const noContent: MockResponse = { status: 204 }
 
 export const MOCK_USERNAME = 'steve'
+
+/** Email set up and switched on, last sent this morning. */
+function buildEmailSettings(): EmailSettings {
+  return {
+    enabled: true,
+    recipient: 'steve@example.com',
+    sendTime: '07:30',
+    mailConfigured: true,
+    from: 'folio@example.com',
+    lastSentOn: new Date().toISOString().slice(0, 10),
+    lastAttemptAt: null,
+    lastError: null,
+  }
+}
 /** The .env default password: signs in only until a permanent password is chosen (first-run mode). */
 export const MOCK_DEFAULT_PASSWORD = 'default-password'
 /** The permanent password in signed-in and signed-out modes. */
@@ -81,6 +97,7 @@ export class MockApi {
   /** null until a permanent password is chosen: only the default password signs in. */
   private password: string | null = MOCK_PASSWORD
   private failedLogins = 0
+  private email: EmailSettings = buildEmailSettings()
 
   constructor(auth: AuthMode = 'signed-in') {
     this.reset(auth)
@@ -95,6 +112,7 @@ export class MockApi {
     this.providers = buildProviders(this.now)
     this.cursors = buildCursors(this.now)
     this.failedLogins = 0
+    this.email = buildEmailSettings()
     this.password = auth === 'first-run' ? null : MOCK_PASSWORD
     this.signedInState = auth !== 'signed-out'
   }
@@ -161,6 +179,16 @@ export class MockApi {
     const empty = scenario.data === 'empty'
     const route = `${method} ${path}`
     let m: RegExpMatchArray | null
+
+    if (route === 'GET /api/settings/email') {
+      return json(empty ? { ...this.email, mailConfigured: false, from: null, lastSentOn: null } : this.email)
+    }
+    if (route === 'PUT /api/settings/email') return this.saveEmailSettings(body as EmailSettingsInput)
+    if (route === 'POST /api/settings/email/test') {
+      if (empty) return problem(409, "Email isn't set up: add SMTP_HOST to .env.")
+      if (!this.email.recipient) return problem(409, 'Save a recipient first.')
+      return noContent
+    }
 
     if (route === 'GET /api/watchlist') return json(empty ? [] : this.watchlist)
     if (route === 'POST /api/watchlist') return this.addToWatchlist(body as WatchlistItemInput & { symbol: string })
@@ -253,6 +281,16 @@ export class MockApi {
     }
 
     return problem(404, `No mock for ${route}`)
+  }
+
+  private saveEmailSettings(input: EmailSettingsInput): MockResponse {
+    const recipient = input.recipient?.trim() || null
+    if (recipient && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recipient)) {
+      return problem(400, "That doesn't look like an email address.")
+    }
+    if (input.enabled && !recipient) return problem(400, 'Add a recipient to turn the daily email on.')
+    this.email = { ...this.email, enabled: input.enabled, recipient, sendTime: input.sendTime }
+    return json(this.email)
   }
 
   private addToWatchlist(input: WatchlistItemInput & { symbol: string }): MockResponse {

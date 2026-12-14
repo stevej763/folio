@@ -34,6 +34,20 @@ no longer signs in.
 
 Homebrew's `openjdk@25` is keg-only, so set `export JAVA_HOME=/opt/homebrew/opt/openjdk@25` (e.g. in `~/.zshrc`).
 
+### Daily email locally
+
+`compose.dev.yaml` includes Mailpit, which catches outgoing mail:
+
+```sh
+docker compose -f compose.dev.yaml up -d postgres mailpit
+SMTP_HOST=localhost SMTP_PORT=1025 SMTP_AUTH=false SMTP_STARTTLS=false MAIL_FROM=folio@localhost \
+  ./gradlew bootRun                                 # from backend/
+```
+
+Set a recipient on the Account page and click *Send test email*. The message appears at
+http://localhost:8025. It needs at least one portfolio snapshot (taken nightly, or on start-up before
+08:00). See docs/DEPLOYMENT.md for real SMTP.
+
 ### Mock-data mode (frontend only, for design work)
 
 ```sh

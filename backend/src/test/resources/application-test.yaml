@@ -1,4 +1,8 @@
 # Tests never call real providers or run the scheduler.
+spring:
+  mail:
+    # The JavaMailSender is a mock (IntegrationTest); a host makes the app treat email as set up.
+    host: smtp.test
 app:
   auth:
     username: me
@@ -8,3 +12,6 @@ app:
       api-key: test-key
   ingest:
     enabled: false
+  email:
+    from: folio@example.test
+    scheduler-enabled: false

@@ -1,0 +1,150 @@
+package app.folio.email;
+
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
+import java.sql.Date;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import app.folio.email.DailySummary.Mover;
+import app.folio.history.PortfolioHistoryService;
+import app.folio.history.PortfolioHistoryService.Point;
+import app.folio.market.Currencies;
+import app.folio.market.FxService;
+
+/**
+ * Builds the daily email from the nightly snapshots, not live quotes, so it matches the Performance chart.
+ * It compares the latest weekday snapshot with the weekday one before it: on a Monday that is Friday's close
+ * against Thursday's, as weekend snapshots only repeat Friday's prices.
+ */
+@Service
+public class DailySummaryService {
+
+    static final int MOVERS = 3;
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
+    private final JdbcTemplate jdbc;
+    private final PortfolioHistoryService history;
+    private final FxService fx;
+
+    public DailySummaryService(JdbcTemplate jdbc, PortfolioHistoryService history, FxService fx) {
+        this.jdbc = jdbc;
+        this.history = history;
+        this.fx = fx;
+    }
+
+    /** The summary to send on {@code today} (a London date); empty when there are no snapshots before it. */
+    public Optional<DailySummary> summary(LocalDate today) {
+        List<LocalDate> days = jdbc.queryForList(
+                "select distinct as_of from portfolio_snapshot where as_of < ? order by as_of desc limit 10",
+                LocalDate.class, Date.valueOf(today)).stream().filter(DailySummaryService::isWeekday).toList();
+        if (days.isEmpty()) {
+            return Optional.empty();
+        }
+        LocalDate asOf = days.get(0);
+        LocalDate baseline = days.size() > 1 ? days.get(1) : null;
+        boolean stale = !asOf.equals(previousWeekday(today));
+
+        List<Point> points = history.history(baseline == null ? asOf : baseline, asOf);
+        Point end = find(points, asOf);
+        Point start = baseline == null ? null : find(points, baseline);
+
+        BigDecimal value = end == null ? null : end.value();
+        BigDecimal dayChange = null;
+        BigDecimal dayChangePercent = null;
+        if (start != null && value != null && start.value() != null) {
+            BigDecimal paidIn = end.netContributed() == null || start.netContributed() == null ? BigDecimal.ZERO
+                    : end.netContributed().subtract(start.netContributed());
+            dayChange = value.subtract(start.value()).subtract(paidIn);
+            dayChangePercent = percent(dayChange, start.value());
+        }
+        BigDecimal netContributed = end == null ? null : end.netContributed();
+        BigDecimal totalGain = value == null || netContributed == null ? null : value.subtract(netContributed);
+
+        List<Mover> movers = baseline == null ? List.of() : movers(baseline, asOf);
+        List<Mover> gainers = movers.stream().filter(m -> m.changePercent().signum() > 0)
+                .sorted(Comparator.comparing(Mover::changePercent).reversed()).limit(MOVERS).toList();
+        List<Mover> losers = movers.stream().filter(m -> m.changePercent().signum() < 0)
+                .sorted(Comparator.comparing(Mover::changePercent)).limit(MOVERS).toList();
+
+        return Optional.of(new DailySummary(asOf, baseline, stale, value, end == null ? null : end.cash(),
+                dayChange, dayChangePercent, netContributed, totalGain, percent(totalGain, netContributed),
+                gainers, losers));
+    }
+
+    /**
+     * Each position held at both closes, with its price change. A ticker held in more than one account is one
+     * mover, with the impacts added together. Impact is worked out from the position's value in the account's
+     * currency (so pence-priced shares need no special handling): value × change / (1 + change).
+     */
+    private List<Mover> movers(LocalDate baseline, LocalDate asOf) {
+        record Row(String ticker, String name, String symbol, BigDecimal priceNow, BigDecimal priceBefore,
+                   BigDecimal walletValue, String walletCurrency) {
+        }
+        List<Row> rows = jdbc.query("""
+                select d.broker_ticker, c.name, c.symbol, d.current_price, b.current_price as before_price,
+                       d.wallet_value, d.wallet_currency
+                from position_snapshot d
+                join position_snapshot b
+                  on b.as_of = ? and b.account = d.account and b.broker_ticker = d.broker_ticker
+                left join company c on c.id = d.company_id
+                where d.as_of = ? and d.current_price is not null and b.current_price > 0
+                """, (rs, i) -> new Row(rs.getString("broker_ticker"), rs.getString("name"), rs.getString("symbol"),
+                        rs.getBigDecimal("current_price"), rs.getBigDecimal("before_price"),
+                        rs.getBigDecimal("wallet_value"), rs.getString("wallet_currency")),
+                Date.valueOf(baseline), Date.valueOf(asOf));
+
+        Map<String, Mover> byTicker = new LinkedHashMap<>();
+        for (Row r : rows) {
+            BigDecimal change = r.priceNow().divide(r.priceBefore(), MathContext.DECIMAL64).subtract(BigDecimal.ONE);
+            BigDecimal impact = null;
+            if (r.walletValue() != null) {
+                BigDecimal local = r.walletValue().multiply(change)
+                        .divide(BigDecimal.ONE.add(change), MathContext.DECIMAL64);
+                impact = r.walletCurrency() == null || Currencies.GBP.equalsIgnoreCase(r.walletCurrency()) ? local
+                        : fx.toGbp(local, r.walletCurrency()).orElse(null);
+            }
+            Mover mover = new Mover(r.name() == null ? r.ticker() : r.name(), r.symbol(),
+                    change.multiply(HUNDRED).setScale(2, RoundingMode.HALF_UP), money(impact));
+            byTicker.merge(r.ticker(), mover, (a, b) -> new Mover(a.name(), a.symbol(), a.changePercent(),
+                    a.impact() == null || b.impact() == null ? null : a.impact().add(b.impact())));
+        }
+        return List.copyOf(byTicker.values());
+    }
+
+    static LocalDate previousWeekday(LocalDate day) {
+        LocalDate d = day.minusDays(1);
+        while (!isWeekday(d)) {
+            d = d.minusDays(1);
+        }
+        return d;
+    }
+
+    private static boolean isWeekday(LocalDate d) {
+        return d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY;
+    }
+
+    private static Point find(List<Point> points, LocalDate day) {
+        return points.stream().filter(p -> p.date().equals(day)).findFirst().orElse(null);
+    }
+
+    private static BigDecimal percent(BigDecimal part, BigDecimal whole) {
+        if (part == null || whole == null || whole.signum() <= 0) {
+            return null;
+        }
+        return part.multiply(HUNDRED).divide(whole, 2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal money(BigDecimal amount) {
+        return amount == null ? null : amount.setScale(2, RoundingMode.HALF_UP);
+    }
+}

@@ -19,6 +19,8 @@ import type {
   BrokerOrder,
   DividendSummary,
   Contributions,
+  EmailSettings,
+  EmailSettingsInput,
   HistoryPoint,
   SnapshotOutcome,
   SnapshotStatus,
@@ -48,6 +50,7 @@ export const keys = {
   portfolioHistory: (from?: string) => ['history', 'points', from ?? 'all'] as const,
   contributions: ['history', 'contributions'] as const,
   snapshotStatus: ['history', 'status'] as const,
+  emailSettings: ['settings', 'email'] as const,
 }
 
 export function useWatchlist() {
@@ -316,4 +319,21 @@ export function useTakeSnapshot() {
     mutationFn: () => apiSend<SnapshotOutcome>('POST', '/api/portfolio/history/snapshot'),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.history }),
   })
+}
+
+export function useEmailSettings() {
+  return useQuery({ queryKey: keys.emailSettings, queryFn: () => apiGet<EmailSettings>('/api/settings/email') })
+}
+
+export function useSaveEmailSettings() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: EmailSettingsInput) => apiSend<EmailSettings>('PUT', '/api/settings/email', input),
+    onSuccess: (saved) => client.setQueryData(keys.emailSettings, saved),
+  })
+}
+
+/** Sends today's summary to the saved recipient now. */
+export function useSendTestEmail() {
+  return useMutation({ mutationFn: () => apiSend<void>('POST', '/api/settings/email/test') })
 }

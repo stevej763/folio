@@ -29,6 +29,7 @@ services:
       APP_DEFAULT_PASSWORD: e2e-first-login
       SESSION_COOKIE_SECURE: "false"
       INGEST_ENABLED: "false"
+      EMAIL_SCHEDULER_ENABLED: "false"
     ports:
       - "${E2E_PORT:-8093}:8080"
     healthcheck:
