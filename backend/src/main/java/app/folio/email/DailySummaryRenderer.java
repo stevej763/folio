@@ -11,6 +11,7 @@ import java.util.Locale;
 
 import org.springframework.web.util.HtmlUtils;
 
+import app.folio.email.DailySummary.IndexMove;
 import app.folio.email.DailySummary.Mover;
 
 /**
@@ -77,12 +78,54 @@ public final class DailySummaryRenderer {
         if (s.cash() != null) {
             out.append("Cash: ").append(pounds(s.cash(), 2)).append('\n');
         }
+        textMarkets(out, s);
         textMovers(out, "Top gainers", s.gainers());
         textMovers(out, "Top fallers", s.losers());
         if (appUrl != null) {
             out.append("\nOpen Folio: ").append(appUrl).append('\n');
         }
         return out.toString();
+    }
+
+    /** "You beat 2 of 3.", or null when there's nothing to compare. */
+    static String marketsHeadline(DailySummary s) {
+        if (s.dayChangePercent() == null || s.indices().isEmpty()) {
+            return null;
+        }
+        long beaten = s.indices().stream().filter(i -> lead(s, i).signum() > 0).count();
+        int n = s.indices().size();
+        if (beaten == n) {
+            return n == 1 ? "You beat it." : "You beat all " + n + ".";
+        }
+        if (beaten == 0) {
+            return n == 1 ? "It beat you." : "You didn't beat any of them.";
+        }
+        return "You beat " + beaten + " of " + n + ".";
+    }
+
+    /** How far the portfolio was ahead of the index, in percentage points, as both are shown (2 dp). */
+    private static BigDecimal lead(DailySummary s, IndexMove i) {
+        return s.dayChangePercent().setScale(2, RoundingMode.HALF_UP)
+                .subtract(i.changePercent().setScale(2, RoundingMode.HALF_UP));
+    }
+
+    /** "Beat it by 0.69 pts", "Behind by 0.41 pts" or "Level". */
+    static String verdict(DailySummary s, IndexMove i) {
+        BigDecimal lead = lead(s, i);
+        String pts = lead.abs().toPlainString() + " pts";
+        return lead.signum() > 0 ? "Beat it by " + pts : lead.signum() < 0 ? "Behind by " + pts : "Level";
+    }
+
+    private static void textMarkets(StringBuilder out, DailySummary s) {
+        String headline = marketsHeadline(s);
+        if (headline == null) {
+            return;
+        }
+        out.append("\nAgainst the market: ").append(headline).append('\n');
+        for (IndexMove i : s.indices()) {
+            out.append("  ").append(i.label()).append("  ").append(signedPercent(i.changePercent(), 2))
+                    .append(", ").append(verdict(s, i).toLowerCase(Locale.UK)).append('\n');
+        }
     }
 
     private static void textMovers(StringBuilder out, String heading, List<Mover> movers) {
@@ -141,6 +184,7 @@ public final class DailySummaryRenderer {
         if (!facts.isEmpty()) {
             row(out, "<div style=\"font-size:13px;color:" + MUTED + ";padding-top:8px\">" + facts + "</div>");
         }
+        htmlMarkets(out, s);
         htmlMovers(out, "Top gainers", s.gainers());
         htmlMovers(out, "Top fallers", s.losers());
         if (appUrl != null) {
@@ -149,6 +193,28 @@ public final class DailySummaryRenderer {
         }
         out.append("</table></body></html>");
         return out.toString();
+    }
+
+    private static void htmlMarkets(StringBuilder out, DailySummary s) {
+        String headline = marketsHeadline(s);
+        if (headline == null) {
+            return;
+        }
+        StringBuilder table = new StringBuilder("<div style=\"font-size:13px;font-weight:600;padding-top:24px;")
+                .append("padding-bottom:4px\">Against the market <span style=\"font-weight:400;color:")
+                .append(MUTED).append("\">").append(esc(headline)).append("</span></div>")
+                .append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" ")
+                .append("style=\"font-size:14px\">");
+        for (IndexMove i : s.indices()) {
+            table.append("<tr><td style=\"padding:4px 0;border-top:1px solid #e7e5e4\">").append(esc(i.label()))
+                    .append("</td><td align=\"right\" style=\"padding:4px 0;border-top:1px solid #e7e5e4;color:")
+                    .append(colour(i.changePercent())).append("\">")
+                    .append(esc(signedPercent(i.changePercent(), 2)))
+                    .append("</td><td align=\"right\" style=\"padding:4px 0 4px 12px;border-top:1px solid #e7e5e4;")
+                    .append("color:").append(colour(lead(s, i))).append("\">").append(esc(verdict(s, i)))
+                    .append("</td></tr>");
+        }
+        row(out, table.append("</table>").toString());
     }
 
     private static void htmlMovers(StringBuilder out, String heading, List<Mover> movers) {

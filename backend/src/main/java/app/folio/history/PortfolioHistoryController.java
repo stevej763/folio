@@ -18,10 +18,13 @@ public class PortfolioHistoryController {
 
     private final PortfolioHistoryService history;
     private final PortfolioSnapshotService snapshots;
+    private final IndexSnapshotService indices;
 
-    public PortfolioHistoryController(PortfolioHistoryService history, PortfolioSnapshotService snapshots) {
+    public PortfolioHistoryController(PortfolioHistoryService history, PortfolioSnapshotService snapshots,
+                                      IndexSnapshotService indices) {
         this.history = history;
         this.snapshots = snapshots;
+        this.indices = indices;
     }
 
     /** Daily values in GBP, oldest first. Both dates are optional and inclusive. */
@@ -48,6 +51,8 @@ public class PortfolioHistoryController {
         if (!snapshots.isConfigured()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Trading 212 is not set up");
         }
-        return snapshots.snapshot(snapshots.today());
+        PortfolioSnapshotService.Outcome outcome = snapshots.snapshot(snapshots.today());
+        indices.snapshot(outcome.asOf());
+        return outcome;
     }
 }

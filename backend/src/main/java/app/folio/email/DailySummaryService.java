@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import app.folio.calendar.TradingCalendar;
+import app.folio.email.DailySummary.IndexMove;
 import app.folio.email.DailySummary.Mover;
 import app.folio.history.PortfolioHistoryService;
 import app.folio.history.PortfolioHistoryService.Point;
@@ -86,7 +87,30 @@ public class DailySummaryService {
 
         return Optional.of(new DailySummary(asOf, baseline, stale, value, end == null ? null : end.cash(),
                 dayChange, dayChangePercent, netContributed, totalGain, percent(totalGain, netContributed),
-                gainers, losers));
+                gainers, losers, baseline == null ? List.of() : indices(baseline, asOf)));
+    }
+
+    /**
+     * Each index's move between the two closes, from the index snapshots. An index that didn't trade on
+     * {@code asOf} (its quote is from an earlier day, e.g. a US holiday) is left out. Without a baseline
+     * snapshot (the first night after the indices started being saved) its own day change is used.
+     */
+    private List<IndexMove> indices(LocalDate baseline, LocalDate asOf) {
+        return jdbc.query("""
+                select d.label, d.close, d.change_percent, b.close as before_close
+                from index_snapshot d
+                left join index_snapshot b on b.as_of = ? and b.symbol = d.symbol
+                where d.as_of = ? and d.market_date = d.as_of
+                order by d.label
+                """, (rs, i) -> {
+                    BigDecimal before = rs.getBigDecimal("before_close");
+                    BigDecimal change = before != null && before.signum() > 0
+                            ? rs.getBigDecimal("close").divide(before, MathContext.DECIMAL64).subtract(BigDecimal.ONE)
+                                    .multiply(HUNDRED)
+                            : rs.getBigDecimal("change_percent");
+                    return change == null ? null
+                            : new IndexMove(rs.getString("label"), change.setScale(2, RoundingMode.HALF_UP));
+                }, Date.valueOf(baseline), Date.valueOf(asOf)).stream().filter(java.util.Objects::nonNull).toList();
     }
 
     /**

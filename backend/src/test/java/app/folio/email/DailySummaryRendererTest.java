@@ -8,6 +8,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import app.folio.email.DailySummary.IndexMove;
 import app.folio.email.DailySummary.Mover;
 import app.folio.email.DailySummaryRenderer.Email;
 
@@ -68,7 +69,7 @@ class DailySummaryRendererTest {
     @Test
     void theFirstDayHasNoChange() {
         DailySummary first = new DailySummary(MON, null, false, new BigDecimal("1000"), null, null, null, null,
-                null, null, List.of(), List.of());
+                null, null, List.of(), List.of(), List.of());
         assertThat(DailySummaryRenderer.render(first, "steve", null).text()).doesNotContain("Change since");
     }
 
@@ -78,11 +79,43 @@ class DailySummaryRendererTest {
         assertThat(DailySummaryRenderer.signedPercent(new BigDecimal("-0.004"), 2)).isEqualTo("0.00%");
     }
 
+    @Test
+    void saysWhetherThePortfolioBeatTheIndices() {
+        Email email = DailySummaryRenderer.render(summary(false), "steve", null);
+
+        // The portfolio is up 0.80%.
+        assertThat(email.text()).contains("Against the market: You beat 2 of 3.")
+                .contains("  FTSE 100  +0.40%, beat it by 0.40 pts\n")
+                .contains("  FTSE 250  +1.50%, behind by 0.70 pts\n")
+                .contains("  S&P 500  −0.20%, beat it by 1.00 pts\n");
+        assertThat(email.html()).contains("Against the market").contains("You beat 2 of 3.")
+                .contains("Behind by 0.70 pts");
+    }
+
+    @Test
+    void headlinesForAllOrNone() {
+        DailySummary s = summary(false);
+        assertThat(DailySummaryRenderer.marketsHeadline(withIndices(s, "0.10", "-2"))).isEqualTo("You beat all 2.");
+        assertThat(DailySummaryRenderer.marketsHeadline(withIndices(s, "0.90", "1"))).isEqualTo("You didn't beat any of them.");
+        assertThat(DailySummaryRenderer.marketsHeadline(withIndices(s, "1"))).isEqualTo("It beat you.");
+        assertThat(DailySummaryRenderer.marketsHeadline(withIndices(s, "0.5"))).isEqualTo("You beat it.");
+        assertThat(DailySummaryRenderer.marketsHeadline(withIndices(s))).isNull();
+    }
+
+    private static DailySummary withIndices(DailySummary s, String... changes) {
+        return new DailySummary(s.asOf(), s.baseline(), s.stale(), s.value(), s.cash(), s.dayChange(),
+                s.dayChangePercent(), s.netContributed(), s.totalGain(), s.totalGainPercent(), s.gainers(),
+                s.losers(), java.util.Arrays.stream(changes)
+                        .map(c -> new IndexMove("Index " + c, new BigDecimal(c))).toList());
+    }
+
     private static DailySummary summary(boolean stale) {
         return new DailySummary(MON, FRI, stale, new BigDecimal("123456.78"), new BigDecimal("1500.00"),
                 new BigDecimal("980.00"), new BigDecimal("0.80"), new BigDecimal("100000.00"),
                 new BigDecimal("23456.78"), new BigDecimal("23.46"),
                 List.of(new Mover("Smith & Nephew <plc>", "SN.L", new BigDecimal("4.20"), new BigDecimal("120.00"))),
-                List.of(new Mover("Beta", null, new BigDecimal("-3.00"), new BigDecimal("-45.50"))));
+                List.of(new Mover("Beta", null, new BigDecimal("-3.00"), new BigDecimal("-45.50"))),
+                List.of(new IndexMove("FTSE 100", new BigDecimal("0.40")), new IndexMove("FTSE 250",
+                        new BigDecimal("1.50")), new IndexMove("S&P 500", new BigDecimal("-0.20"))));
     }
 }
