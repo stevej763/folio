@@ -87,6 +87,10 @@
   --header-down: #ff7a7a;
   --header-accent: #f5a524;
   --strip-bg: #1a2027;
+  --header-warning-bg: #2b1f08;
+  --header-warning-border: #5a4718;
+  --header-error-bg: #351515;
+  --header-error-border: #6b2a2a;
 }
 
 :root[data-theme='dark'] {

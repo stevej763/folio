@@ -31,7 +31,7 @@ test('first sign-in: wrong details are refused, default details lead to setting 
 
   // Straight into the app, without signing in again.
   await expect(page.getByRole('heading', { name: 'Holdings' })).toBeVisible()
-  await expect(page.getByRole('link', { name: E2E_USERNAME })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Account menu' })).toContainText(E2E_USERNAME)
 
   await page.context().storageState({ path: 'e2e/.auth/session.json' })
 })
