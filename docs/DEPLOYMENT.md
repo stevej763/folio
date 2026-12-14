@@ -37,8 +37,8 @@ Edit `.env`:
   to `http://<this-server-LAN-IP>:<APP_PORT>`.
 - API keys. `FINNHUB_API_KEY` is needed for symbol search; `COMPANIES_HOUSE_API_KEY` is optional
   (without it, Companies House filings are skipped).
-- Optional: `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` (and `MAIL_FROM`, `APP_URL`) for the daily
-  email. See *Daily email* below.
+- Optional: `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` (and `MAIL_FROM`, `APP_URL`) for the
+  emails. See *Emails* below.
 
 ### Firewall
 
@@ -183,7 +183,7 @@ paused after being rate-limited, or switched off for lack of an API key, what it
 and which companies are failing and why. It also shows what is stored, the clean-up policy, and the
 list of blocked publishers (add one there, or with *Block* on any article in the feed).
 
-### Daily email
+### Emails
 
 On weekday mornings Folio can email a summary: the portfolio's value at the last close, the change
 since the trading day before (money paid in or out doesn't count as a gain), whether that beat the
@@ -200,12 +200,34 @@ it, the holidays already stored are used. The Status page shows what is known an
    server; nothing has to reach it from outside. With Gmail, use an app password, not your normal
    one.
 2. Restart, then on the **Account** page add the recipient, choose the send time (London time,
-   default 07:30), switch it on and click *Send test email*. *Preview* shows the email in the page
-   without sending it, and works before SMTP is set up.
+   default 07:30), switch on the emails you want and click *Send test email*. *Preview* shows the
+   picked email in the page without sending it, and works before SMTP is set up.
 
-The email goes out once per weekday. If the app is down at the send time, it still sends when the app
-comes back, for up to four hours after the send time. A failed send is retried every 15 minutes in
-that window. A failure shows in the header's status pill and on the Status and Account pages.
+The daily email goes out once per weekday. If the app is down at the send time, it still sends when
+the app comes back, for up to four hours after the send time. A failed send is retried every 15
+minutes in that window. A failure shows in the header's status pill and on the Status and Account
+pages.
+
+#### Round-ups
+
+Three more emails can be switched on separately. They go out at the same time as the daily one, and
+on the same morning as it when the days coincide:
+
+- **Weekly round-up**, Saturday mornings: Friday's close against the previous week's last close.
+- **Monthly round-up**, on the 1st: the month against the month before, and against the same month a
+  year earlier once there is a year of history.
+- **End of year review**, on 1 January: the year against the year before. Money paid in, dividends,
+  realised gains and the number of trades come from Trading 212, so they compare whole years from the
+  start. The value change needs snapshots, so in the first year it runs from when tracking began. The
+  review also has a month-by-month table, the top dividend payers, the yield on cost and an estimate
+  of next year's dividends.
+
+The weekly and monthly round-ups show the change net of money paid in, the indices, the biggest risers
+and fallers, the best and worst day, any new high, the dividends received, and deposits, withdrawals
+and trades. They also list the dividends expected in the coming week or month. Nothing in Folio knows
+future dividend dates, so these are estimated from the same dates a year earlier, scaled to the shares
+held now, and the email says so. Round-ups still go out on bank holidays. Previewed early, a round-up
+covers its period so far.
 
 ## 7. Backups
 
@@ -225,11 +247,11 @@ pg_dump -Fc -h db-host -U folio folio > /backups/folio-$(date +%F).dump
 | `APP_PORT` | `8080` | Port published on this server's network interfaces. |
 | `INGEST_ENABLED` | `true` | Background fetching of news and filings. |
 | `ARTICLE_RETENTION_MONTHS` | `6` | Articles older than this are deleted nightly (03:30 London) unless marked *Keep*. Filings are kept. |
-| `SMTP_HOST` | – | Optional. SMTP server for the daily email; unset turns email off. |
+| `SMTP_HOST` | – | Optional. SMTP server for the emails; unset turns email off. |
 | `SMTP_PORT` | `587` | SMTP port. |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | – | SMTP login (for Gmail, your address and an app password). |
 | `SMTP_AUTH`, `SMTP_STARTTLS` | `true` | Set both to `false` for a local server such as Mailpit. |
-| `MAIL_FROM` | `SMTP_USERNAME` | The daily email's sender address. |
+| `MAIL_FROM` | `SMTP_USERNAME` | The emails' sender address. |
 | `APP_URL` | – | Optional. The app's address, for the email's *Open Folio* link. |
 | `FINNHUB_API_KEY` | – | Symbol search (all markets); news and quotes for US companies. |
 | `COMPANIES_HOUSE_API_KEY` | – | Companies House filings for UK companies. Must be a key for the **Live** environment (a sandbox key gets 401). |
