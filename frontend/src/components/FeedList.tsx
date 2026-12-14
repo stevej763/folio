@@ -4,6 +4,7 @@ import { useBlockPublisher, useFeed, useKeepArticle } from '../api/hooks'
 import type { FeedFilters, FeedItem } from '../api/types'
 import { useDebounced } from '../hooks/useDebounced'
 import { formatLondonTime } from '../lib/format'
+import { httpsUrl } from '../lib/links'
 
 interface Props {
   /** Fixed filters, e.g. one company on its page. */
@@ -132,7 +133,7 @@ function FeedRow({ item }: { item: FeedItem }) {
           )}
         </span>
       </div>
-      <a href={item.url} target="_blank" rel="noopener noreferrer" className="feed-title">
+      <a href={httpsUrl(item.url)} target="_blank" rel="noopener noreferrer" className="feed-title">
         {item.title}
       </a>
       {item.summary && <p className="feed-summary">{truncate(item.summary, 280)}</p>}
