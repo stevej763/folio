@@ -11,3 +11,6 @@
 
 # Frontend build copied in at image build time
 backend/src/main/resources/static/
+
+# Agent worktrees
+.claude/worktrees/
