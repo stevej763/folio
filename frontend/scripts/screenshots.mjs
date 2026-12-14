@@ -1,20 +1,22 @@
 /**
  * Regenerates the design screenshots in docs/design/screens/ from the mock app.
  *
- *   npm run dev:mock          # in one terminal
- *   npm run screenshots       # in another; options: --only=phone|desktop, --pages=dashboard,status
+ *   npm run screenshots       # options: --only=phone|desktop, --pages=dashboard,status
  *
  * Desktop: 1440 × 900 viewport, 1x. Phone: 375 × 812, 2x, touch, full page. Both themes.
- * Files are named <page>-<desktop|phone>-<light|dark>.png. Uses the mock data (?mock=reset), so run it
- * against `npm run dev:mock`, not the real backend. BASE_URL overrides http://localhost:5173.
+ * Files are named <page>-<desktop|phone>-<light|dark>.png. It starts the mock app (vite --mode mock) on
+ * a free port and stops it afterwards. Set BASE_URL to use a mock app that's already running instead,
+ * e.g. BASE_URL=http://localhost:5173 with `npm run dev:mock`. Never point it at the real backend.
  */
 import { mkdir } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
+import { startMockServer } from './screenshots/mock-server.mjs'
 
-const BASE_URL = process.env.BASE_URL ?? 'http://localhost:5173'
-const OUT = resolve(dirname(fileURLToPath(import.meta.url)), '../../docs/design/screens')
+const FRONTEND = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const OUT = resolve(FRONTEND, '../docs/design/screens')
+let BASE_URL = process.env.BASE_URL
 
 const PAGES = [
   { name: 'dashboard', path: '/' },
@@ -74,13 +76,29 @@ async function shoot(browser, size, theme, pageDef) {
 }
 
 async function main() {
-  try {
-    await fetch(BASE_URL)
-  } catch {
-    console.error(`Nothing at ${BASE_URL}. Start the mock app first: npm run dev:mock`)
-    process.exit(1)
+  let server
+  if (BASE_URL) {
+    try {
+      await fetch(BASE_URL)
+    } catch {
+      console.error(`Nothing at BASE_URL=${BASE_URL}. Start the mock app (npm run dev:mock), or unset BASE_URL.`)
+      process.exit(1)
+    }
+    console.log(`Using the mock app at ${BASE_URL}`)
+  } else {
+    server = await startMockServer(FRONTEND)
+    BASE_URL = server.url
+    console.log(`Started the mock app at ${BASE_URL}`)
   }
-  await mkdir(OUT, { recursive: true })
+  try {
+    await mkdir(OUT, { recursive: true })
+    await shootAll()
+  } finally {
+    await server?.stop()
+  }
+}
+
+async function shootAll() {
   const browser = await chromium.launch()
   try {
     for (const pageDef of pages) {
@@ -89,10 +107,13 @@ async function main() {
       }
     }
   } finally {
-    // Leave the mock app signed in for whoever uses it next.
+    // Leave a shared mock app (BASE_URL) signed in for whoever uses it next.
     if (pages.some((p) => p.auth)) await fetch(`${BASE_URL}/?auth=signed-in`, { redirect: 'manual' }).catch(() => {})
     await browser.close()
   }
 }
 
-await main()
+await main().catch((e) => {
+  console.error(`\nScreenshots failed: ${e instanceof Error ? e.message : e}`)
+  process.exitCode = 1
+})
