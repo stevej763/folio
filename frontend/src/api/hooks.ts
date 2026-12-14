@@ -2,7 +2,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useRef } from 'react'
 import { lastSynced } from '../lib/broker'
 import { apiGet, apiSend, queryString } from './client'
-import { readPortfolioCache, writePortfolioCache } from './portfolioCache'
 import type {
   BlockedPublisher,
   Company,
@@ -120,14 +119,9 @@ export function useQuotes(symbols: string[]) {
 export function usePortfolio() {
   return useQuery({
     queryKey: keys.portfolio,
-    queryFn: async () => {
-      const portfolio = await apiGet<Portfolio>('/api/portfolio')
-      writePortfolioCache(portfolio)
-      return portfolio
-    },
-    initialData: readPortfolioCache,
-    initialDataUpdatedAt: 0,
-    refetchInterval: MINUTE,
+    queryFn: () => apiGet<Portfolio>('/api/portfolio'),
+    // The server answers from its price cache at once; poll quickly while it fetches missing prices.
+    refetchInterval: (q) => (q.state.data?.pricesPending ? 2_000 : MINUTE),
   })
 }
 

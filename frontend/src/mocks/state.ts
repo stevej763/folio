@@ -454,6 +454,8 @@ export class MockApi {
         complete,
       },
       fxDate: holdings.length ? londonAt(this.now, FX_DATE_DAYS_AGO, 12).toISOString().slice(0, 10) : null,
+      // The partial scenario's missing price is one the server could not find, not one still loading.
+      pricesPending: false,
     }
   }
 

@@ -99,6 +99,8 @@ export interface Portfolio {
     complete: boolean
   }
   fxDate: string | null
+  /** Some prices are still being fetched; they fill in on a later request. */
+  pricesPending: boolean
 }
 
 export type FeedKind = 'NEWS' | 'FILING'

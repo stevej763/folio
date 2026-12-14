@@ -11,6 +11,7 @@ const portfolio = (holdings: Holding[], complete = true): Portfolio => ({
   holdings,
   totals: { valueGbp: 330, costGbp: 300, gainGbp: 30, gainPercent: 10, complete },
   fxDate: null,
+  pricesPending: false,
 })
 
 describe('summarise', () => {

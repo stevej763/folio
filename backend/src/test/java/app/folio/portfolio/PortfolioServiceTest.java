@@ -69,8 +69,8 @@ class PortfolioServiceTest {
         watching.update(WatchlistStatus.WATCHING, null, null, null, null);
 
         when(watchlist.findAllWithCompany()).thenReturn(List.of(vod, aapl, watching));
-        when(quotes.quote(Symbols.parse("VOD.L"))).thenReturn(Optional.of(quote("VOD.L", "115.5", "GBX")));
-        when(quotes.quote(Symbols.parse("AAPL"))).thenReturn(Optional.of(quote("AAPL", "338.65", "USD")));
+        when(quotes.cachedQuote(Symbols.parse("VOD.L"))).thenReturn(Optional.of(quote("VOD.L", "115.5", "GBX")));
+        when(quotes.cachedQuote(Symbols.parse("AAPL"))).thenReturn(Optional.of(quote("AAPL", "338.65", "USD")));
 
         PortfolioService.Portfolio portfolio = service.portfolio();
 
@@ -98,6 +98,7 @@ class PortfolioServiceTest {
         assertThat(portfolio.totals().gainPercent()).isEqualByComparingTo("13.65");
         assertThat(portfolio.totals().complete()).isTrue();
         assertThat(portfolio.fxDate()).isEqualTo(LocalDate.of(2026, 12, 11));
+        assertThat(portfolio.pricesPending()).isFalse();
     }
 
     @Test
@@ -106,7 +107,7 @@ class PortfolioServiceTest {
         WatchlistItem vod = new WatchlistItem(vodafone);
         vod.update(WatchlistStatus.OWNED, new BigDecimal("10"), new BigDecimal("100"), "GBX", null);
         when(watchlist.findAllWithCompany()).thenReturn(List.of(vod));
-        when(quotes.quote(any())).thenReturn(Optional.empty());
+        when(quotes.cachedQuote(any())).thenReturn(Optional.empty());
 
         var portfolio = service.portfolio();
 
@@ -114,6 +115,22 @@ class PortfolioServiceTest {
         assertThat(portfolio.holdings().getFirst().cost()).isEqualByComparingTo("10.00");
         assertThat(portfolio.totals().complete()).isFalse();
         assertThat(portfolio.totals().gainPercent()).isNull();
+        assertThat(portfolio.pricesPending()).isFalse();
+    }
+
+    @Test
+    void reportsPricesStillBeingFetched() {
+        Company vodafone = new Company(Symbols.parse("VOD.L"), "Vodafone", "GBX");
+        WatchlistItem vod = new WatchlistItem(vodafone);
+        vod.update(WatchlistStatus.OWNED, new BigDecimal("10"), new BigDecimal("100"), "GBX", null);
+        when(watchlist.findAllWithCompany()).thenReturn(List.of(vod));
+        when(quotes.cachedQuote(any())).thenReturn(Optional.empty());
+        when(quotes.isPending(Symbols.parse("VOD.L"))).thenReturn(true);
+
+        var portfolio = service.portfolio();
+
+        assertThat(portfolio.holdings().getFirst().price()).isNull();
+        assertThat(portfolio.pricesPending()).isTrue();
     }
 
     private static Quote quote(String symbol, String price, String currency) {
