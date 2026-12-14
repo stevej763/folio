@@ -7,6 +7,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import app.folio.calendar.BankHolidayClient;
 import app.folio.companieshouse.CompaniesHouseClient;
 import app.folio.fca.FcaNsmClient;
 import app.folio.finnhub.FinnhubClient;
@@ -64,4 +65,7 @@ public abstract class IntegrationTest {
 
     @MockitoBean
     protected JavaMailSender mailSender;
+
+    @MockitoBean
+    protected BankHolidayClient bankHolidays;
 }

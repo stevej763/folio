@@ -15,6 +15,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import app.folio.calendar.TradingCalendar;
 import app.folio.email.DailySummaryRenderer.Email;
 import app.folio.history.PortfolioSnapshotService;
 import app.folio.security.AuthProperties;
@@ -37,17 +38,19 @@ public class DailyEmailService {
     private final DailySummaryService summaries;
     private final MailConfiguration mail;
     private final AuthProperties auth;
+    private final TradingCalendar calendar;
     private final Clock clock = Clock.systemUTC();
 
     public DailyEmailService(EmailSettingsService settings, DailySummaryService summaries, MailConfiguration mail,
-                             AuthProperties auth) {
+                             AuthProperties auth, TradingCalendar calendar) {
         this.settings = settings;
         this.summaries = summaries;
         this.mail = mail;
         this.auth = auth;
+        this.calendar = calendar;
     }
 
-    /** Sends today's email if it is due; called every minute by the scheduler. */
+    /** Sends today's email if it is due; called every minute by the scheduler. None on bank holidays. */
     public void sendIfDue() {
         Instant now = clock.instant();
         EmailSettings s = settings.get();
@@ -55,6 +58,9 @@ public class DailyEmailService {
             return;
         }
         LocalDate today = LocalDate.ofInstant(now, PortfolioSnapshotService.LONDON);
+        if (calendar.isHoliday(today)) {
+            return;
+        }
         try {
             send(today, s.getRecipient());
             settings.recordSent(today, now);

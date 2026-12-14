@@ -40,6 +40,7 @@ class DailySummaryServiceTest extends IntegrationTest {
         jdbc.update("delete from position_snapshot");
         jdbc.update("delete from portfolio_snapshot");
         jdbc.update("delete from broker_transaction");
+        jdbc.update("delete from bank_holiday");
         jdbc.update("delete from company where symbol like 'EMAILTEST%'");
     }
 
@@ -156,10 +157,26 @@ class DailySummaryServiceTest extends IntegrationTest {
     }
 
     @Test
-    void previousWeekdaySkipsWeekends() {
-        assertThat(DailySummaryService.previousWeekday(MON)).isEqualTo(FRI);
-        assertThat(DailySummaryService.previousWeekday(SUN)).isEqualTo(FRI);
-        assertThat(DailySummaryService.previousWeekday(TUE)).isEqualTo(MON);
+    void skipsBankHolidaysOnBothSidesOfTheComparison() {
+        holiday(MON, "Made-up Monday");
+        portfolio(THU, "1000.00", "0");
+        portfolio(FRI, "1010.00", "0");
+        portfolio(MON, "1010.00", "0"); // the snapshot still runs, but the market was shut
+        portfolio(TUE, "1030.20", "0");
+
+        DailySummary tuesday = service.summary(TUE).orElseThrow();
+        assertThat(tuesday.asOf()).isEqualTo(FRI);
+        assertThat(tuesday.stale()).isFalse(); // Monday was a holiday, so Friday is the last close
+
+        DailySummary wednesday = service.summary(WED).orElseThrow();
+        assertThat(wednesday.asOf()).isEqualTo(TUE);
+        assertThat(wednesday.baseline()).isEqualTo(FRI);
+        assertThat(wednesday.dayChangePercent()).isEqualByComparingTo("2.00");
+        assertThat(wednesday.stale()).isFalse();
+    }
+
+    private void holiday(LocalDate day, String title) {
+        jdbc.update("insert into bank_holiday (day, title, synced_at) values (?, ?, now())", Date.valueOf(day), title);
     }
 
     private void portfolio(LocalDate day, String value, String cash) {
