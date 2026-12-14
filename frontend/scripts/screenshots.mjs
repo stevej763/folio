@@ -1,7 +1,10 @@
 /**
  * Regenerates the design screenshots in docs/design/screens/ from the mock app.
  *
- *   npm run screenshots       # options: --only=phone|desktop, --pages=dashboard,status
+ *   npm run screenshots                 # every page, both sizes, both themes
+ *   npm run screenshots -- --changed    # only the pages this branch's changes touch (see PAGES below)
+ *   options: --only=phone|desktop, --pages=dashboard,status (with --changed, narrows its pick),
+ *            --base=<ref> to compare with a branch other than origin/main
  *
  * Desktop: 1440 × 900 viewport, 1x. Phone: 375 × 812, 2x, touch, full page. Both themes.
  * Files are named <page>-<desktop|phone>-<light|dark>.png. It starts the mock app (vite --mode mock) on
@@ -11,28 +14,45 @@
  *
  * The clock is fixed at SCREENSHOT_TIME, in the mock data (MOCK_NOW) and in the browser, so "4m ago",
  * dates and market hours come out the same on every run and an image only changes when the UI does.
+ * An image is rewritten only when its pixels differ from the one on disk. Afterwards, if any images
+ * differ from origin/main, docs/design/screens/before-after.md (gitignored) gets a before/after table
+ * of them to paste into the PR description.
  */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
+import { beforeAfterTable, changedFrontendFiles, imagesChangedFrom, pagesForFiles } from './screenshots/changes.mjs'
 import { compareWithFile, percent } from './screenshots/compare.mjs'
 import { startMockServer } from './screenshots/mock-server.mjs'
 
 const FRONTEND = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = resolve(FRONTEND, '../docs/design/screens')
+const TABLE = resolve(OUT, 'before-after.md')
 let BASE_URL = process.env.BASE_URL
 // A weekday morning in London, while the markets are open. Changing it changes every image.
 const SCREENSHOT_TIME = '2026-12-14T10:30:00Z'
 
+// The pages to shoot. With --changed, a changed file picks a page when it's the page's `source` or
+// something the source imports (followed through src/), e.g. src/pages/StatusPage.tsx -> status.
 const PAGES = [
-  { name: 'dashboard', path: '/' },
-  { name: 'watchlist', path: '/watchlist' },
-  { name: 'company', path: '/company/VOD.L' },
-  { name: 'account', path: '/account' },
-  { name: 'status', path: '/status' },
+  { name: 'dashboard', path: '/', source: 'src/pages/DashboardPage.tsx' },
+  { name: 'watchlist', path: '/watchlist', source: 'src/pages/WatchlistPage.tsx' },
+  { name: 'company', path: '/company/VOD.L', source: 'src/pages/CompanyPage.tsx' },
+  { name: 'account', path: '/account', source: 'src/pages/AccountPage.tsx' },
+  { name: 'status', path: '/status', source: 'src/pages/StatusPage.tsx' },
   // Signed out: the mock data restarts, so this runs last and signs back in afterwards.
-  { name: 'login', path: '/', auth: 'signed-out' },
+  { name: 'login', path: '/', auth: 'signed-out', source: 'src/pages/LoginPage.tsx' },
+]
+// Changes that pick every page: the shell around the pages and everything it imports (header, nav,
+// tab bar), plus these files (paths relative to frontend/). Anything else, e.g. tests or the
+// Performance page, which has no screenshot, picks none.
+const SHELL = 'src/App.tsx'
+const ALL_PAGES = [
+  { match: /^src\/styles\/|^src\/index\.css$/, why: 'shared CSS' },
+  { match: /^src\/main\.tsx$|^index\.html$|^public\/|^src\/assets\//, why: 'app entry, fonts and assets' },
+  { match: /^src\/mocks\//, why: 'mock data' },
+  { match: /^scripts\/screenshots/, why: 'the screenshot script' },
 ]
 
 const SIZES = {
@@ -52,8 +72,40 @@ const args = Object.fromEntries(
     return [k, v ?? 'true']
   }),
 )
+if (args.only && !SIZES[args.only]) fail(`--only must be one of: ${Object.keys(SIZES).join(', ')}`)
+const base = args.base ?? 'origin/main'
 const sizes = args.only ? [args.only] : Object.keys(SIZES)
-const pages = args.pages ? PAGES.filter((p) => args.pages.split(',').includes(p.name)) : PAGES
+const named = args.pages?.split(',')
+const unknown = named?.filter((n) => !PAGES.some((p) => p.name === n)) ?? []
+if (unknown.length) fail(`Unknown page: ${unknown.join(', ')}. Pages: ${PAGES.map((p) => p.name).join(', ')}`)
+
+function fail(message) {
+  console.error(message)
+  process.exit(1)
+}
+
+/** The pages to shoot: all, --pages, and/or the ones --changed picks (printing why). */
+function selectPages() {
+  let pages = named ? PAGES.filter((p) => named.includes(p.name)) : PAGES
+  if (!args.changed) return pages
+
+  const files = changedFrontendFiles(FRONTEND, base)
+  const { all, byPage, ignored } = pagesForFiles(files, {
+    frontendDir: FRONTEND,
+    pages: PAGES,
+    allPages: ALL_PAGES,
+    shell: SHELL,
+  })
+  console.log(`--changed: ${files.length} frontend file${files.length === 1 ? '' : 's'} changed since ${base}`)
+  for (const [file, why] of all) console.log(`  ${'all pages'.padEnd(10)} ${file} (${why})`)
+  for (const [name, hits] of byPage) {
+    for (const [file, why] of hits) console.log(`  ${name.padEnd(10)} ${file} (${why})`)
+  }
+  if (ignored.length) console.log(`  ${'no page'.padEnd(10)} ${ignored.join(', ')}`)
+  if (!all.length) pages = pages.filter((p) => byPage.has(p.name))
+  if (named) console.log(`--pages=${args.pages} narrows it down.`)
+  return pages
+}
 
 async function shoot(browser, size, theme, pageDef) {
   const { fullPage, ...options } = SIZES[size]
@@ -108,6 +160,15 @@ function printTotals(results) {
 }
 
 async function main() {
+  const pages = selectPages()
+  if (!pages.length) {
+    console.log(
+      args.changed ? 'No screenshot pages are affected by these changes. Nothing to do.' : 'No pages selected.',
+    )
+    return
+  }
+  console.log(`Shooting: ${pages.map((p) => p.name).join(', ')}`)
+
   let server
   if (BASE_URL) {
     try {
@@ -124,13 +185,35 @@ async function main() {
   }
   try {
     await mkdir(OUT, { recursive: true })
-    printTotals(await shootAll())
+    printTotals(await shootAll(pages))
   } finally {
     await server?.stop()
   }
+  await writeBeforeAfter()
 }
 
-async function shootAll() {
+/** Writes before-after.md for the images that now differ from the base branch, or removes a stale one. */
+async function writeBeforeAfter() {
+  let images
+  try {
+    images = imagesChangedFrom(OUT, base)
+  } catch (e) {
+    console.log(`No before-after.md: ${e instanceof Error ? e.message : e}`)
+    return
+  }
+  if (!images.length) {
+    await rm(TABLE, { force: true })
+    console.log(`No images differ from ${base}, so there is no before-after.md.`)
+    return
+  }
+  await writeFile(TABLE, beforeAfterTable(OUT, images, base))
+  console.log(
+    `Wrote ${TABLE.slice(resolve(FRONTEND, '..').length + 1)}: ${images.length} image${images.length === 1 ? '' : 's'} that differ from ${base}.`,
+  )
+  console.log('Commit and push them, then paste the table into the PR description.')
+}
+
+async function shootAll(pages) {
   const browser = await chromium.launch()
   const results = []
   try {
