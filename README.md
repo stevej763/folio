@@ -87,6 +87,8 @@ provide Postgres and a TLS reverse proxy; the app runs as one container with a s
 
 - Backend: `cd backend && ./gradlew test` (uses Testcontainers, so Docker must be running).
 - Frontend: `cd frontend && npm test`.
+- Formatting (oxfmt, config in `frontend/.oxfmtrc.json`): `cd frontend && npm run format` rewrites files;
+  `npm run lint` fails on unformatted ones. Claude Code formats frontend files it edits via a hook.
 - Browser smoke tests (Playwright, real app in Docker): `cd frontend && npx playwright install chromium`
   once, then `npm run e2e`. This builds the production image, starts it with its own throwaway
   database on port 8093 (`compose.e2e.yaml`, no API keys), seeds known data, runs the first sign-in,
