@@ -1,4 +1,15 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(java -version)",
+      "Bash(npm run lint)",
+      "Bash(npm test)",
+      "Bash(npx oxlint *)",
+      "Bash(npx tsc --noEmit *)",
+      "Bash(npx vitest run *)",
+      "Bash(shellcheck *)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
