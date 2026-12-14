@@ -20,5 +20,6 @@ backend/src/main/resources/static/
 
 # Screenshot report, before images and PR table (npm run screenshots)
 docs/design/screens/before-after.md
+docs/design/emails/before-after.md
 docs/design/screens/index.html
 docs/design/screens/.before/

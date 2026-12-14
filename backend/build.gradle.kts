@@ -71,3 +71,15 @@ tasks.withType<Test> {
 		}
 	})
 }
+
+// Renders every email from fixed sample data (src/test/.../EmailPreviews.java) into build/emails/, with an
+// index.html: no Spring context, database or SMTP. Byte-identical on every run.
+tasks.register<JavaExec>("renderEmails") {
+	group = "documentation"
+	description = "Renders every email from sample data into build/emails/"
+	val out = layout.buildDirectory.dir("emails")
+	classpath = sourceSets["test"].runtimeClasspath
+	mainClass = "app.folio.email.EmailPreviews"
+	args(out.get().asFile.absolutePath)
+	outputs.dir(out)
+}
