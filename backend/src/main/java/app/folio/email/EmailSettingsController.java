@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -22,9 +23,9 @@ public class EmailSettingsController {
 
     private final EmailSettingsService settings;
     private final MailConfiguration mail;
-    private final DailyEmailService email;
+    private final EmailService email;
 
-    public EmailSettingsController(EmailSettingsService settings, MailConfiguration mail, DailyEmailService email) {
+    public EmailSettingsController(EmailSettingsService settings, MailConfiguration mail, EmailService email) {
         this.settings = settings;
         this.mail = mail;
         this.email = email;
@@ -61,17 +62,29 @@ public class EmailSettingsController {
         return dto(settings.update(update.enabled(), update.recipient(), update.sendTime(), update.roundups()));
     }
 
-    /** Sends today's summary to the saved recipient now; 409 when email or the recipient isn't set up. */
+    /**
+     * Sends today's email of {@code kind} (daily, weekly, monthly or yearly; daily by default) to the saved
+     * recipient now; 409 when email or the recipient isn't set up.
+     */
     @PostMapping("/test")
-    public ResponseEntity<Void> sendTest() {
-        email.sendTest();
+    public ResponseEntity<Void> sendTest(@RequestParam(required = false) String kind) {
+        email.sendTest(kind(kind));
         return ResponseEntity.noContent().build();
     }
 
-    /** Today's email as it would be sent (subject, addresses, HTML and text), without sending it. */
+    /** Today's email of {@code kind} as it would be sent (subject, addresses, HTML and text), without sending it. */
     @GetMapping("/preview")
-    public DailyEmailService.Preview preview() {
-        return email.preview();
+    public EmailService.Preview preview(@RequestParam(required = false) String kind) {
+        return email.preview(kind(kind));
+    }
+
+    private static EmailKind kind(String value) {
+        try {
+            return EmailKind.parse(value);
+        } catch (IllegalArgumentException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Unknown email: " + value);
+        }
     }
 
     private EmailSettingsDto dto(EmailSettings s) {

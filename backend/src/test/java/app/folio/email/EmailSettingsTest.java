@@ -171,6 +171,28 @@ class EmailSettingsTest extends IntegrationTest {
         verify(mailSender, never()).send(any(MimeMessage.class));
     }
 
+    @Test
+    void previewsAndTestsARoundup() throws Exception {
+        when(mailSender.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
+        jdbc.update("update email_settings set recipient = 'me@example.com'");
+        jdbc.update("""
+                insert into portfolio_snapshot (as_of, account, currency, total_value, cash, taken_at)
+                values (?, 'ISA', 'GBP', 1234.56, 0, now())""", Date.valueOf(lastWeekday()));
+
+        mvc.perform(get("/api/settings/email/preview").param("kind", "yearly"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subject").value(org.hamcrest.Matchers.containsString("Portfolio Review")))
+                .andExpect(jsonPath("$.html").value(org.hamcrest.Matchers.containsString("£1,234.56")));
+        mvc.perform(get("/api/settings/email/preview").param("kind", "fortnightly"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/settings/email/test").param("kind", "yearly").with(csrf()))
+                .andExpect(status().isNoContent());
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(sent.capture());
+        assertThat(sent.getValue().getSubject()).contains("Portfolio Review");
+    }
+
     private static LocalDate lastWeekday() {
         LocalDate day = LocalDate.now(app.folio.history.PortfolioSnapshotService.LONDON).minusDays(1);
         while (day.getDayOfWeek().getValue() > 5) {
