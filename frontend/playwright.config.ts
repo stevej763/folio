@@ -27,14 +27,21 @@ export default defineConfig({
     { name: 'first-sign-in', testMatch: 'first-sign-in.e2e.ts', use: { ...devices['Desktop Chrome'] } },
     {
       name: 'app',
-      testIgnore: ['first-sign-in.e2e.ts', 'sign-out.e2e.ts'],
+      testIgnore: ['first-sign-in.e2e.ts', 'sign-out.e2e.ts', 'mobile.e2e.ts'],
       dependencies: ['first-sign-in'],
       use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/session.json' },
     },
     {
+      // iPhone viewport and touch, in Chromium (the layout checks don't need WebKit).
+      name: 'mobile',
+      testMatch: 'mobile.e2e.ts',
+      dependencies: ['first-sign-in'],
+      use: { ...devices['iPhone 15'], browserName: 'chromium', storageState: 'e2e/.auth/session.json' },
+    },
+    {
       name: 'sign-out',
       testMatch: 'sign-out.e2e.ts',
-      dependencies: ['app'],
+      dependencies: ['app', 'mobile'],
       use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/session.json' },
     },
   ],

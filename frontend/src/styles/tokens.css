@@ -38,6 +38,7 @@
   --bar-h: 40px;
   --header-h: 64px;
   --content-max: 1680px;
+  --pad-x: var(--space-4); /* page side padding; smaller on phones */
 
   /* Light palette */
   color-scheme: light;
