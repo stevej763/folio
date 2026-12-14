@@ -3,6 +3,7 @@ package app.folio.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -54,6 +55,18 @@ class SecurityTest extends IntegrationTest {
     }
 
     @Test
+    void pagesAndApiCarryAStrictContentSecurityPolicy() throws Exception {
+        mvc.perform(get("/company/VOD.L"))
+                .andExpect(header().string("Content-Security-Policy", SecurityConfig.CONTENT_SECURITY_POLICY))
+                .andExpect(header().string("X-Frame-Options", "DENY"));
+        mvc.perform(get("/api/auth/me"))
+                .andExpect(header().string("Content-Security-Policy", SecurityConfig.CONTENT_SECURITY_POLICY));
+        assertThat(SecurityConfig.CONTENT_SECURITY_POLICY)
+                .contains("script-src 'self'", "frame-ancestors 'none'", "object-src 'none'")
+                .doesNotContain("unsafe-inline", "unsafe-eval");
+    }
+
+    @Test
     void defaultPasswordOnlyAllowsChoosingARealOne() throws Exception {
         MockHttpSession session = login("me", DEFAULT, "10.0.0.1", 204);
 
@@ -80,6 +93,27 @@ class SecurityTest extends IntegrationTest {
         login("me", DEFAULT, "10.0.0.1", 401);
         MockHttpSession fresh = login("me", NEW_PASSWORD, "10.0.0.1", 204);
         mvc.perform(get("/api/watchlist").session(fresh)).andExpect(status().isOk());
+    }
+
+    @Test
+    void changingThePasswordEndsEveryOtherSession() throws Exception {
+        MockHttpSession setUp = login("me", DEFAULT, "10.0.0.4", 204);
+        MockHttpSession upgraded = (MockHttpSession) mvc.perform(changePassword(setUp, DEFAULT, NEW_PASSWORD))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession();
+        MockHttpSession laptop = login("me", NEW_PASSWORD, "10.0.0.4", 204);
+        MockHttpSession phone = login("me", NEW_PASSWORD, "10.0.0.5", 204);
+        mvc.perform(get("/api/watchlist").session(phone)).andExpect(status().isOk());
+
+        MockHttpSession changedOnLaptop = (MockHttpSession) mvc.perform(
+                        changePassword(laptop, NEW_PASSWORD, "another long password"))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession();
+
+        mvc.perform(get("/api/watchlist").session(changedOnLaptop)).andExpect(status().isOk());
+        mvc.perform(get("/api/watchlist").session(phone)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/watchlist").session(upgraded)).andExpect(status().isUnauthorized());
+        // The phone signs in again with the new password.
+        MockHttpSession phoneAgain = login("me", "another long password", "10.0.0.5", 204);
+        mvc.perform(get("/api/watchlist").session(phoneAgain)).andExpect(status().isOk());
     }
 
     @Test

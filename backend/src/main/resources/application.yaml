@@ -19,6 +19,12 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  http:
+    clients:
+      # Every outbound call (news, filings, quotes, Trading 212) uses these. Without a read timeout a
+      # server that accepts the connection and never answers would hold that provider's run forever.
+      connect-timeout: 5s
+      read-timeout: 30s
 
 server:
   # Behind a reverse proxy that terminates TLS: trust its X-Forwarded-* headers (from private
