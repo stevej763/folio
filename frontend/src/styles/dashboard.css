@@ -317,21 +317,70 @@
   margin-top: 0;
 }
 
-/* ---------------------------------------------------------------- Holdings */
-.holdings .cell-company {
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Compact, in the Holdings title bar: the button overhangs the bar's padding so the bar keeps its height. */
+.sync-bar-title {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin-top: 0;
   white-space: nowrap;
+}
+
+.sync-bar-title .sync-now {
+  min-height: 0;
+  height: 22px;
+  margin: calc(-1 * var(--space-1)) 0;
+  padding: 0 var(--space-2);
+  border-color: var(--border-strong);
+  font-size: var(--fs-xs);
+}
+
+/* Sync failures under the summary figures. */
+.sync-errors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
+}
+
+/* ---------------------------------------------------------------- Holdings */
+/* Slightly tighter than other tables, so all eight columns fit the panel at 1440 px. */
+.holdings th,
+.holdings td {
+  padding-right: var(--space-2);
+  padding-left: var(--space-2);
+}
+
+/* Full names: they wrap rather than being cut off. */
+.holdings .cell-company {
+  min-width: 200px;
 }
 
 .holdings .company-name {
   font-size: var(--fs-sm);
 }
 
-/* For London rows the listing-currency value repeats the £ value; quieten it. */
-.holdings .same-currency {
+/* US rows: the value in dollars under the £ value. */
+.holdings .value-native {
+  display: block;
   color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+/* Share of the whole portfolio: a 32 px bar filled to --w, then the percentage. */
+.holdings .cell-weight {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.holdings .weight-bar {
+  display: inline-block;
+  width: 32px;
+  height: 4px;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: linear-gradient(var(--link), var(--link)) no-repeat 0 0 / var(--w, 0%) 100%, var(--border);
 }
 
 .holdings tbody tr:hover {
@@ -406,6 +455,8 @@
 }
 
 /* ---------------------------------------------------------------- Feed */
+/* Filter rows (the feed's, and the holdings and watchlist tables'). The feed's is one row: Market,
+   Companies, Type, Filters, then search taking the rest; it wraps when narrow. */
 .feed-filters {
   display: flex;
   flex-wrap: wrap;
@@ -415,8 +466,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.filter-selects,
-.filter-toggles {
+.filter-selects {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -426,30 +476,84 @@
   max-width: 200px;
 }
 
-/* A checkbox styled as a toggle chip; the real checkbox stays visible and focusable. */
-.chip {
-  display: inline-flex;
-  align-items: center;
+/* The feed's selects are as wide as their chosen option, so its toolbar fits one row. */
+.feed .filter-selects select {
+  field-sizing: content;
+}
+
+.filter-menu {
+  position: relative;
+}
+
+.filter-button {
   gap: 6px;
   min-height: var(--control-h);
   padding: 0 var(--space-2);
+  font-weight: 400;
+}
+
+/* Any of the options on: the accent outline the toggle chips used, and a count. */
+.filter-button[data-active='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.filter-count {
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-family: var(--font-num);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.filter-chevron {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.filter-button[aria-expanded='true'] .filter-chevron {
+  transform: rotate(180deg);
+}
+
+/* Anchored under the Filters button, its right edge to the button's, so it stays inside the panel. */
+.filter-popover {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: max-content;
+  padding: var(--space-1) 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  font-family: var(--font-num);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  background: var(--surface);
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
 }
 
-.chip:hover {
-  border-color: var(--text-muted);
-}
-
-.chip:has(input:checked) {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+.filter-option:hover {
+  background: var(--surface-2);
 }
 
 .filter-search {
@@ -457,10 +561,30 @@
   min-width: 160px;
 }
 
+/* A small basis, so at 1440 px the row stays one line even with a Filters count showing; search
+   then grows into what's left (about 100 px). */
+.feed .filter-search {
+  flex: 1 1 72px;
+  min-width: 0;
+}
+
 .feed-items {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* A London day's heading, before its first item (not a .feed-item: tests count those). */
+.feed-day {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-family: var(--font-num);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
 }
 
 .feed-item {
@@ -628,6 +752,12 @@
     padding: 6px var(--space-2);
   }
 
+  /* The sync status in the Holdings title bar wraps under the title rather than overflowing. */
+  .panel-holdings .panel-title,
+  .sync-bar-title {
+    flex-wrap: wrap;
+  }
+
   /* Holdings: one card per row, symbol first, then labelled figures in three columns. */
   .holdings thead {
     position: absolute;
@@ -684,10 +814,6 @@
   .holdings .table-note td {
     grid-column: 1 / -1;
     max-width: none;
-  }
-
-  .holdings .col-native.same-currency {
-    display: none;
   }
 
   .holdings .total-row {

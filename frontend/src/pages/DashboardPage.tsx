@@ -1,3 +1,5 @@
+import { usePortfolio } from '../api/hooks'
+import { BrokerSyncBar } from '../components/BrokerSyncBar'
 import { FeedList } from '../components/FeedList'
 import { HoldingsTable } from '../components/HoldingsTable'
 import { NewsTicker } from '../components/NewsTicker'
@@ -6,14 +8,21 @@ import { useLiveTicker } from '../hooks/useLiveTicker'
 
 export function DashboardPage() {
   const ticker = useLiveTicker()
+  const hasHoldings = (usePortfolio().data?.holdings.length ?? 0) > 0
   return (
     <div className="dashboard">
       <NewsTicker items={ticker.items} connected={ticker.connected} />
       <div className="dashboard-grid">
         <section className="panel panel-holdings" aria-labelledby="holdings-heading">
-          <h2 id="holdings-heading" className="panel-title">
-            Holdings
-          </h2>
+          <div className="panel-title">
+            <h2 id="holdings-heading">Holdings</h2>
+            {/* With no holdings yet, the summary shows the full sync line instead. */}
+            {hasHoldings && (
+              <div className="panel-meta">
+                <BrokerSyncBar variant="title" />
+              </div>
+            )}
+          </div>
           <div className="panel-body">
             <PortfolioSummary />
             <HoldingsTable />

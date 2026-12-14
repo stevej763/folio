@@ -95,7 +95,8 @@ describe('first sign-in flow', () => {
     state.signedIn = true
     state.passwordSet = true
     renderApp()
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Account menu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
 
     // Sign-out deleted the CSRF cookie; signing in again must still be accepted.

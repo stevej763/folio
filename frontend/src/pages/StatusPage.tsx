@@ -13,6 +13,7 @@ import {
 import type { ProviderInfo } from '../api/types'
 import { ACCOUNT_LABEL } from '../lib/broker'
 import { formatDate, formatLondonTime, formatMoney, timeAgo } from '../lib/format'
+import { providerState } from '../lib/health'
 
 const KIND_LABEL: Record<ProviderInfo['kind'], string> = {
   COMPANY_NEWS: 'News (per company)',
@@ -187,16 +188,7 @@ function Providers() {
         <tbody>
           {status.data.providers.map((p) => {
             const r = p.lastRun
-            const state = !p.enabled
-              ? 'Off (not configured)'
-              : p.pausedUntil
-                ? `Paused until ${formatLondonTime(p.pausedUntil)} (rate limited)`
-                : r && r.failures > 0
-                  ? 'Errors'
-                  : r
-                    ? 'OK'
-                    : 'Waiting for first run'
-            const key = state.split(' ')[0].toLowerCase()
+            const { key, label: state } = providerState(p)
             return (
               <tr key={p.name} data-state={key}>
                 <td className="source-name">{p.name}</td>

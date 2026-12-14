@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { Link, NavLink, Route, Routes } from 'react-router'
 import { AuthGate } from './components/AuthGate'
+import { HealthPill } from './components/HealthPill'
 import { MarketStrip } from './components/MarketStrip'
-import { ThemeToggle } from './components/ThemeToggle'
 import { UserMenu } from './components/UserMenu'
 import { Wordmark } from './components/Wordmark'
 import { AccountPage } from './pages/AccountPage'
@@ -32,12 +32,9 @@ export default function App() {
               <NavLink to="/watchlist">Watchlist</NavLink>
               <NavLink to="/performance">Performance</NavLink>
               <NavLink to="/dividends">Dividends</NavLink>
-              <NavLink to="/status" className="nav-utility">
-                Status
-              </NavLink>
             </nav>
             <div className="header-tools">
-              <ThemeToggle />
+              <HealthPill />
               <UserMenu />
             </div>
           </div>

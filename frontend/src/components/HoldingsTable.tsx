@@ -1,15 +1,17 @@
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { usePortfolio } from '../api/hooks'
 import type { Holding } from '../api/types'
 import { useTableFilter } from '../hooks/useTableFilter'
 import { changeClass, formatMoney, formatPercent, formatPrice } from '../lib/format'
-import { filterHoldings, groupHoldings, isFiltering, type Subtotal, subtotal } from '../lib/holdings'
+import { filterHoldings, groupHoldings, isFiltering, type Subtotal, subtotal, weight } from '../lib/holdings'
 import { signed } from '../lib/summary'
 import { TableFilters } from './TableFilters'
 
 /**
- * Owned holdings valued in their own currency and in pounds, grouped into stocks and ETFs & funds, each
- * with a subtotal, and a GBP total. Filters narrow the rows; the total then covers only what is shown.
+ * Owned holdings valued in pounds (US rows also in dollars), with each one's weight in the portfolio,
+ * grouped into stocks and ETFs & funds, each with a subtotal, and a GBP total. Filters narrow the rows;
+ * the total then covers only what is shown.
  */
 export function HoldingsTable() {
   const { data, isPending, isError } = usePortfolio()
@@ -28,8 +30,8 @@ export function HoldingsTable() {
                 <th scope="col" className="num">Shares</th>
                 <th scope="col" className="num">Price</th>
                 <th scope="col" className="num">Today</th>
-                <th scope="col" className="num col-native">Value</th>
                 <th scope="col" className="num">Value (£)</th>
+                <th scope="col">Weight</th>
                 <th scope="col" className="num">Gain (£)</th>
                 <th scope="col" className="num">Gain %</th>
               </tr>
@@ -45,8 +47,8 @@ export function HoldingsTable() {
                   <td className="num" data-label="Shares"><span className="skeleton skeleton-short" /></td>
                   <td className="num" data-label="Price"><span className="skeleton skeleton-medium" /></td>
                   <td className="num" data-label="Today"><span className="skeleton skeleton-short" /></td>
-                  <td className="num col-native" data-label="Value"><span className="skeleton skeleton-medium" /></td>
                   <td className="num" data-label="Value (£)"><span className="skeleton skeleton-medium" /></td>
+                  <td className="cell-weight" data-label="Weight"><span className="skeleton skeleton-short" /></td>
                   <td className="num" data-label="Gain (£)"><span className="skeleton skeleton-medium" /></td>
                   <td className="num" data-label="Gain %"><span className="skeleton skeleton-short" /></td>
                 </tr>
@@ -71,6 +73,7 @@ export function HoldingsTable() {
   // With one kind of holding there's nothing to tell apart: no group headings or subtotals.
   const grouped = groups.length > 1
   const total: Subtotal = filtering ? subtotal(shown) : data.totals
+  const portfolioGbp = data.totals.valueGbp
   return (
     <>
       <TableFilters filter={filter} onChange={setFilter} onClear={clearFilter} noun="holdings" />
@@ -90,8 +93,8 @@ export function HoldingsTable() {
                 <th scope="col" className="num">Shares</th>
                 <th scope="col" className="num">Price</th>
                 <th scope="col" className="num">Today</th>
-                <th scope="col" className="num col-native">Value</th>
                 <th scope="col" className="num">Value (£)</th>
+                <th scope="col">Weight</th>
                 <th scope="col" className="num">Gain (£)</th>
                 <th scope="col" className="num">Gain %</th>
               </tr>
@@ -106,24 +109,24 @@ export function HoldingsTable() {
                   </tr>
                 )}
                 {g.rows.map((h) => (
-                  <HoldingRow key={h.symbol} h={h} />
+                  <HoldingRow key={h.symbol} h={h} portfolioGbp={portfolioGbp} />
                 ))}
                 {grouped && (
                   <tr className="subtotal-row">
-                    <th scope="row" colSpan={5}>
+                    <th scope="row" colSpan={4}>
                       {g.label} subtotal
                     </th>
-                    <TotalCells total={g.subtotal} />
+                    <TotalCells total={g.subtotal} portfolioGbp={portfolioGbp} />
                   </tr>
                 )}
               </tbody>
             ))}
             <tfoot>
               <tr className="total-row">
-                <th scope="row" colSpan={5}>
+                <th scope="row" colSpan={4}>
                   {filtering ? 'Total shown' : 'Total'}
                 </th>
-                <TotalCells total={total} />
+                <TotalCells total={total} portfolioGbp={portfolioGbp} />
               </tr>
               {(!total.complete || data.fxDate || filtering) && (
                 <tr className="table-note">
@@ -142,7 +145,7 @@ export function HoldingsTable() {
   )
 }
 
-function HoldingRow({ h }: { h: Holding }) {
+function HoldingRow({ h, portfolioGbp }: { h: Holding; portfolioGbp: number }) {
   return (
     <tr>
       <td className="cell-company">
@@ -156,10 +159,11 @@ function HoldingRow({ h }: { h: Holding }) {
       <td className={`num ${changeClass(h.dayChangePercent)}`} data-label="Today">
         {formatPercent(h.dayChangePercent)}
       </td>
-      <td className={`num col-native${h.currency === 'GBP' ? ' same-currency' : ''}`} data-label="Value">
-        {formatMoney(h.value, h.currency)}
+      <td className="num" data-label="Value (£)">
+        {formatMoney(h.valueGbp, 'GBP')}
+        {h.currency !== 'GBP' && <span className="value-native">{formatMoney(h.value, h.currency)}</span>}
       </td>
-      <td className="num" data-label="Value (£)">{formatMoney(h.valueGbp, 'GBP')}</td>
+      <WeightCell value={weight(h.valueGbp, portfolioGbp)} />
       <td className={`num ${changeClass(h.gainGbp)}`} data-label="Gain (£)">
         {signed(formatMoney(h.gainGbp, 'GBP'), h.gainGbp)}
       </td>
@@ -170,10 +174,11 @@ function HoldingRow({ h }: { h: Holding }) {
   )
 }
 
-function TotalCells({ total }: { total: Subtotal }) {
+function TotalCells({ total, portfolioGbp }: { total: Subtotal; portfolioGbp: number }) {
   return (
     <>
       <td className="num" data-label="Value (£)">{formatMoney(total.valueGbp, 'GBP')}</td>
+      <WeightCell value={weight(total.valueGbp, portfolioGbp)} />
       <td className={`num ${changeClass(total.gainGbp)}`} data-label="Gain (£)">
         {signed(formatMoney(total.gainGbp, 'GBP'), total.gainGbp)}
       </td>
@@ -181,5 +186,23 @@ function TotalCells({ total }: { total: Subtotal }) {
         {formatPercent(total.gainPercent)}
       </td>
     </>
+  )
+}
+
+/** Share of the whole portfolio: a small bar, then the percentage. */
+function WeightCell({ value }: { value: number | null }) {
+  if (value === null) {
+    return (
+      <td className="cell-weight" data-label="Weight">
+        –
+      </td>
+    )
+  }
+  const width = `${Math.min(100, Math.max(0, value))}%`
+  return (
+    <td className="cell-weight" data-label="Weight">
+      <span className="weight-bar" style={{ '--w': width } as CSSProperties} aria-hidden="true" />
+      {formatPercent(value, false, 1)}
+    </td>
   )
 }

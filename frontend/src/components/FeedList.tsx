@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { useBlockPublisher, useFeed, useKeepArticle } from '../api/hooks'
 import type { FeedFilters, FeedItem } from '../api/types'
 import { useDebounced } from '../hooks/useDebounced'
-import { formatLondonTime } from '../lib/format'
+import { useDisclosure } from '../hooks/useDisclosure'
+import { formatLondonClock, formatLondonDay, formatLondonTime, londonDayKey } from '../lib/format'
 import { httpsUrl } from '../lib/links'
 
 interface Props {
@@ -46,7 +47,7 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
               value={market ?? ''}
               onChange={(e) => setMarket((e.target.value || undefined) as FeedFilters['market'])}
             >
-              <option value="">London and US</option>
+              <option value="">All markets</option>
               <option value="UK">London only</option>
               <option value="US">US only</option>
             </select>
@@ -68,19 +69,27 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
             <option value="FILINGS">Filings only (RNS, Companies House, SEC)</option>
           </select>
         </div>
-        <div className="filter-toggles">
-          <label className="chip">
-            <input type="checkbox" checked={includeNoisy} onChange={(e) => setIncludeNoisy(e.target.checked)} /> Show
-            routine filings
-          </label>
-          <label className="chip" title="Include articles a source tagged with the company, or that mention it only in passing">
-            <input type="checkbox" checked={weakMatches} onChange={(e) => setWeakMatches(e.target.checked)} /> Weaker
-            matches
-          </label>
-          <label className="chip" title="Articles you marked to keep; they are never removed by the 6-month clean-up">
-            <input type="checkbox" checked={keptOnly} onChange={(e) => setKeptOnly(e.target.checked)} /> Kept only
-          </label>
-        </div>
+        <FilterOptions
+          options={[
+            {
+              label: 'Show routine filings',
+              checked: includeNoisy,
+              onChange: setIncludeNoisy,
+            },
+            {
+              label: 'Weaker matches',
+              title: 'Include articles a source tagged with the company, or that mention it only in passing',
+              checked: weakMatches,
+              onChange: setWeakMatches,
+            },
+            {
+              label: 'Kept only',
+              title: 'Articles you marked to keep; they are never removed by the 6-month clean-up',
+              checked: keptOnly,
+              onChange: setKeptOnly,
+            },
+          ]}
+        />
         <input
           type="search"
           className="filter-search"
@@ -96,9 +105,16 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
       {!feed.isPending && !feed.isError && items.length === 0 && <p className="state state-empty">Nothing here yet.</p>}
 
       <ul className="feed-items">
-        {items.map((item) => (
-          <FeedRow key={item.key} item={item} />
-        ))}
+        {items.map((item, i) => {
+          const day = londonDayKey(item.publishedAt)
+          const newDay = i === 0 || londonDayKey(items[i - 1].publishedAt) !== day
+          return (
+            <Fragment key={item.key}>
+              {newDay && <li className="feed-day">{formatLondonDay(item.publishedAt)}</li>}
+              <FeedRow item={item} />
+            </Fragment>
+          )
+        })}
       </ul>
 
       {feed.hasNextPage && (
@@ -117,7 +133,9 @@ function FeedRow({ item }: { item: FeedItem }) {
   return (
     <li className={`feed-item ${item.kind.toLowerCase()}${item.noisy ? ' noisy' : ''}${item.kept ? ' kept' : ''}`}>
       <div className="feed-meta">
-        <time dateTime={item.publishedAt}>{formatLondonTime(item.publishedAt)}</time>
+        <time dateTime={item.publishedAt} title={formatLondonTime(item.publishedAt)}>
+          {formatLondonClock(item.publishedAt)}
+        </time>
         {item.companies.map((c) => (
           <Link key={c.symbol} to={`/company/${c.symbol}`} className="feed-symbol symbol" title={c.name}>
             {c.symbol}
@@ -166,6 +184,46 @@ function FeedRow({ item }: { item: FeedItem }) {
         </div>
       )}
     </li>
+  )
+}
+
+interface FilterOption {
+  label: string
+  title?: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}
+
+/** A Filters button with a count of the options that are on, opening a popover of checkboxes. */
+function FilterOptions({ options }: { options: FilterOption[] }) {
+  const popover = useDisclosure()
+  const on = options.filter((o) => o.checked).length
+  return (
+    <div className="filter-menu">
+      <button type="button" className="filter-button" data-active={on > 0} {...popover.buttonProps}>
+        Filters{' '}
+        {on > 0 && (
+          <>
+            <span className="filter-count" aria-hidden="true">
+              {on}
+            </span>
+            <span className="visually-hidden">({on} on)</span>
+          </>
+        )}
+        <svg className="filter-chevron" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 4.5l3 3 3-3" />
+        </svg>
+      </button>
+      {popover.open && (
+        <div className="filter-popover" {...popover.panelProps}>
+          {options.map((o) => (
+            <label key={o.label} className="filter-option" title={o.title}>
+              <input type="checkbox" checked={o.checked} onChange={(e) => o.onChange(e.target.checked)} /> {o.label}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

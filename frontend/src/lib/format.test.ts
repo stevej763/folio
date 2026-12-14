@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { changeClass, formatLondonTime, formatMoney, formatPercent, formatPrice, isLseOpen, timeAgo } from './format'
+import {
+  changeClass,
+  formatLondonClock,
+  formatLondonDay,
+  formatLondonTime,
+  formatMoney,
+  formatPercent,
+  formatPrice,
+  isLseOpen,
+  londonDayKey,
+  timeAgo,
+} from './format'
 
 describe('formatPrice', () => {
   it('shows London prices in pence', () => {
@@ -18,6 +29,7 @@ describe('formatPercent and changeClass', () => {
   it('signs gains', () => {
     expect(formatPercent(3.678)).toBe('+3.68%')
     expect(formatPercent(-0.81)).toBe('-0.81%')
+    expect(formatPercent(46.917, false, 1)).toBe('46.9%')
     expect(changeClass(-1)).toBe('down')
     expect(changeClass(0)).toBe('flat')
   })
@@ -43,5 +55,40 @@ describe('London time', () => {
     expect(timeAgo('2026-12-13T11:55:00Z', now)).toBe('5m')
     expect(timeAgo('2026-12-13T09:00:00Z', now)).toBe('3h')
     expect(timeAgo('2026-12-10T12:00:00Z', now)).toBe('3d')
+  })
+})
+
+describe('London days and clock times', () => {
+  it('puts a moment on its London calendar day, across the clock changes', () => {
+    // GMT: midnight UTC is midnight in London.
+    expect(londonDayKey('2026-12-14T00:05:00Z')).toBe('2026-12-14')
+    expect(londonDayKey('2026-12-13T23:55:00Z')).toBe('2026-12-13')
+    // BST: 23:30 UTC is already the next day in London.
+    expect(londonDayKey('2026-07-01T23:30:00Z')).toBe('2026-07-02')
+    // The night the clocks go back (25 Oct 2026, 02:00 BST -> 01:00 GMT).
+    expect(londonDayKey('2026-10-24T23:30:00Z')).toBe('2026-10-25')
+    expect(londonDayKey('2026-10-25T23:30:00Z')).toBe('2026-10-25')
+    // The night the clocks go forward (29 Mar 2026, 01:00 GMT -> 02:00 BST).
+    expect(londonDayKey('2026-03-28T23:59:00Z')).toBe('2026-03-28')
+    expect(londonDayKey('2026-03-29T23:30:00Z')).toBe('2026-03-30')
+  })
+
+  it('shows the London clock time, 24-hour', () => {
+    expect(formatLondonClock('2026-12-14T07:05:00Z')).toBe('07:05')
+    expect(formatLondonClock('2026-07-01T06:00:00Z')).toBe('07:00')
+    expect(formatLondonClock('2026-10-24T23:30:00Z')).toBe('00:30')
+    expect(formatLondonClock('2026-03-29T00:30:00Z')).toBe('00:30')
+    expect(formatLondonClock('2026-03-29T01:30:00Z')).toBe('02:30')
+  })
+
+  it('labels today and yesterday, and just the date before that', () => {
+    const now = new Date('2026-12-14T10:00:00Z')
+    expect(formatLondonDay('2026-12-14T07:00:00Z', now)).toBe('Today · Mon 14 Dec')
+    expect(formatLondonDay('2026-12-13T23:59:00Z', now)).toBe('Yesterday · Sun 13 Dec')
+    expect(formatLondonDay('2026-12-12T09:00:00Z', now)).toBe('Sat 12 Dec')
+    // Just after midnight in BST, "today" is already the London date, not the UTC one.
+    const summer = new Date('2026-07-01T23:30:00Z')
+    expect(formatLondonDay('2026-07-01T23:15:00Z', summer)).toBe('Today · Thu 2 Jul')
+    expect(formatLondonDay('2026-07-01T22:30:00Z', summer)).toBe('Yesterday · Wed 1 Jul')
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AssetType, Holding, Market, WatchlistItem } from '../api/types'
-import { assetGroup, filterHoldings, filterWatchlist, groupHoldings, isFiltering, NO_FILTER, subtotal } from './holdings'
+import { assetGroup, filterHoldings, filterWatchlist, groupHoldings, isFiltering, NO_FILTER, subtotal, weight } from './holdings'
 
 const holding = (
   symbol: string,
@@ -77,5 +77,14 @@ describe('groupHoldings', () => {
     ])
     expect(groups[1].subtotal.valueGbp).toBe(12)
     expect(groupHoldings([holding('VOD.L', 'STOCK', 1, 1)]).map((g) => g.group)).toEqual(['STOCK'])
+  })
+})
+
+describe('weight', () => {
+  it("is a value's percentage of the whole portfolio, or null when either is missing", () => {
+    expect(weight(250, 1000)).toBe(25)
+    expect(weight(null, 1000)).toBeNull()
+    expect(weight(250, null)).toBeNull()
+    expect(weight(250, 0)).toBeNull()
   })
 })
