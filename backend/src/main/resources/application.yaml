@@ -101,6 +101,11 @@ app:
         - id: ISA
           api-key: ${T212_ISA_API_KEY:}
           api-secret: ${T212_ISA_API_SECRET:}
+  history:
+    # The nightly portfolio snapshot (London time). It is dated the previous day.
+    snapshot-cron: "0 5 0 * * *"
+    # Figures older than this at snapshot time (a failed sync) are skipped, not saved.
+    max-age: PT3H
   retention:
     # Articles older than this are deleted nightly (03:30 London) unless kept. Filings are not.
     article-months: ${ARTICLE_RETENTION_MONTHS:6}

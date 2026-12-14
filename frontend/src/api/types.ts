@@ -216,6 +216,8 @@ export interface BrokerAccountStatus {
   figures: AccountFigures | null
   orders: HistoryStatus
   dividends: HistoryStatus
+  /** Deposits, withdrawals and other cash movements. */
+  transactions: HistoryStatus
 }
 
 export interface HistoryStatus {
@@ -272,4 +274,46 @@ export interface DividendSummary {
   last12Months: number
   byYear: { year: number; amount: number; payments: number }[]
   byCompany: { symbol: string | null; name: string | null; ticker: string; amount: number; payments: number; lastPaidOn: string }[]
+}
+
+/** One day of portfolio history, in GBP, from the nightly snapshot. */
+export interface HistoryPoint {
+  /** yyyy-mm-dd, the London date whose closing prices the values reflect. */
+  date: string
+  value: number | null
+  cash: number | null
+  investedValue: number | null
+  investedCost: number | null
+  /** Deposits less withdrawals by the end of the day; null until cash movements have synced. */
+  netContributed: number | null
+}
+
+export interface CashMovement {
+  date: string
+  type: string
+  /** GBP: positive paid in, negative taken out. */
+  amount: number
+  netContributed: number
+}
+
+export interface Contributions {
+  netContributed: number
+  /** Net paid in per month over the last 12 months; null with no deposits. */
+  averageMonthly: number | null
+  firstDeposit: string | null
+  movements: CashMovement[]
+}
+
+export interface SnapshotOutcome {
+  asOf: string
+  at: string
+  saved: BrokerAccount[]
+  skipped: string[]
+}
+
+export interface SnapshotStatus {
+  /** The latest day with a snapshot, or null before the first. */
+  latest: string | null
+  days: number
+  lastRun: SnapshotOutcome | null
 }

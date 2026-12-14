@@ -5,13 +5,14 @@ import {
   useIngestStatus,
   useRunProvider,
   useStorage,
+  useSnapshotStatus,
   useTrading212Status,
   useTrading212Sync,
   useUnblockPublisher,
 } from '../api/hooks'
 import type { ProviderInfo } from '../api/types'
 import { ACCOUNT_LABEL } from '../lib/broker'
-import { formatLondonTime, formatMoney, timeAgo } from '../lib/format'
+import { formatDate, formatLondonTime, formatMoney, timeAgo } from '../lib/format'
 
 const KIND_LABEL: Record<ProviderInfo['kind'], string> = {
   COMPANY_NEWS: 'News (per company)',
@@ -76,6 +77,7 @@ function Broker() {
                     a.lastError,
                     a.orders.lastError && `Orders: ${a.orders.lastError}`,
                     a.dividends.lastError && `Dividends: ${a.dividends.lastError}`,
+                    a.transactions.lastError && `Deposits: ${a.transactions.lastError}`,
                   ].filter(Boolean)
                   const state = data.running ? 'Syncing' : errors.length > 0 ? 'Errors' : a.lastSyncedAt ? 'OK' : 'Waiting'
                   const f = a.figures
@@ -102,6 +104,7 @@ function Broker() {
                       <td className="num">{f ? formatMoney(f.totalValue, f.currency) : '–'}</td>
                       <td className="muted">
                         {a.orders.count} orders, {a.dividends.count} dividends
+                        {`, ${a.transactions.count} cash movements`}
                       </td>
                       <td className="cell-error">
                         {errors.map((e) => (
@@ -134,9 +137,10 @@ function Broker() {
             <button type="button" onClick={() => sync.mutate()} disabled={data.running || sync.isPending}>
               Sync now
             </button>{' '}
-            Holdings sync every 15 minutes in UK business hours and every 2 hours outside them; orders and dividends
-            hourly. Owned holdings, their shares and average price come from Trading 212.
+            Holdings sync every 15 minutes in UK business hours and every 2 hours outside them; orders, dividends,
+            deposits and withdrawals hourly. Owned holdings, their shares and average price come from Trading 212.
           </p>
+          <SnapshotNote />
         </>
       )}
     </section>
@@ -370,5 +374,19 @@ function Blocklist() {
         )}
       </form>
     </section>
+  )
+}
+
+/** When the nightly portfolio snapshot last ran, for the Performance page's history. */
+function SnapshotNote() {
+  const { data } = useSnapshotStatus()
+  if (!data) return null
+  const skipped = data.lastRun?.skipped ?? []
+  return (
+    <p className="panel-note">
+      Portfolio history: {data.days === 0 ? 'no snapshots yet' : `${data.days} day${data.days === 1 ? '' : 's'}, latest ${formatDate(data.latest!)}`}.
+      A snapshot is saved each night just after midnight.
+      {skipped.length > 0 && <span className="state-error"> Last run skipped {skipped.join('; ')}.</span>}
+    </p>
   )
 }

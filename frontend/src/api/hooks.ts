@@ -18,6 +18,10 @@ import type {
   BrokerDividend,
   BrokerOrder,
   DividendSummary,
+  Contributions,
+  HistoryPoint,
+  SnapshotOutcome,
+  SnapshotStatus,
   WatchlistItem,
   WatchlistItemInput,
 } from './types'
@@ -40,6 +44,10 @@ export const keys = {
   brokerOrders: (symbol?: string) => ['broker', 'orders', symbol ?? 'all'] as const,
   brokerDividends: (symbol?: string) => ['broker', 'dividends', symbol ?? 'all'] as const,
   dividendSummary: ['broker', 'dividend-summary'] as const,
+  history: ['history'] as const,
+  portfolioHistory: (from?: string) => ['history', 'points', from ?? 'all'] as const,
+  contributions: ['history', 'contributions'] as const,
+  snapshotStatus: ['history', 'status'] as const,
 }
 
 export function useWatchlist() {
@@ -225,6 +233,7 @@ export function useTrading212Status() {
       void client.invalidateQueries({ queryKey: keys.watchlist })
       void client.invalidateQueries({ queryKey: keys.portfolio })
       void client.invalidateQueries({ queryKey: keys.broker })
+      void client.invalidateQueries({ queryKey: keys.history })
     }
     seen.current = synced
   }, [client, synced])
@@ -263,5 +272,37 @@ export function useDividendSummary() {
   return useQuery({
     queryKey: keys.dividendSummary,
     queryFn: () => apiGet<DividendSummary[]>('/api/trading212/dividends/summary'),
+  })
+}
+
+/** Daily portfolio values from the nightly snapshots, oldest first; from is yyyy-mm-dd, or all history. */
+export function usePortfolioHistory(from?: string) {
+  return useQuery({
+    queryKey: keys.portfolioHistory(from),
+    queryFn: () => apiGet<HistoryPoint[]>(`/api/portfolio/history${queryString({ from })}`),
+  })
+}
+
+/** Deposits and withdrawals, and the average paid in each month. */
+export function useContributions() {
+  return useQuery({
+    queryKey: keys.contributions,
+    queryFn: () => apiGet<Contributions>('/api/portfolio/contributions'),
+  })
+}
+
+export function useSnapshotStatus() {
+  return useQuery({
+    queryKey: keys.snapshotStatus,
+    queryFn: () => apiGet<SnapshotStatus>('/api/portfolio/history/status'),
+  })
+}
+
+/** Takes today's snapshot now (syncing Trading 212 first). */
+export function useTakeSnapshot() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiSend<SnapshotOutcome>('POST', '/api/portfolio/history/snapshot'),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.history }),
   })
 }

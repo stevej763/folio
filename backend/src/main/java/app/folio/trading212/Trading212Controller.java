@@ -68,7 +68,7 @@ public class Trading212Controller {
 
     public record AccountStatus(BrokerAccount account, Instant lastSyncedAt, Instant lastAttemptAt, String lastError,
                                 int positions, AccountFigures figures, HistorySyncService.KindStatus orders,
-                                HistorySyncService.KindStatus dividends) {
+                                HistorySyncService.KindStatus dividends, HistorySyncService.KindStatus transactions) {
     }
 
     public record Unmapped(String ticker, String name, String isin) {
@@ -88,7 +88,8 @@ public class Trading212Controller {
                     positions.findByAccount(account).size(),
                     snapshots.findById(account).map(AccountFigures::from).orElse(null),
                     history.status(account, HistorySyncService.Kind.ORDERS),
-                    history.status(account, HistorySyncService.Kind.DIVIDENDS));
+                    history.status(account, HistorySyncService.Kind.DIVIDENDS),
+                    history.status(account, HistorySyncService.Kind.TRANSACTIONS));
         }).toList();
         Set<String> held = positions.findAll().stream().map(BrokerPosition::getBrokerTicker).collect(Collectors.toSet());
         List<Unmapped> unmapped = instruments.findByCompanyIdIsNull().stream()

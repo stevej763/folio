@@ -116,6 +116,29 @@ class Trading212ClientTest {
     }
 
     @Test
+    void pagesThroughCashTransactions() {
+        server.expect(requestTo("https://t212.test/api/v0/history/transactions?limit=50"))
+                .andRespond(withSuccess("""
+                        {"items":[{"type":"DEPOSIT","amount":500,"reference":"abc","dateTime":"2026-11-02T09:00:00Z"}],
+                         "nextPagePath":"/api/v0/history/transactions?limit=50&cursor=abc"}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://t212.test/api/v0/history/transactions?limit=50&cursor=abc"))
+                .andRespond(withSuccess("""
+                        {"items":[],"nextPagePath":null}
+                        """, MediaType.APPLICATION_JSON));
+
+        var first = client.transactions(BrokerAccount.ISA, null);
+        var second = client.transactions(BrokerAccount.ISA, first.nextPagePath());
+
+        assertThat(first.items()).singleElement().satisfies(t -> {
+            assertThat(t.type()).isEqualTo("DEPOSIT");
+            assertThat(t.amount()).isEqualByComparingTo("500");
+        });
+        assertThat(second.items()).isEmpty();
+        server.verify();
+    }
+
+    @Test
     void feesToleratesOddShapes() {
         assertThat(HistorySyncService.fees(null)).isNull();
         assertThat(HistorySyncService.fees("nope")).isNull();

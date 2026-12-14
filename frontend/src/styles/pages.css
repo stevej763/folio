@@ -736,3 +736,200 @@
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------- Performance */
+.performance-page {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* A panel title bar with controls on the right. */
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) var(--space-3);
+  padding: 4px var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.panel-head .panel-title {
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+}
+
+.panel-aside {
+  margin: 0 0 0 auto;
+  font-size: var(--fs-xs);
+}
+
+.range-toggle {
+  display: inline-flex;
+  margin-left: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.range-toggle button {
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-num);
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+}
+
+.range-toggle button + button {
+  border-left: 1px solid var(--border-strong);
+}
+
+.range-toggle button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.performance-page .summary-figures {
+  margin-bottom: var(--space-4);
+}
+
+.chart {
+  width: 100%;
+  min-height: 300px;
+}
+
+.chart .recharts-legend-item-text {
+  color: var(--text) !important;
+}
+
+.chart .recharts-surface:focus,
+.chart .recharts-wrapper:focus {
+  outline: none;
+}
+
+.chart-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-xs);
+}
+
+.chart-tooltip {
+  min-width: 180px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+}
+
+.chart-tooltip-title {
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}
+
+.chart-tooltip dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px var(--space-3);
+  margin: 0;
+}
+
+.chart-tooltip dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.chart-tooltip dd {
+  margin: 0;
+  text-align: right;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 2px;
+}
+
+.swatch-value {
+  background: var(--chart-value);
+}
+
+.swatch-projection {
+  background: var(--chart-projection);
+}
+
+.swatch-paid {
+  background: repeating-linear-gradient(90deg, var(--text-muted) 0 4px, transparent 4px 7px);
+}
+
+.chart-table {
+  margin-top: var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+.chart-table summary {
+  color: var(--link);
+  cursor: pointer;
+}
+
+.chart-table .table-wrap {
+  max-height: 320px;
+  margin-top: var(--space-2);
+  overflow-y: auto;
+}
+
+.projection-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-3);
+}
+
+.projection-inputs .field input {
+  width: 140px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: var(--fs-sm);
+}
+
+.performance-page .callout {
+  margin-bottom: var(--space-3);
+}
+
+/* Projection settings on the Account page. */
+.projection-settings {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.projection-settings .setting-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+}
+
+.projection-settings .field input {
+  width: 110px;
+}
+
+.projection-inputs + .chart-note,
+.projection-inputs + .callout {
+  margin-top: 0;
+  margin-bottom: var(--space-3);
+}
