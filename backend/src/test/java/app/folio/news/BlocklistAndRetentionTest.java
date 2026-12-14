@@ -82,6 +82,19 @@ class BlocklistAndRetentionTest extends IntegrationTest {
     }
 
     @Test
+    void articlesWithoutAnHttpsLinkAreNotStored() {
+        var result = store.store(List.of(
+                raw("Vodafone completes tower sale", "Reuters", "http://example.com/plain"),
+                raw("Vodafone shares rise", "Reuters", "javascript:alert(document.cookie)"),
+                raw("Vodafone sells towers", "FT", "https://example.com/secure")), List.of(vodafone));
+
+        assertThat(result.created()).isEqualTo(1);
+        assertThat(result.irrelevant()).isEqualTo(2);
+        assertThat(jdbc.queryForList("select url from article", String.class))
+                .containsExactly("https://example.com/secure");
+    }
+
+    @Test
     void blockingHidesAlreadyStoredArticlesAndUnblockingBringsThemBack() throws Exception {
         store.store(List.of(raw("Vodafone shares rise", "Wisevoter", "https://x/3")), List.of(vodafone));
         mvc.perform(get("/api/feed")).andExpect(jsonPath("$.items.length()").value(1));

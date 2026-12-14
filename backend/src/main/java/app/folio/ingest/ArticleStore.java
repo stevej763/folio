@@ -67,7 +67,8 @@ public class ArticleStore {
                 blocked++;
                 continue;
             }
-            if (raw.title() == null || raw.title().isBlank() || raw.url() == null || raw.url().isBlank()) {
+            // Links are shown to the user, so only https ones are kept.
+            if (raw.title() == null || raw.title().isBlank() || !ArticleKeys.isHttpsUrl(raw.url())) {
                 irrelevant++;
                 continue;
             }

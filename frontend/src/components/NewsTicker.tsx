@@ -1,5 +1,6 @@
 import type { FeedItem } from '../api/types'
 import { timeAgo } from '../lib/format'
+import { httpsUrl } from '../lib/links'
 
 interface Props {
   items: FeedItem[]
@@ -33,7 +34,7 @@ export function NewsTicker({ items, connected }: Props) {
                 </span>
               ))}
               {item.kind === 'FILING' && <span className="ticker-source">{item.source}</span>}
-              <a href={item.url} target="_blank" rel="noopener noreferrer" className="ticker-title">
+              <a href={httpsUrl(item.url)} target="_blank" rel="noopener noreferrer" className="ticker-title">
                 {item.title}
               </a>
               <span className="ticker-age">{timeAgo(item.publishedAt)}</span>

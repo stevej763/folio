@@ -48,6 +48,22 @@ public final class ArticleKeys {
         }
     }
 
+    /**
+     * Whether an article link is safe to store and show: an absolute https URL with a host. Feeds are
+     * untrusted, so anything else (http, javascript:, data:, relative links) is refused.
+     */
+    public static boolean isHttpsUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        try {
+            URI uri = new URI(url.trim());
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null;
+        } catch (URISyntaxException e) {
+            return false;
+        }
+    }
+
     /** Lower-case letters and digits only, single-spaced: "Apple's Q4 — Beats!" -> "apple s q4 beats". */
     public static String normalizeTitle(String title) {
         return title.toLowerCase(Locale.ROOT)
