@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +39,8 @@ public class IngestService {
     /** How long to leave a provider alone after it says "too many requests", unless it says otherwise. */
     private static final Duration RATE_LIMIT_PAUSE = Duration.ofHours(1);
     private static final int MAX_ERROR_LENGTH = 300;
+    /** A URL's query string and fragment, which can hold an API key (Marketaux, Guardian). */
+    private static final Pattern URL_QUERY = Pattern.compile("(https?://[^\\s\"'?#]*)[?#][^\\s\"']*");
 
     public enum Kind {
         COMPANY_NEWS,
@@ -221,12 +224,20 @@ public class IngestService {
         return RATE_LIMIT_PAUSE;
     }
 
-    /** A short, readable error: HTTP status for API failures (not the HTML error page), else the message. */
-    private static String describe(RuntimeException e) {
+    /**
+     * A short, readable error: HTTP status for API failures (not the HTML error page), else the message.
+     * Query strings are cut from any URL in it: I/O errors quote the request URL, and some providers take
+     * their API key as a query parameter. The result is stored, shown on the Status page and logged.
+     */
+    static String describe(RuntimeException e) {
         String message = e instanceof RestClientResponseException http
                 ? "HTTP " + http.getStatusCode().value() + " " + http.getStatusText()
-                : e.getClass().getSimpleName() + ": " + e.getMessage();
+                : e.getClass().getSimpleName() + ": " + withoutQueryStrings(e.getMessage());
         return message.length() > MAX_ERROR_LENGTH ? message.substring(0, MAX_ERROR_LENGTH) : message;
+    }
+
+    static String withoutQueryStrings(String message) {
+        return message == null ? null : URL_QUERY.matcher(message).replaceAll("$1");
     }
 
     private Instant since(String provider, Long companyId, Duration firstBackfill) {
