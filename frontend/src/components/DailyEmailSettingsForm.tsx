@@ -64,8 +64,8 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
   return (
     <form className="email-settings" onSubmit={submit}>
       <p className="setting-hint">
-        Weekday mornings: the portfolio’s value at the last close, the change since the day before, and the
-        biggest movers.
+        Weekday mornings, except bank holidays: the portfolio’s value at the last close, the change since the day
+        before, how that compares with the FTSE 100, FTSE 250 and S&amp;P 500, and the biggest movers.
       </p>
       {!configured && (
         <p className="callout" role="note">
