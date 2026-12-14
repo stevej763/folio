@@ -101,6 +101,10 @@ for each image, then the totals.
 - When any images differ from `origin/main`, the run writes `docs/design/screens/before-after.md`
   (gitignored): a table with the before image from `main` and the after image from your branch. Commit
   and push the images, then paste it into the PR description.
+- Every run also writes `docs/design/screens/index.html` (gitignored): a report to open in a browser with
+  every screenshot grouped by page, filters for size and theme, and the images that differ from
+  `origin/main` marked, each with an After/Before switch (the before copies go in `.before/` next to it).
+  `npm run screenshots -- --report` rebuilds it without taking any screenshots.
 
 ### Production (home server)
 

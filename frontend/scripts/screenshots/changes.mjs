@@ -3,7 +3,7 @@
  * and the before/after table of changed images for the PR description.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, posix, relative } from 'node:path'
 
 function git(args, cwd) {
@@ -124,6 +124,31 @@ export function pagesForFiles(files, { frontendDir, pages, allPages, shell }) {
 
 // ---- Before/after table for the PR description ----
 
+/** The current branch, or the commit when HEAD is detached. */
+export function currentBranch(dir) {
+  const abbrev = git(['rev-parse', '--abbrev-ref', 'HEAD'], dir).trim()
+  return abbrev === 'HEAD' ? git(['rev-parse', 'HEAD'], dir).trim() : abbrev
+}
+
+/**
+ * Copies the base version of each changed (not new) image into `destDir`, emptied first, so the
+ * report can show before and after side by side without a network. Returns file name -> path.
+ */
+export function extractBefores(screensDir, images, base, destDir) {
+  const root = repoRoot(screensDir)
+  const commit = baseCommit(root, base)
+  rmSync(destDir, { recursive: true, force: true })
+  const paths = new Map()
+  for (const { file, path, isNew } of images) {
+    if (isNew) continue
+    mkdirSync(destDir, { recursive: true })
+    const png = execFileSync('git', ['show', `${commit}:${path}`], { cwd: root, maxBuffer: 64 * 1024 * 1024 })
+    writeFileSync(join(destDir, file), png)
+    paths.set(file, join(destDir, file))
+  }
+  return paths
+}
+
 function githubRepo(root) {
   const url = git(['remote', 'get-url', 'origin'], root).trim()
   const match = url.match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)
@@ -155,8 +180,7 @@ export function beforeAfterTable(screensDir, images, base) {
   const root = repoRoot(screensDir)
   const repo = githubRepo(root)
   const commit = baseCommit(root, base)
-  const abbrev = git(['rev-parse', '--abbrev-ref', 'HEAD'], root).trim()
-  const branch = abbrev === 'HEAD' ? git(['rev-parse', 'HEAD'], root).trim() : abbrev
+  const branch = currentBranch(root)
   const raw = (ref, path) => `https://raw.githubusercontent.com/${repo}/${ref}/${path}`
   const img = (url, file) => `<img src="${url}" width="${file.includes('-phone-') ? 180 : 400}">`
   const rows = images.map(({ file, path, isNew }) => {

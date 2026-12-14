@@ -4,7 +4,8 @@
  *   npm run screenshots                 # every page, both sizes, both themes
  *   npm run screenshots -- --changed    # only the pages this branch's changes touch (see PAGES below)
  *   options: --only=phone|desktop, --pages=dashboard,status (with --changed, narrows its pick),
- *            --base=<ref> to compare with a branch other than origin/main
+ *            --base=<ref> to compare with a branch other than origin/main,
+ *            --report to rebuild index.html (below) without taking any screenshots
  *
  * Desktop: 1440 × 900 viewport, 1x. Phone: 375 × 812, 2x, touch, full page. Both themes.
  * Files are named <page>-<desktop|phone>-<light|dark>.png. It starts the mock app (vite --mode mock) on
@@ -16,19 +17,30 @@
  * dates and market hours come out the same on every run and an image only changes when the UI does.
  * An image is rewritten only when its pixels differ from the one on disk. Afterwards, if any images
  * differ from origin/main, docs/design/screens/before-after.md (gitignored) gets a before/after table
- * of them to paste into the PR description.
+ * of them to paste into the PR description, and docs/design/screens/index.html (gitignored) shows
+ * every screenshot by page, what differs from origin/main (with its before image) and what this run found.
  */
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
-import { beforeAfterTable, changedFrontendFiles, imagesChangedFrom, pagesForFiles } from './screenshots/changes.mjs'
+import {
+  beforeAfterTable,
+  changedFrontendFiles,
+  currentBranch,
+  extractBefores,
+  imagesChangedFrom,
+  pagesForFiles,
+} from './screenshots/changes.mjs'
 import { compareWithFile, percent } from './screenshots/compare.mjs'
 import { startMockServer } from './screenshots/mock-server.mjs'
+import { writeReport } from './screenshots/report.mjs'
 
 const FRONTEND = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = resolve(FRONTEND, '../docs/design/screens')
 const TABLE = resolve(OUT, 'before-after.md')
+const REPORT = resolve(OUT, 'index.html')
+const BEFORES = resolve(OUT, '.before')
 let BASE_URL = process.env.BASE_URL
 // A weekday morning in London, while the markets are open. Changing it changes every image.
 const SCREENSHOT_TIME = '2026-12-14T10:30:00Z'
@@ -135,7 +147,7 @@ async function shoot(browser, size, theme, pageDef) {
   const result = await compareWithFile(file, buffer)
   if (result.status !== 'unchanged') await writeFile(file, buffer)
   console.log(`  ${basename(file).padEnd(30)} ${describe(result)}`)
-  return result
+  return { ...result, file: basename(file), percent: result.ratio === undefined ? undefined : percent(result.ratio) }
 }
 
 function describe(result) {
@@ -160,6 +172,10 @@ function printTotals(results) {
 }
 
 async function main() {
+  if (args.report) {
+    await writeBeforeAfter()
+    return
+  }
   const pages = selectPages()
   if (!pages.length) {
     console.log(
@@ -183,34 +199,54 @@ async function main() {
     BASE_URL = server.url
     console.log(`Started the mock app at ${BASE_URL}`)
   }
+  let results
   try {
     await mkdir(OUT, { recursive: true })
-    printTotals(await shootAll(pages))
+    results = await shootAll(pages)
+    printTotals(results)
   } finally {
     await server?.stop()
   }
-  await writeBeforeAfter()
+  await writeBeforeAfter(results)
 }
 
-/** Writes before-after.md for the images that now differ from the base branch, or removes a stale one. */
-async function writeBeforeAfter() {
-  let images
+const fromRoot = (path) => path.slice(resolve(FRONTEND, '..').length + 1)
+
+/**
+ * Writes before-after.md for the images that now differ from the base branch (or removes a stale
+ * one), then the index.html report of every screenshot. `results` are this run's, if it shot any.
+ */
+async function writeBeforeAfter(results = []) {
+  let images = []
   try {
     images = imagesChangedFrom(OUT, base)
   } catch (e) {
-    console.log(`No before-after.md: ${e instanceof Error ? e.message : e}`)
-    return
+    console.log(`Can't compare with ${base}: ${e instanceof Error ? e.message : e}`)
   }
   if (!images.length) {
     await rm(TABLE, { force: true })
     console.log(`No images differ from ${base}, so there is no before-after.md.`)
-    return
+  } else {
+    await writeFile(TABLE, beforeAfterTable(OUT, images, base))
+    console.log(
+      `Wrote ${fromRoot(TABLE)}: ${images.length} image${images.length === 1 ? '' : 's'} that differ from ${base}.`,
+    )
+    console.log('Commit and push them, then paste the table into the PR description.')
   }
-  await writeFile(TABLE, beforeAfterTable(OUT, images, base))
-  console.log(
-    `Wrote ${TABLE.slice(resolve(FRONTEND, '..').length + 1)}: ${images.length} image${images.length === 1 ? '' : 's'} that differ from ${base}.`,
-  )
-  console.log('Commit and push them, then paste the table into the PR description.')
+
+  const befores = images.length ? extractBefores(OUT, images, base, BEFORES) : new Map()
+  if (!images.length) await rm(BEFORES, { recursive: true, force: true })
+  await writeReport(REPORT, {
+    pages: PAGES,
+    sizes: Object.keys(SIZES),
+    base,
+    branch: currentBranch(OUT),
+    diffs: new Map(images.map((i) => [i.file, i.isNew ? 'new' : 'changed'])),
+    befores: new Map([...befores].map(([file, path]) => [file, path.slice(OUT.length + 1)])),
+    lastRun: new Map(results.map((r) => [r.file, r])),
+    existing: new Set((await readdir(OUT)).filter((f) => f.endsWith('.png'))),
+  })
+  console.log(`Report: file://${REPORT}`)
 }
 
 async function shootAll(pages) {

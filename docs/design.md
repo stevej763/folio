@@ -154,4 +154,5 @@ so there is no flash of the wrong theme, including on the sign-in screen.
 scenarios (signed out, first run, empty, error, partial totals, slow, stream down).
 `npm run screenshots` regenerates the screenshots in [design/screens/](design/screens/)
 (`frontend/scripts/screenshots.mjs`, which starts the mock app itself); `--changed` shoots only the pages
-a branch touches. See the README's Screenshots section.
+a branch touches, and `docs/design/screens/index.html` shows them all in one page. See the README's
+Screenshots section.
