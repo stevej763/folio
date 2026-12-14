@@ -109,7 +109,7 @@ class EmailSettingsTest extends IntegrationTest {
         verify(mailSender).send(sent.capture());
         assertThat(sent.getValue().getAllRecipients()[0].toString()).isEqualTo("me@example.com");
         assertThat(sent.getValue().getFrom()[0].toString()).contains("folio@example.test");
-        assertThat(sent.getValue().getSubject()).startsWith("Folio: £1,235 for ");
+        assertThat(sent.getValue().getSubject()).startsWith("Daily Portfolio Update for ");
         // A test send isn't the day's email.
         mvc.perform(get("/api/settings/email")).andExpect(jsonPath("$.lastSentOn").isEmpty());
     }

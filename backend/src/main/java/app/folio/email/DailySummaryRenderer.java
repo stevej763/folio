@@ -24,6 +24,7 @@ public final class DailySummaryRenderer {
     }
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK);
+    private static final DateTimeFormatter SUBJECT_DAY = DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK);
     private static final String GREEN = "#1a7f37";
     private static final String RED = "#c62828";
     private static final String MUTED = "#6b7280";
@@ -35,12 +36,9 @@ public final class DailySummaryRenderer {
         return new Email(subject(s), text(s, appUrl), html(s, appUrl));
     }
 
+    /** Named for the day of the close the figures are from, e.g. Friday's on a Monday morning. */
     static String subject(DailySummary s) {
-        StringBuilder out = new StringBuilder("Folio: ").append(pounds(s.value(), 0));
-        if (s.dayChangePercent() != null) {
-            out.append(" (").append(signedPercent(s.dayChangePercent(), 1)).append(')');
-        }
-        return out.append(" for ").append(day(s.asOf())).toString();
+        return "Daily Portfolio Update for " + SUBJECT_DAY.format(s.asOf());
     }
 
     private static String text(DailySummary s, String appUrl) {

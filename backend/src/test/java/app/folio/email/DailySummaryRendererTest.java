@@ -17,8 +17,8 @@ class DailySummaryRendererTest {
     static final LocalDate FRI = LocalDate.of(2026, 12, 11);
 
     @Test
-    void subjectHasTheValueChangeAndDay() {
-        assertThat(DailySummaryRenderer.subject(summary(false))).isEqualTo("Folio: £123,457 (+0.8%) for Mon 14 Dec");
+    void subjectNamesTheDayOfTheClose() {
+        assertThat(DailySummaryRenderer.subject(summary(false))).isEqualTo("Daily Portfolio Update for Monday 14 Dec");
     }
 
     @Test
@@ -51,7 +51,6 @@ class DailySummaryRendererTest {
     void theFirstDayHasNoChange() {
         DailySummary first = new DailySummary(MON, null, false, new BigDecimal("1000"), null, null, null, null,
                 null, null, List.of(), List.of());
-        assertThat(DailySummaryRenderer.subject(first)).isEqualTo("Folio: £1,000 for Mon 14 Dec");
         assertThat(DailySummaryRenderer.render(first, null).text()).doesNotContain("Change since");
     }
 
