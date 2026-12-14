@@ -61,7 +61,11 @@ async function shoot(browser, size, theme, pageDef) {
   const query = pageDef.auth ? `auth=${pageDef.auth}` : 'mock=reset'
   await page.goto(`${BASE_URL}${pageDef.path}?${query}`)
   await page.waitForLoadState('networkidle')
-  await page.locator('.state-loading, [aria-busy="true"]').first().waitFor({ state: 'detached' }).catch(() => {})
+  await page
+    .locator('.state-loading, [aria-busy="true"]')
+    .first()
+    .waitFor({ state: 'detached' })
+    .catch(() => {})
   await page.evaluate(() => document.fonts.ready)
   const file = resolve(OUT, `${pageDef.name}-${size}-${theme}.png`)
   await page.screenshot({ path: file, fullPage })

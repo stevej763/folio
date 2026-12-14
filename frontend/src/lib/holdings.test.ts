@@ -19,8 +19,22 @@ const holding = (
   costGbp: number | null,
   market: Market = 'UK',
 ): Holding => ({
-  symbol, name: `${symbol} plc`, market, assetType, shares: 1, price: null, priceCurrency: null, dayChangePercent: null,
-  currency: 'GBP', value: valueGbp, cost: costGbp, gain: null, gainPercent: null, valueGbp, costGbp, gainGbp: null,
+  symbol,
+  name: `${symbol} plc`,
+  market,
+  assetType,
+  shares: 1,
+  price: null,
+  priceCurrency: null,
+  dayChangePercent: null,
+  currency: 'GBP',
+  value: valueGbp,
+  cost: costGbp,
+  gain: null,
+  gainPercent: null,
+  valueGbp,
+  costGbp,
+  gainGbp: null,
 })
 
 describe('assetGroup', () => {
@@ -80,7 +94,11 @@ describe('subtotal', () => {
 
 describe('groupHoldings', () => {
   it('lists stocks first, then ETFs & funds, leaving out an empty group', () => {
-    const groups = groupHoldings([holding('ISF.L', 'ETF', 10, 8), holding('VOD.L', null, 5, 4), holding('SMT.L', 'FUND', 2, 2)])
+    const groups = groupHoldings([
+      holding('ISF.L', 'ETF', 10, 8),
+      holding('VOD.L', null, 5, 4),
+      holding('SMT.L', 'FUND', 2, 2),
+    ])
     expect(groups.map((g) => [g.label, g.rows.map((h) => h.symbol)])).toEqual([
       ['Stocks', ['VOD.L']],
       ['ETFs & funds', ['ISF.L', 'SMT.L']],

@@ -17,7 +17,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('AuthGate', () => {
   it('shows the login page when there is no session', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 401 })),
+    )
     renderGate()
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.queryByText('Dashboard content')).not.toBeInTheDocument()
@@ -26,7 +29,9 @@ describe('AuthGate', () => {
   it('shows the app when logged in', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ username: 'me', passwordChangeRequired: false }), { status: 200 })),
+      vi.fn(
+        async () => new Response(JSON.stringify({ username: 'me', passwordChangeRequired: false }), { status: 200 }),
+      ),
     )
     renderGate()
     expect(await screen.findByText('Dashboard content')).toBeInTheDocument()
@@ -35,7 +40,9 @@ describe('AuthGate', () => {
   it('makes a first-time user choose a password before showing the app', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ username: 'admin', passwordChangeRequired: true }), { status: 200 })),
+      vi.fn(
+        async () => new Response(JSON.stringify({ username: 'admin', passwordChangeRequired: true }), { status: 200 }),
+      ),
     )
     renderGate()
     expect(await screen.findByRole('heading', { name: 'Choose your password' })).toBeInTheDocument()

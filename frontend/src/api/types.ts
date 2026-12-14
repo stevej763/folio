@@ -281,7 +281,14 @@ export interface DividendSummary {
   total: number
   last12Months: number
   byYear: { year: number; amount: number; payments: number }[]
-  byCompany: { symbol: string | null; name: string | null; ticker: string; amount: number; payments: number; lastPaidOn: string }[]
+  byCompany: {
+    symbol: string | null
+    name: string | null
+    ticker: string
+    amount: number
+    payments: number
+    lastPaidOn: string
+  }[]
 }
 
 /** One day of portfolio history, in GBP, from the nightly snapshot. */

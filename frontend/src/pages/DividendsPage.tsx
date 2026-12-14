@@ -40,9 +40,15 @@ export function DividendsPage() {
                     <tr>
                       <th scope="col">Paid</th>
                       <th scope="col">Company</th>
-                      <th scope="col" className="num">Shares</th>
-                      <th scope="col" className="num">Per share</th>
-                      <th scope="col" className="num">Received</th>
+                      <th scope="col" className="num">
+                        Shares
+                      </th>
+                      <th scope="col" className="num">
+                        Per share
+                      </th>
+                      <th scope="col" className="num">
+                        Received
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -94,8 +100,12 @@ function Summary({ summary: s }: { summary: DividendSummary }) {
             <thead>
               <tr>
                 <th scope="col">Year</th>
-                <th scope="col" className="num">Payments</th>
-                <th scope="col" className="num">Received</th>
+                <th scope="col" className="num">
+                  Payments
+                </th>
+                <th scope="col" className="num">
+                  Received
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -117,9 +127,13 @@ function Summary({ summary: s }: { summary: DividendSummary }) {
             <thead>
               <tr>
                 <th scope="col">Company</th>
-                <th scope="col" className="num">Payments</th>
+                <th scope="col" className="num">
+                  Payments
+                </th>
                 <th scope="col">Last paid</th>
-                <th scope="col" className="num">Received</th>
+                <th scope="col" className="num">
+                  Received
+                </th>
               </tr>
             </thead>
             <tbody>

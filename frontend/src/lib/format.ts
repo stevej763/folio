@@ -60,16 +60,22 @@ export function londonDayKey(iso: string | Date): string {
 
 /** "07:05" in London time. */
 export function formatLondonClock(iso: string): string {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: LONDON, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
-    new Date(iso),
-  )
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: LONDON,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(iso))
 }
 
 /** A heading for a London day: "Today · Mon 14 Dec", "Yesterday · Sun 13 Dec", or "Fri 12 Dec". */
 export function formatLondonDay(iso: string, now: Date = new Date()): string {
-  const day = new Intl.DateTimeFormat('en-GB', { timeZone: LONDON, weekday: 'short', day: 'numeric', month: 'short' }).format(
-    new Date(iso),
-  )
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: LONDON,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(iso))
   const key = londonDayKey(iso)
   const today = londonDayKey(now)
   if (key === today) return `Today · ${day}`

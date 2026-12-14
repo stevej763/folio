@@ -23,10 +23,13 @@ const status = {
 }
 
 function serve(routes: Record<string, unknown>) {
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const path = url.split('?')[0]
-    return new Response(JSON.stringify(routes[path] ?? null), { status: 200 })
-  }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const path = url.split('?')[0]
+      return new Response(JSON.stringify(routes[path] ?? null), { status: 200 })
+    }),
+  )
 }
 
 function renderPage() {
@@ -41,12 +44,26 @@ function renderPage() {
 
 beforeAll(() => {
   // Recharts measures its container; jsdom has no layout.
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
   localStorage.clear()
   setProjectionSettings(null)
 })
@@ -56,7 +73,12 @@ describe('PerformancePage', () => {
     serve({
       '/api/portfolio/history': history,
       '/api/trading212/status': status,
-      '/api/portfolio/contributions': { netContributed: 9_500, averageMonthly: 400, firstDeposit: daysAgo(300), movements: [] },
+      '/api/portfolio/contributions': {
+        netContributed: 9_500,
+        averageMonthly: 400,
+        firstDeposit: daysAgo(300),
+        movements: [],
+      },
       '/api/trading212/dividends/summary': [],
     })
     renderPage()

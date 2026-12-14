@@ -43,7 +43,9 @@ export function rangeStats(points: HistoryPoint[]): RangeStats | null {
   const latest = valued[valued.length - 1]
   const change = latest.value - first.value
   const paidIn =
-    first.netContributed !== null && latest.netContributed !== null ? latest.netContributed - first.netContributed : null
+    first.netContributed !== null && latest.netContributed !== null
+      ? latest.netContributed - first.netContributed
+      : null
   return {
     latest,
     change,
@@ -63,9 +65,12 @@ export function londonToday(now: Date = new Date()): string {
 export function formatDay(date: string, withYear = false): string {
   const [y, m, d] = date.split('-').map(Number)
   const at = new Date(Date.UTC(y, m - 1, d))
-  return new Intl.DateTimeFormat('en-GB', withYear
-    ? { timeZone: 'UTC', month: 'short', year: '2-digit' }
-    : { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(at)
+  return new Intl.DateTimeFormat(
+    'en-GB',
+    withYear
+      ? { timeZone: 'UTC', month: 'short', year: '2-digit' }
+      : { timeZone: 'UTC', day: 'numeric', month: 'short' },
+  ).format(at)
 }
 
 /** £12.3k, £1.2m: for chart axes. */

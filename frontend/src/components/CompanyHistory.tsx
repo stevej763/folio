@@ -16,8 +16,12 @@ export function CompanyTrades({ symbol }: { symbol: string }) {
             <tr>
               <th scope="col">Date</th>
               <th scope="col">Trade</th>
-              <th scope="col" className="num">Price</th>
-              <th scope="col" className="num">Value</th>
+              <th scope="col" className="num">
+                Price
+              </th>
+              <th scope="col" className="num">
+                Value
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -33,7 +37,10 @@ export function CompanyTrades({ symbol }: { symbol: string }) {
                   <span className="num">{o.quantity.toLocaleString('en-GB', { maximumFractionDigits: 6 })}</span>
                 </td>
                 <td className="num">{formatPrice(o.price, o.priceCurrency)}</td>
-                <td className="num" title={o.fees ? `Includes ${formatMoney(o.fees, o.walletCurrency)} charges` : undefined}>
+                <td
+                  className="num"
+                  title={o.fees ? `Includes ${formatMoney(o.fees, o.walletCurrency)} charges` : undefined}
+                >
                   {formatMoney(o.netValue, o.walletCurrency)}
                 </td>
               </tr>
@@ -70,8 +77,12 @@ export function CompanyDividends({ symbol }: { symbol: string }) {
           <thead>
             <tr>
               <th scope="col">Paid</th>
-              <th scope="col" className="num">Per share</th>
-              <th scope="col" className="num">Received</th>
+              <th scope="col" className="num">
+                Per share
+              </th>
+              <th scope="col" className="num">
+                Received
+              </th>
             </tr>
           </thead>
           <tbody>

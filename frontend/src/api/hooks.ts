@@ -160,8 +160,7 @@ export function useIndices() {
 export function useFeed(filters: FeedFilters) {
   return useInfiniteQuery({
     queryKey: keys.feed(filters),
-    queryFn: ({ pageParam }) =>
-      apiGet<FeedPage>(`/api/feed${queryString({ ...filters, cursor: pageParam })}`),
+    queryFn: ({ pageParam }) => apiGet<FeedPage>(`/api/feed${queryString({ ...filters, cursor: pageParam })}`),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   })
@@ -191,8 +190,7 @@ export function useIngestStatus() {
 export function useRunProvider() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (provider: string) =>
-      apiSend<unknown>('POST', `/api/admin/ingest/run${queryString({ provider })}`),
+    mutationFn: (provider: string) => apiSend<unknown>('POST', `/api/admin/ingest/run${queryString({ provider })}`),
     // Runs happen in the background; check back shortly for the result.
     onSuccess: () => setTimeout(() => client.invalidateQueries({ queryKey: keys.ingestStatus }), 3_000),
   })
@@ -203,7 +201,10 @@ export function useStorage() {
 }
 
 export function useBlockedPublishers() {
-  return useQuery({ queryKey: keys.blocked, queryFn: () => apiGet<BlockedPublisher[]>('/api/admin/blocked-publishers') })
+  return useQuery({
+    queryKey: keys.blocked,
+    queryFn: () => apiGet<BlockedPublisher[]>('/api/admin/blocked-publishers'),
+  })
 }
 
 /** Blocking hides the publisher's stored articles at once, so the feed and ticker refresh too. */

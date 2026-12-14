@@ -16,7 +16,9 @@ export function PortfolioSummary() {
           {['Value', 'Today', 'Total gain'].map((label) => (
             <div className="summary-figure" key={label}>
               <dt>{label}</dt>
-              <dd><span className="skeleton skeleton-summary" /></dd>
+              <dd>
+                <span className="skeleton skeleton-summary" />
+              </dd>
             </div>
           ))}
         </dl>

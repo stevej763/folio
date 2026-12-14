@@ -1,0 +1,5 @@
+# Formatting-only commits, skipped by `git blame` once you run:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Reformat the frontend with oxfmt
+7ee79e0a76f46b9ceaa8dbf91616e9c57d25240b

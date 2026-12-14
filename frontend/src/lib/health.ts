@@ -50,7 +50,11 @@ export interface HealthSummary {
  * is a warning. Each is counted once, in the same state the Status page shows for it. Unknown until the
  * sources are loaded; the email counts once it is.
  */
-export function summariseHealth(ingest?: IngestStatus, broker?: Trading212Status, email?: EmailSettings): HealthSummary {
+export function summariseHealth(
+  ingest?: IngestStatus,
+  broker?: Trading212Status,
+  email?: EmailSettings,
+): HealthSummary {
   if (!ingest || !broker) return { level: 'unknown', count: 0 }
   let errors = 0
   let warnings = 0

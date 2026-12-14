@@ -7,7 +7,9 @@ import { UserMenu } from './UserMenu'
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify({ username: 'steve', passwordChangeRequired: false }), { status: 200 })),
+    vi.fn(
+      async () => new Response(JSON.stringify({ username: 'steve', passwordChangeRequired: false }), { status: 200 }),
+    ),
   )
 })
 
