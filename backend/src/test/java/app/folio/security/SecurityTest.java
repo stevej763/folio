@@ -83,6 +83,27 @@ class SecurityTest extends IntegrationTest {
     }
 
     @Test
+    void changingThePasswordEndsEveryOtherSession() throws Exception {
+        MockHttpSession setUp = login("me", DEFAULT, "10.0.0.4", 204);
+        MockHttpSession upgraded = (MockHttpSession) mvc.perform(changePassword(setUp, DEFAULT, NEW_PASSWORD))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession();
+        MockHttpSession laptop = login("me", NEW_PASSWORD, "10.0.0.4", 204);
+        MockHttpSession phone = login("me", NEW_PASSWORD, "10.0.0.5", 204);
+        mvc.perform(get("/api/watchlist").session(phone)).andExpect(status().isOk());
+
+        MockHttpSession changedOnLaptop = (MockHttpSession) mvc.perform(
+                        changePassword(laptop, NEW_PASSWORD, "another long password"))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession();
+
+        mvc.perform(get("/api/watchlist").session(changedOnLaptop)).andExpect(status().isOk());
+        mvc.perform(get("/api/watchlist").session(phone)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/watchlist").session(upgraded)).andExpect(status().isUnauthorized());
+        // The phone signs in again with the new password.
+        MockHttpSession phoneAgain = login("me", "another long password", "10.0.0.5", 204);
+        mvc.perform(get("/api/watchlist").session(phoneAgain)).andExpect(status().isOk());
+    }
+
+    @Test
     void loginNeedsTheCsrfHeaderAndLogoutEndsTheSession() throws Exception {
         MockHttpSession session = new MockHttpSession();
         Cookie xsrf = xsrfCookie(session);

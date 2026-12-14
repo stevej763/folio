@@ -7,6 +7,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -14,6 +16,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import jakarta.servlet.FilterChain;
@@ -34,8 +37,8 @@ public class SecurityConfig {
     static final String LOGIN_URL = "/api/auth/login";
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthProperties auth, LoginAttemptGuard guard)
-            throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, AuthProperties auth, LoginAttemptGuard guard,
+                                            SessionRegistry sessions) throws Exception {
         return http
                 .headers(h -> h.frameOptions(f -> f.deny()))
                 .authorizeHttpRequests(a -> a
@@ -47,6 +50,11 @@ public class SecurityConfig {
                 .addFilterAfter(new CsrfCookieFilter(), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new LoginLockoutFilter(guard), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                // Sessions are tracked (no limit on how many) so a password change can end the others.
+                // A request on an ended session gets 401, like one with no session, and the SPA signs in again.
+                .sessionManagement(s -> s.maximumSessions(-1)
+                        .sessionRegistry(sessions)
+                        .expiredSessionStrategy(event -> event.getResponse().setStatus(HttpStatus.UNAUTHORIZED.value())))
                 .formLogin(f -> f
                         .loginProcessingUrl(LOGIN_URL)
                         .successHandler((req, res, a) -> {
@@ -60,6 +68,17 @@ public class SecurityConfig {
                 .logout(l -> l.logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 .build();
+    }
+
+    @Bean
+    SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    /** Tells the session registry when sessions end or change id, so it neither leaks nor goes stale. */
+    @Bean
+    static HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
     @Bean
