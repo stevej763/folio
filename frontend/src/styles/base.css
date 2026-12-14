@@ -21,9 +21,17 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Nothing may make the page wider than the screen (on iPhone that lets the whole page pan sideways).
+   clip, not hidden: hidden would break the sticky header. */
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 h1,
@@ -112,8 +120,13 @@ a.symbol:hover {
 
 .visually-hidden {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
@@ -262,7 +275,10 @@ td.num {
   text-align: right;
 }
 
+/* position: relative keeps visually hidden headers inside the scroll box; without it they are placed
+   against the page and stretch it to the table's full width. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 

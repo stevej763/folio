@@ -5,7 +5,9 @@
   display: grid;
   place-items: center;
   min-height: 100vh;
-  padding: var(--space-4);
+  min-height: 100dvh;
+  padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
+    max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
 }
 
 .auth-card {
@@ -308,6 +310,7 @@
 
 .company-title h1 {
   font-size: var(--fs-xl);
+  overflow-wrap: anywhere;
 }
 
 .company-title h1 .symbol {
@@ -721,18 +724,182 @@
   line-height: 1;
 }
 
-/* Phone: wide tables (watchlist, sources, problems) scroll sideways instead of wrapping every cell. */
+/* Phone: wide status tables (sources, problems) scroll sideways instead of wrapping every cell. */
 @media (max-width: 720px) {
-  .watchlist th,
-  .watchlist td,
   .providers th,
   .providers td,
   .problems th,
   .problems td {
     white-space: nowrap;
   }
+}
 
-  .watchlist .company-name-cell .muted {
+/*
+ * Phone watchlist: one card per company instead of a table that scrolls sideways.
+ *   symbol + name ........ status
+ *   market   shares   avg price
+ *   notes
+ *                    edit  remove
+ */
+@media (max-width: 720px) {
+  .watchlist thead {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .watchlist,
+  .watchlist tbody {
+    display: block;
+  }
+
+  .watchlist tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'name name status'
+      'market shares price'
+      'notes notes notes'
+      'actions actions actions';
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .watchlist .row-owned {
+    box-shadow: inset 3px 0 0 var(--owned);
+    padding-left: var(--space-3);
+  }
+
+  .watchlist .row-owned td:first-child {
+    box-shadow: none;
+  }
+
+  .watchlist td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .watchlist td:nth-child(1) {
+    grid-area: name;
+  }
+
+  .watchlist td:nth-child(2) {
+    grid-area: market;
+  }
+
+  .watchlist td:nth-child(3) {
+    grid-area: status;
+  }
+
+  .watchlist td:nth-child(4) {
+    grid-area: shares;
+  }
+
+  .watchlist td:nth-child(5) {
+    grid-area: price;
+  }
+
+  .watchlist td:nth-child(6) {
+    grid-area: notes;
+  }
+
+  .watchlist td:nth-child(7) {
+    grid-area: actions;
+  }
+
+  .watchlist .company-name-cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .watchlist .cell-status {
+    justify-self: end;
+    white-space: nowrap;
+  }
+
+  .watchlist td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-muted);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 500;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .watchlist .cell-notes {
+    max-width: none;
+  }
+
+  .watchlist .cell-notes:empty {
     display: none;
+  }
+
+  .watchlist .cell-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  .watchlist .cell-actions button {
+    min-height: 32px;
+    padding: 0 var(--space-4);
+  }
+
+  .watchlist .cell-actions button + button {
+    margin-left: 0;
+  }
+
+  /* Editing: controls fill their slot. */
+  .watchlist tr.editing input,
+  .watchlist tr.editing select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .watchlist tr.editing .cell-status {
+    justify-self: stretch;
+  }
+
+  /* A manual holding being edited: price + currency need a full row. */
+  .watchlist tr.editing:has(.price-input) {
+    grid-template-areas:
+      'name name status'
+      'market shares shares'
+      'price price price'
+      'notes notes notes'
+      'actions actions actions';
+  }
+
+  .watchlist tr.editing .price-input input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .watchlist tr.editing .price-input select {
+    width: auto;
+    flex: none;
+  }
+}
+
+/*
+ * Touch screens: inputs at 16px. iOS Safari zooms in on focus to any smaller field and stays zoomed,
+ * leaving the page shifted sideways. :root raises the specificity above the per-form sizes above.
+ */
+@media (hover: none) and (pointer: coarse) {
+  :root input:not([type='checkbox'], [type='radio']),
+  :root select,
+  :root textarea {
+    font-size: 16px;
   }
 }

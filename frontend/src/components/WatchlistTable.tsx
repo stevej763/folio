@@ -74,15 +74,15 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
         </Link>{' '}
         <span className="muted">{company.name}</span>
       </td>
-      <td className="muted">{company.market === 'UK' ? 'London' : 'US'}</td>
+      <td className="muted" data-label="Market">{company.market === 'UK' ? 'London' : 'US'}</td>
       {editing && synced ? (
         <>
-          <td>
+          <td className="cell-status">
             <HoldingBadges item={item} />
           </td>
-          <td className="num">{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
-          <td className="num">{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
-          <td className="cell-notes">
+          <td className="num" data-label="Shares">{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
+          <td className="num" data-label="Avg price">{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
+          <td className="cell-notes" data-label="Notes">
             <input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </td>
           <td className="cell-actions">
@@ -102,13 +102,13 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
         </>
       ) : editing ? (
         <>
-          <td>
+          <td className="cell-status">
             <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as WatchlistStatus)}>
               <option value="OWNED">Owned</option>
               <option value="WATCHING">Watching</option>
             </select>
           </td>
-          <td className="num">
+          <td className="num" data-label="Shares">
             <input
               type="number"
               min="0"
@@ -119,7 +119,7 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
               disabled={status !== 'OWNED'}
             />
           </td>
-          <td className="num">
+          <td className="num" data-label="Avg price">
             <div className="price-input">
               <input
                 type="number"
@@ -144,7 +144,7 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
               </select>
             </div>
           </td>
-          <td className="cell-notes">
+          <td className="cell-notes" data-label="Notes">
             <input aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </td>
           <td className="cell-actions">
@@ -164,12 +164,12 @@ function WatchlistRow({ item }: { item: WatchlistItem }) {
         </>
       ) : (
         <>
-          <td>
+          <td className="cell-status">
             <HoldingBadges item={item} />
           </td>
-          <td className="num">{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
-          <td className="num">{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
-          <td className="cell-notes">{item.notes}</td>
+          <td className="num" data-label="Shares">{item.shares?.toLocaleString('en-GB') ?? '–'}</td>
+          <td className="num" data-label="Avg price">{item.costBasis === null ? '–' : formatPrice(item.costBasis, item.costBasisCurrency)}</td>
+          <td className="cell-notes" data-label="Notes">{item.notes}</td>
           <td className="cell-actions">
             <button type="button" onClick={() => setEditing(true)}>
               Edit

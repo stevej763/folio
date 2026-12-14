@@ -2,6 +2,7 @@
 
 .dashboard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -456,6 +457,7 @@
 }
 
 .feed-title {
+  overflow-wrap: anywhere;
   color: var(--text);
   font-size: var(--fs-md);
   font-weight: 500;
@@ -582,6 +584,8 @@
   /* Holdings: one card per row, symbol first, then labelled figures in three columns. */
   .holdings thead {
     position: absolute;
+    top: 0;
+    left: 0;
     width: 1px;
     height: 1px;
     overflow: hidden;
