@@ -32,11 +32,13 @@ first. It stays open all day on a desktop, and the job is scanning numbers and s
 | `frontend/src/styles/tokens.css` | All design tokens: type, space, shape, and the light and dark palettes |
 | `frontend/src/styles/fonts.css` | `@font-face` for the self-hosted fonts in `src/assets/fonts/` (SIL OFL licence alongside) |
 | `frontend/src/styles/base.css` | Elements, controls, tables, shared utility classes and states |
-| `frontend/src/styles/shell.css` | Header, nav, theme toggle, market strip, page frame, panels, splash |
+| `frontend/src/styles/shell.css` | Header, nav, health pill, account menu, theme toggle, market strip, page frame, panels, splash |
 | `frontend/src/styles/dashboard.css` | Ticker, portfolio summary, holdings, feed |
 | `frontend/src/styles/pages.css` | Sign-in, account, watchlist, company, status, 404 |
 | `frontend/src/lib/brand.ts` | The product name (`APP_NAME`) |
 | `frontend/src/hooks/useTheme.ts` | Theme choice: System / Light / Dark |
+| `frontend/src/hooks/useDisclosure.ts` | A button that opens a menu or popover: Escape and outside click close it |
+| `frontend/src/lib/health.ts` | Each source's state, and whether any needs attention (the header's health pill) |
 
 Plain CSS with custom properties: there is no framework or CSS-in-JS. Components keep their class names
 (the tests and e2e suite rely on some of them: `.feed`, `.feed-item`, `.blocked-publishers li`).
@@ -53,7 +55,7 @@ Use tokens, never raw values, in component CSS. The main ones:
 | Surfaces | `--bg`, `--surface`, `--surface-2` (zebra rows, panel title bars), `--border`, `--border-strong` | |
 | Text | `--text`, `--text-muted`, `--link`, `--accent` (+ `--accent-text`), `--focus` | Accent: dark amber in light, amber in dark |
 | Meaning | `--up`, `--down`; `--filing`/`--filing-bg`; `--kept`/`--kept-bg`; `--owned`/`--owned-bg`; `--warning-*`; source states `--ok`, `--bad`, `--paused`, `--off` (each with `-bg`) | |
-| Header | `--header-bg`, `--header-text`, `--header-muted`, `--header-border`, `--header-up`, `--header-down`, `--header-accent`, `--strip-bg` | The same in both themes |
+| Header | `--header-bg`, `--header-text`, `--header-muted`, `--header-border`, `--header-up`, `--header-down`, `--header-accent`, `--strip-bg`; `--header-warning-bg`/`-border` and `--header-error-bg`/`-border` (health pill) | The same in both themes |
 
 All text and status colours meet WCAG AA (4.5:1) against the surfaces they appear on, in both themes.
 
@@ -61,8 +63,8 @@ All text and status colours meet WCAG AA (4.5:1) against the surfaces they appea
 
 `tokens.css` defines the light palette on `:root`. The dark palette overrides it in two places that must be
 kept in step: `:root[data-theme='dark']` (chosen manually) and `@media (prefers-color-scheme: dark)` on
-`:root:not([data-theme='light'])` (System). The toggle (`ThemeToggle`, in the header and on the Account page)
-stores `folio-theme` in localStorage. A small inline script in `index.html` applies it before first paint,
+`:root:not([data-theme='light'])` (System). The toggle (`ThemeToggle`, on the Account page under Appearance; the
+theme is set once, so it isn't in the header) stores `folio-theme` in localStorage. A small inline script in `index.html` applies it before first paint,
 so there is no flash of the wrong theme, including on the sign-in screen.
 
 ## Conventions
@@ -72,15 +74,33 @@ so there is no flash of the wrong theme, including on the sign-in screen.
 - **Gains and losses** use `.up`, `.down` or `.flat` (`changeClass()`) and always carry a sign. Percentages
   get `+` from `formatPercent`. Use `signed()` from `lib/summary.ts` for money (`+£12.40`, `−£3.10`). Never
   show a gain or loss by colour alone.
-- **Prices:** London in pence (`115.50p`), values in pounds; US rows show US$ and £. The listing-currency
-  value is muted when it repeats the £ value.
+- **Header:** wordmark, the main nav, then on the right a health pill and the account menu. The pill
+  (`HealthPill`, `.health-pill[data-level]`) links to Status: "Status" with a green dot when every source is fine,
+  amber "N sources need attention" when a source is paused (rate limited), red when one is failing or the status
+  can't be loaded; grey while loading. The account menu is one button (initial, username, chevron; named
+  "Account menu") opening Account and Sign out. Menus and popovers use `useDisclosure()`: `aria-expanded` and
+  `aria-controls` on the button, Escape (focus back to the button) and an outside click close them.
+- **Prices:** London in pence (`115.50p`), values in pounds. Holdings have one value column, Value (£); US
+  rows add the dollar value as a muted second line (`.value-native`), e.g. `£5,178.27` over `US$6,710.00`.
+- **Weight:** each holding's share of the whole portfolio, to one decimal place, after a 32 × 4 px bar (`--link`
+  on `--border`, filled to an inline `--w`). It is always against the whole portfolio, so filtering doesn't change
+  a holding's weight; subtotals show their group's share and the total row the share shown (100.0% unfiltered).
+  Company names are shown in full and wrap.
 - **Labels:** column heads, figure captions and panel titles are small, uppercase and mono. Use
   `.label` for one-offs.
-- **Panels:** `<section className="panel">` with an `<h2 className="panel-title">` title bar.
+- **Panels:** `<section className="panel">` with an `<h2 className="panel-title">` title bar. A title bar that
+  also holds controls is a `<div className="panel-title">` with the `<h2>` and a `.panel-meta` inside (a button
+  can't go in a heading); the Holdings title bar holds the Trading 212 sync status and Sync now this way.
   Pages start with `<header className="page-header"><h1>`…. Status is an operations page: same parts, but
   plainer (title bars without fill).
 - **Badges:** `.source-badge` / `.ticker-source` (filing source), `.status-badge.owned` / `.watching`,
   `.state-pill[data-state]` (ok, errors, paused, off, waiting) with dot, colour and text.
+- **Feed:** one row of controls: Market, Companies and Type selects (each as wide as its chosen option), a
+  Filters button, then search taking the rest. Filters opens a popover with Show routine filings, Weaker matches
+  and Kept only; when any is on, the button takes the accent outline and a count. Items are grouped by London
+  day under a `.feed-day` heading row ("Today · Mon 14 Dec", "Yesterday · Sun 13 Dec", then "Fri 12 Dec"), so
+  each item shows only its time (`HH:mm`, the full date and time in its `title`). The heading rows are not
+  `.feed-item`s.
 - **Quiet actions:** feed actions (Keep, Block) are hidden until the row is hovered or focused on devices
   that can hover, always visible on touch, and a kept article's "Kept" stays visible.
 - **States:** `.state` plus `.state-loading` (gentle pulse), `.state-empty` or `.state-error` for
@@ -91,9 +111,11 @@ so there is no flash of the wrong theme, including on the sign-in screen.
   `.button-danger` (red on hover) and still ask first.
 - **Focus:** everything focusable shows a 2px amber outline (`:focus-visible`).
 - **Phone (≤ 720 px):** holdings become cards (`data-label` on each cell provides the caption). Wide
-  tables (watchlist, sources, problems) scroll sideways. The header nav moves to its own row, and the
-  theme toggle lives on the Account page. The ticker stays a scrolling strip.
-- **Times:** always Europe/London via `formatLondonTime` / `timeAgo`, with `en-GB` formatting throughout.
+  tables (watchlist, sources, problems) scroll sideways. The header nav moves to its own row; the health
+  pill shows only its dot (its label is still read out) and the account menu only the initial. The Holdings
+  title bar's sync status wraps under the title. The ticker stays a scrolling strip.
+- **Times:** always Europe/London via `formatLondonTime` / `timeAgo` (and `londonDayKey`, `formatLondonDay`,
+  `formatLondonClock` for the feed's day groups), with `en-GB` formatting throughout.
 
 ## Working on the design
 
