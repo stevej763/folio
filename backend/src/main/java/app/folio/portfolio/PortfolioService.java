@@ -49,25 +49,30 @@ public class PortfolioService {
                          boolean complete) {
     }
 
-    public record Portfolio(List<Holding> holdings, Totals totals, LocalDate fxDate) {
+    /** {@code pricesPending}: some prices are still being fetched, so asking again soon will fill them in. */
+    public record Portfolio(List<Holding> holdings, Totals totals, LocalDate fxDate, boolean pricesPending) {
     }
 
     @Transactional(readOnly = true)
     public Portfolio portfolio() {
         List<Holding> holdings = new ArrayList<>();
+        boolean pricesPending = false;
         for (WatchlistItem item : watchlist.findAllWithCompany()) {
             if (item.getStatus() == WatchlistStatus.OWNED && item.getShares() != null && item.getShares().signum() > 0) {
                 holdings.add(holding(item));
+                pricesPending |= quotes.isPending(item.getCompany().parsedSymbol());
             }
         }
-        return new Portfolio(holdings, totals(holdings), fx.rates().map(FxService.Rates::date).orElse(null));
+        return new Portfolio(holdings, totals(holdings), fx.rates().map(FxService.Rates::date).orElse(null),
+                pricesPending);
     }
 
     private Holding holding(WatchlistItem item) {
         Company company = item.getCompany();
         BigDecimal shares = item.getShares();
         String currency = Currencies.major(company.getCurrency());
-        Optional<Quote> quote = quotes.quote(company.parsedSymbol());
+        // Never waits for a price provider: a missing price is fetched in the background (see pricesPending).
+        Optional<Quote> quote = quotes.cachedQuote(company.parsedSymbol());
 
         BigDecimal value = quote.map(q -> shares.multiply(Currencies.toMajor(q.price(), q.currency()))).orElse(null);
         BigDecimal cost = costInListingCurrency(item, currency).map(shares::multiply).orElse(null);

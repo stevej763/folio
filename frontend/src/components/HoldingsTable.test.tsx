@@ -20,11 +20,11 @@ const portfolio: Portfolio = {
   ],
   totals: { valueGbp: 2461.82, costGbp: 1678.61, gainGbp: 783.21, gainPercent: 46.66, complete: true },
   fxDate: '2026-12-11',
+  pricesPending: false,
 }
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  sessionStorage.clear()
 })
 
 describe('HoldingsTable', () => {
@@ -59,26 +59,5 @@ describe('HoldingsTable', () => {
     expect(screen.getByText('£1,306.82')).toBeInTheDocument()
     expect(screen.getByText('£2,461.82')).toBeInTheDocument()
     expect(screen.getByText(/ECB exchange rates from 2026-12-11/)).toBeInTheDocument()
-  })
-
-  it('shows the last portfolio immediately while refreshing it in the background', async () => {
-    const cached = { ...portfolio, holdings: [{ ...portfolio.holdings[0], name: 'Cached Vodafone' }] }
-    sessionStorage.setItem('newstracker.portfolio.v1', JSON.stringify(cached))
-    let resolveFetch: ((response: Response) => void) | undefined
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { resolveFetch = resolve })))
-
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <HoldingsTable />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-
-    expect(screen.getByText('Cached Vodafone')).toBeInTheDocument()
-    expect(sessionStorage.getItem('folio.portfolio.v1')).toBe(JSON.stringify(cached))
-    expect(sessionStorage.getItem('newstracker.portfolio.v1')).toBeNull()
-    resolveFetch?.(new Response(JSON.stringify(portfolio), { status: 200 }))
-    expect(await screen.findByText('Vodafone')).toBeInTheDocument()
   })
 })

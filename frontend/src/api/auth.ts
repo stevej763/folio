@@ -1,7 +1,6 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { ApiError, apiSend, csrfHeader } from './client'
-import { clearPortfolioCache } from './portfolioCache'
 
 export interface Me {
   username: string
@@ -17,7 +16,6 @@ const ME = ['auth', 'me'] as const
  */
 function discardSessionData(client: QueryClient) {
   client.removeQueries({ predicate: (query) => query.queryKey[0] !== ME[0] })
-  clearPortfolioCache()
 }
 
 /**
@@ -28,10 +26,7 @@ export function useMe() {
   const client = useQueryClient()
   // Any API call that gets 401 (e.g. the session expired) sends the user back to the login page.
   useEffect(() => {
-    const onRequired = () => {
-      client.setQueryData(ME, null)
-      clearPortfolioCache()
-    }
+    const onRequired = () => client.setQueryData(ME, null)
     window.addEventListener('auth:required', onRequired)
     return () => window.removeEventListener('auth:required', onRequired)
   }, [client])
