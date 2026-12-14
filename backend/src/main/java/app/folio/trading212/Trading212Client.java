@@ -7,7 +7,9 @@ import java.util.Base64;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiFunction;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
@@ -37,7 +39,14 @@ public class Trading212Client {
     private final Map<BrokerAccount, Api> apis = new EnumMap<>(BrokerAccount.class);
     private final String baseUrl;
 
+    @Autowired
     public Trading212Client(RestClient.Builder builder, AppProperties props) {
+        this(builder, props, RateLimiter::new);
+    }
+
+    /** Tests pass limiters that never wait, so paging through history doesn't sleep. */
+    Trading212Client(RestClient.Builder builder, AppProperties props,
+            BiFunction<Integer, Duration, RateLimiter> limiter) {
         var cfg = props.providers().trading212();
         this.baseUrl = cfg.baseUrl().replaceAll("/+$", "");
         for (Trading212Account account : cfg.configuredAccounts()) {
@@ -46,11 +55,11 @@ public class Trading212Client {
                     .defaultHeader(HttpHeaders.AUTHORIZATION, basic(account))
                     .build();
             apis.put(account.id(), new Api(http,
-                    new RateLimiter(1, Duration.ofSeconds(1)),
-                    new RateLimiter(1, Duration.ofSeconds(5)),
-                    new RateLimiter(20, Duration.ofMinutes(1)),
-                    new RateLimiter(20, Duration.ofMinutes(1)),
-                    new RateLimiter(6, Duration.ofMinutes(1))));
+                    limiter.apply(1, Duration.ofSeconds(1)),
+                    limiter.apply(1, Duration.ofSeconds(5)),
+                    limiter.apply(20, Duration.ofMinutes(1)),
+                    limiter.apply(20, Duration.ofMinutes(1)),
+                    limiter.apply(6, Duration.ofMinutes(1))));
         }
     }
 

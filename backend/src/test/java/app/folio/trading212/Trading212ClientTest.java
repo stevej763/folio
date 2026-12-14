@@ -7,6 +7,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import app.folio.TestProps;
+import app.folio.common.RateLimiter;
 
 class Trading212ClientTest {
 
@@ -26,7 +28,7 @@ class Trading212ClientTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new Trading212Client(builder, TestProps.create());
+        client = new Trading212Client(builder, TestProps.create(), (permits, period) -> new RateLimiter(permits, Duration.ZERO));
     }
 
     @Test
