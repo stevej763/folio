@@ -36,6 +36,83 @@ describe('FeedList actions', () => {
   })
 })
 
+/** matchMedia that matches the given queries, e.g. a phone with a touch screen. */
+function stubMedia(...matching: string[]) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: matching.includes(query),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+}
+
+describe('FeedList on touch screens', () => {
+  it('hides Keep and Block behind a ⋯ menu, and tags kept items', async () => {
+    stubMedia('(hover: none)')
+    const item = feedItem('news-42', new Date().toISOString(), { id: 42, source: 'Wisevoter', title: 'Vodafone stake rises' })
+    const kept = feedItem('news-43', new Date().toISOString(), { id: 43, source: 'Reuters', title: 'Kept story', kept: true })
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ items: [item, kept], nextCursor: null }))
+      return new Response(null, { status: url.includes('blocked') ? 201 : 204 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('confirm', () => true)
+    renderFeed()
+
+    const more = await screen.findByRole('button', { name: 'Actions for Vodafone stake rises' })
+    expect(screen.queryByRole('button', { name: 'Keep' })).not.toBeInTheDocument()
+    expect(more).toHaveAttribute('aria-haspopup', 'menu')
+    expect(screen.getByText('Kept').closest('.feed-item')).toHaveTextContent('Kept story')
+
+    fireEvent.click(more)
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: 'Keep' })).toHaveFocus()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Keep' }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Kept story' }))
+    expect(screen.getByRole('menuitem', { name: 'Unkeep' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Block Reuters' }))
+
+    await vi.waitFor(() => {
+      const calls = fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`)
+      expect(calls).toContain('PUT /api/articles/42/keep')
+      expect(calls).toContain('POST /api/admin/blocked-publishers')
+    })
+  })
+})
+
+describe('FeedList on phones', () => {
+  it('has Market, Companies and Filters in the row, and counts Type, options and search in the panel', async () => {
+    stubMedia('(max-width: 720px)')
+    serveFeed([])
+    renderFeed()
+
+    const filters = await screen.findByRole('button', { name: 'Filters' })
+    expect(screen.getByRole('combobox', { name: 'Market' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Companies' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Type' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+
+    fireEvent.click(filters)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Type' }), { target: { value: 'NEWS' } })
+    fireEvent.click(screen.getByLabelText('Kept only'))
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search news' }), { target: { value: 'tower' } })
+    expect(screen.getByRole('button', { name: 'Filters (3 on)' })).toBeInTheDocument()
+  })
+
+  it('on a company page, keeps Type in the row and opens search from its own button', async () => {
+    stubMedia('(max-width: 720px)')
+    serveFeed([])
+    renderFeed({ base: { symbol: 'VOD.L' }, showStatusFilter: false })
+
+    expect(await screen.findByRole('combobox', { name: 'Type' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Market' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Search news' }))
+    expect(screen.getByRole('searchbox', { name: 'Search news' })).toHaveFocus()
+  })
+})
+
 function serveFeed(items: ReturnType<typeof feedItem>[]) {
   const fetchMock = vi.fn(async (url: string) => {
     void url

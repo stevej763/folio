@@ -89,3 +89,21 @@ export function groupHoldings(holdings: Holding[]) {
     return { group, label, rows, subtotal: subtotal(rows) }
   }).filter((g) => g.rows.length > 0)
 }
+
+const wholePounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 })
+
+/**
+ * A gain in pounds and percent on one short line, for the phone holdings list: "+£132.72 · +4.4%".
+ * When that would be too wide for its column (over 16 characters), whole pounds and whole percent:
+ * "+£4,534 · +181%". Signed, so a loss doesn't rely on colour.
+ */
+export function compactGain(gainGbp: number | null, gainPercent: number | null): string {
+  if (gainGbp === null) return '–'
+  const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '')
+  const pct = (decimals: number) =>
+    gainPercent === null ? '' : ` · ${sign(gainPercent)}${Math.abs(gainPercent).toFixed(decimals)}%`
+  const money = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Math.abs(gainGbp))
+  const full = `${sign(gainGbp)}${money}${pct(1)}`
+  if (full.length <= 16) return full
+  return `${sign(gainGbp)}${wholePounds.format(Math.abs(gainGbp))}${pct(0)}`
+}

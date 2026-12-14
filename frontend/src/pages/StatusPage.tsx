@@ -85,12 +85,12 @@ function Broker() {
                   return (
                     <tr key={a.account}>
                       <td className="source-name">{ACCOUNT_LABEL[a.account]}</td>
-                      <td>
+                      <td className="cell-state">
                         <span className="state-pill" data-state={state.toLowerCase()}>
                           {state}
                         </span>
                       </td>
-                      <td className="muted">
+                      <td className="muted" data-label="Last synced">
                         {a.lastSyncedAt ? (
                           <time dateTime={a.lastSyncedAt} title={formatLondonTime(a.lastSyncedAt)}>
                             {timeAgo(a.lastSyncedAt)} ago
@@ -99,15 +99,15 @@ function Broker() {
                           'never'
                         )}
                       </td>
-                      <td className="num">{a.positions}</td>
-                      <td className="num">{f ? formatMoney(f.investedValue, f.currency) : '–'}</td>
-                      <td className="num">{f ? formatMoney(f.cashAvailable, f.currency) : '–'}</td>
-                      <td className="num">{f ? formatMoney(f.totalValue, f.currency) : '–'}</td>
-                      <td className="muted">
+                      <td className="num" data-label="Positions">{a.positions}</td>
+                      <td className="num" data-label="Invested">{f ? formatMoney(f.investedValue, f.currency) : '–'}</td>
+                      <td className="num" data-label="Cash">{f ? formatMoney(f.cashAvailable, f.currency) : '–'}</td>
+                      <td className="num" data-label="Total">{f ? formatMoney(f.totalValue, f.currency) : '–'}</td>
+                      <td className="muted cell-wide" data-label="History">
                         {a.orders.count} orders, {a.dividends.count} dividends
                         {`, ${a.transactions.count} cash movements`}
                       </td>
-                      <td className="cell-error">
+                      <td className="cell-error cell-wide">
                         {errors.map((e) => (
                           <div key={e}>{e}</div>
                         ))}
@@ -192,13 +192,13 @@ function Providers() {
             return (
               <tr key={p.name} data-state={key}>
                 <td className="source-name">{p.name}</td>
-                <td className="muted">{KIND_LABEL[p.kind]}</td>
-                <td>
+                <td className="muted cell-kind">{KIND_LABEL[p.kind]}</td>
+                <td className="cell-state">
                   <span className="state-pill" data-state={key}>
                     {state}
                   </span>
                 </td>
-                <td className="num muted">
+                <td className="num muted cell-last-run" data-label="Last run">
                   {r ? (
                     <time dateTime={r.finishedAt} title={formatLondonTime(r.finishedAt)}>
                       {timeAgo(r.finishedAt)} ago
@@ -207,14 +207,16 @@ function Providers() {
                     '–'
                   )}
                 </td>
-                <Count value={r?.targets} first />
-                <Count value={r?.fetched} />
-                <Count value={r?.created} highlight />
-                <Count value={r?.duplicates} />
-                <Count value={r?.irrelevant} />
-                <Count value={r?.blocked} />
-                <td className={`num${r && r.failures > 0 ? ' down' : ' count'}`}>{r?.failures ?? '–'}</td>
-                <td>
+                <Count label="Companies" value={r?.targets} first />
+                <Count label="Fetched" value={r?.fetched} />
+                <Count label="New" value={r?.created} highlight />
+                <Count label="Duplicates" value={r?.duplicates} />
+                <Count label="Not relevant" value={r?.irrelevant} />
+                <Count label="Blocked" value={r?.blocked} />
+                <td className={`num${r && r.failures > 0 ? ' down' : ' count'}`} data-label="Failed">
+                  {r?.failures ?? '–'}
+                </td>
+                <td className="cell-run">
                   <button type="button" disabled={!p.enabled || run.isPending} onClick={() => run.mutate(p.name)}>
                     Run now
                   </button>
@@ -231,12 +233,26 @@ function Providers() {
 }
 
 /** A count from the last run: quiet unless it's the number of new items. */
-function Count({ value, first = false, highlight = false }: { value?: number; first?: boolean; highlight?: boolean }) {
+function Count({
+  label,
+  value,
+  first = false,
+  highlight = false,
+}: {
+  label: string
+  value?: number
+  first?: boolean
+  highlight?: boolean
+}) {
   const classes = ['num', 'count']
   if (first) classes.push('group-start')
   if (highlight && value) classes.push('count-new')
   if (value === 0) classes.push('count-zero')
-  return <td className={classes.join(' ')}>{value ?? '–'}</td>
+  return (
+    <td className={classes.join(' ')} data-label={label}>
+      {value ?? '–'}
+    </td>
+  )
 }
 
 function Problems() {
@@ -250,29 +266,31 @@ function Problems() {
       {errors.length === 0 ? (
         <p className="all-clear">No source is currently failing.</p>
       ) : (
-        <div className="table-wrap">
-          <table className="problems data-table">
-            <thead>
-              <tr>
-                <th scope="col">Source</th>
-                <th scope="col">Company</th>
-                <th scope="col">Error</th>
-                <th scope="col" className="num">Last tried</th>
-                <th scope="col" className="num">Last worked</th>
-              </tr>
-            </thead>
-            <tbody>
-              {errors.map((c) => (
-                <tr key={`${c.provider}-${c.symbol ?? 'all'}`}>
-                  <td className="symbol">{c.provider}</td>
-                  <td className="symbol">{c.symbol ?? 'All'}</td>
-                  <td className="cell-error">{c.lastError}</td>
-                  <td className="num muted">{c.lastFetchedAt ? formatLondonTime(c.lastFetchedAt) : '–'}</td>
-                  <td className="num muted">{c.lastSuccessAt ? formatLondonTime(c.lastSuccessAt) : 'never'}</td>
+        <div className="table-scroll">
+          <div className="table-wrap">
+            <table className="problems data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Source</th>
+                  <th scope="col">Company</th>
+                  <th scope="col">Error</th>
+                  <th scope="col" className="num">Last tried</th>
+                  <th scope="col" className="num">Last worked</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {errors.map((c) => (
+                  <tr key={`${c.provider}-${c.symbol ?? 'all'}`}>
+                    <td className="symbol">{c.provider}</td>
+                    <td className="symbol">{c.symbol ?? 'All'}</td>
+                    <td className="cell-error">{c.lastError}</td>
+                    <td className="num muted">{c.lastFetchedAt ? formatLondonTime(c.lastFetchedAt) : '–'}</td>
+                    <td className="num muted">{c.lastSuccessAt ? formatLondonTime(c.lastSuccessAt) : 'never'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </section>

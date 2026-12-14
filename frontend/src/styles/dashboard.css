@@ -72,6 +72,12 @@
   }
 }
 
+/* Phone only: the Holdings | Latest switch and, on Latest, a one-line summary. */
+.view-switch,
+.phone-summary {
+  display: none;
+}
+
 /* ---------------------------------------------------------------- News ticker */
 .news-ticker {
   display: flex;
@@ -717,22 +723,100 @@
   }
 }
 
-/* Touch: always visible, under the item, with bigger targets. */
+/* Touch: the actions sit behind a ⋯ button at the item's top right (only rendered on touch screens). */
 @media (hover: none) {
-  .feed-item {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .feed-item > .feed-actions {
+  /* The ⋯ button takes a column beside the meta line and the title, so it doesn't push them apart. */
+  .feed-item:has(> .feed-menu) > * {
     grid-column: 1;
-    grid-row: auto;
-    justify-content: flex-start;
-    margin-top: var(--space-1);
   }
 
-  .feed-actions button {
-    min-height: 32px;
-    padding: 0 var(--space-3);
+  .feed-item > .feed-menu {
+    position: relative;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+    margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  }
+
+  .feed-menu-button {
+    width: var(--touch);
+    height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+  }
+
+  .feed-menu-button:hover:not(:disabled) {
+    background: transparent;
+  }
+
+  .feed-menu-button[aria-expanded='true'] {
+    color: var(--text);
+  }
+
+  .feed-menu-button .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .feed-menu-items {
+    position: absolute;
+    top: calc(100% - var(--space-1));
+    right: var(--space-1);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    min-width: 180px;
+    padding: var(--space-1) 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+  }
+
+  .feed-menu-items button {
+    justify-content: flex-start;
+    min-height: var(--touch);
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: var(--fs-lg);
+    font-weight: 400;
+  }
+
+  .feed-menu-items button + button {
+    border-top: 1px solid var(--border);
+  }
+
+  .feed-menu-items button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The Kept button is behind the menu, so a kept item says so in its meta row. */
+  .kept-tag {
+    padding: 0 4px;
+    border-radius: var(--radius);
+    background: var(--kept-bg);
+    color: var(--kept);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    line-height: 15px;
+    text-transform: uppercase;
+  }
+}
+
+/* Phones: larger titles, summaries up to two lines. */
+@media (max-width: 720px) {
+  .feed-title {
+    font-size: var(--fs-lg);
+  }
+
+  .feed-summary {
+    -webkit-line-clamp: 2;
   }
 }
 
@@ -758,76 +842,6 @@
     flex-wrap: wrap;
   }
 
-  /* Holdings: one card per row, symbol first, then labelled figures in three columns. */
-  .holdings thead {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .holdings,
-  .holdings tbody,
-  .holdings tfoot {
-    display: block;
-  }
-
-  .holdings tr {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2px var(--space-3);
-    padding: var(--space-2) var(--space-1);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .holdings td,
-  .holdings th,
-  .holdings tfoot th,
-  .holdings tfoot .total-row td {
-    padding: 0;
-    border: 0;
-    text-align: left;
-  }
-
-  .holdings td.num {
-    text-align: left;
-  }
-
-  .holdings td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    color: var(--text-muted);
-    font-family: var(--font-num);
-    font-size: var(--fs-2xs);
-    font-weight: 500;
-    letter-spacing: var(--label-tracking);
-    text-transform: uppercase;
-  }
-
-  .holdings .cell-company,
-  .holdings .total-row th,
-  .holdings .group-row th,
-  .holdings .subtotal-row th,
-  .holdings .table-note td {
-    grid-column: 1 / -1;
-    max-width: none;
-  }
-
-  .holdings .total-row {
-    border-top: 1px solid var(--border-strong);
-  }
-
-  .holdings .group-row {
-    border-bottom-color: var(--border-strong);
-  }
-
-  .holdings .subtotal-row th {
-    text-align: left;
-  }
-
   .filter-selects select {
     flex: 1;
     max-width: none;
@@ -835,5 +849,371 @@
 
   .summary-figures {
     gap: var(--space-2) var(--space-5);
+  }
+}
+
+/* ---------------------------------------------------------------- Phone: one view at a time */
+@media (max-width: 720px) {
+  .view-switch {
+    position: sticky;
+    top: calc(var(--topbar-h-phone) + var(--strip-h-phone) + 2px);
+    z-index: 5;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 3px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .view-switch button {
+    gap: var(--space-2);
+    min-height: 38px;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--fs-lg);
+    font-weight: 500;
+  }
+
+  .view-switch button[aria-selected='false']:hover:not(:disabled) {
+    background: transparent;
+    color: var(--text);
+  }
+
+  .view-switch button[aria-selected='true'] {
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  .view-switch button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .view-count {
+    font-size: var(--fs-xs);
+    font-weight: 500;
+  }
+
+  .dashboard[data-view='holdings'] .panel-feed,
+  .dashboard[data-view='latest'] .panel-holdings,
+  .dashboard[data-view='latest'] .news-ticker {
+    display: none;
+  }
+
+  .phone-summary {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 0 var(--space-1);
+    font-size: var(--fs-md);
+  }
+
+  .phone-summary-value {
+    font-size: var(--fs-xl);
+    font-weight: 600;
+  }
+
+  /* The switch names the view, so the panels' own titles are only read out. The Holdings title bar
+     keeps its sync status, as a plain line. */
+  .dashboard h2.panel-title,
+  .dashboard .panel-title > h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dashboard .panel-holdings .panel-title {
+    margin: 0 0 var(--space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .dashboard .panel-holdings .panel-meta {
+    margin-left: 0;
+  }
+
+  .dashboard .panel-holdings .panel-title:not(:has(.sync-bar)) {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- Phone: holdings list */
+@media (max-width: 720px) {
+  .holdings-list {
+    font-size: var(--fs-md);
+  }
+
+  .hl-head,
+  .hl-row,
+  .hl-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .hl-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .hl-today {
+    flex: none;
+    width: 64px;
+    text-align: right;
+  }
+
+  .hl-value {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    width: 124px;
+    text-align: right;
+  }
+
+  .hl-head {
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    border-bottom: 1px solid var(--border-strong);
+    color: var(--text-muted);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .hl-head .hl-main {
+    flex-direction: row;
+  }
+
+  .hl-group + .hl-group .hl-head {
+    margin-top: var(--space-2);
+  }
+
+  .hl-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hl-row {
+    min-height: 60px;
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  a.hl-row:active {
+    background: var(--surface-2);
+  }
+
+  .hl-row:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .hl-symbol {
+    color: var(--link);
+    font-family: var(--font-num);
+    font-size: var(--fs-lg);
+    font-weight: 600;
+  }
+
+  .hl-name {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hl-row .hl-today {
+    font-size: var(--fs-md);
+  }
+
+  .hl-amount {
+    font-size: var(--fs-lg);
+  }
+
+  .hl-gain {
+    font-size: var(--fs-sm);
+  }
+
+  .holdings-list-skeleton .skeleton + .skeleton {
+    margin-top: var(--space-1);
+  }
+
+  .hl-line {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-muted);
+  }
+
+  .hl-line .hl-main {
+    font-family: var(--font-num);
+    font-size: var(--fs-xs);
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+  }
+
+  .hl-line .hl-amount {
+    font-size: var(--fs-md);
+  }
+
+  .hl-total {
+    margin-top: var(--space-1);
+    border-top: 1px solid var(--border-strong);
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+/* ---------------------------------------------------------------- Phone: one filter row */
+@media (max-width: 720px) {
+  .phone-filters,
+  .phone-feed-filters {
+    margin-bottom: var(--space-2);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .phone-filter-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* Type as pill chips: still radio inputs in labels; the input is hidden, the chip shows the choice. */
+  .type-chips {
+    display: flex;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .type-chips label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: 18px;
+    font-size: var(--fs-md);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  /* A 44 px tall tap area around the 36 px chip. */
+  .type-chips label::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  .type-chips input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .type-chips label:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--filing-bg);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .type-chips label:has(input:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .icon-filter-button {
+    position: relative;
+    flex: none;
+    width: var(--touch);
+    height: var(--touch);
+    margin-left: auto;
+    padding: 0;
+  }
+
+  .icon-filter-button .icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .icon-filter-button[data-active='true'],
+  .icon-filter-button[aria-expanded='true'] {
+    border-color: var(--accent);
+  }
+
+  .filter-badge {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-family: var(--font-num);
+    font-size: var(--fs-2xs);
+    font-weight: 600;
+    line-height: 16px;
+  }
+
+  /* The feed's row: Market and Companies share the width, then Filters (and search on a company page). */
+  .phone-feed-filters select {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 36px;
+  }
+
+  .phone-feed-filters .filter-button {
+    flex: none;
+    min-height: 36px;
+  }
+
+  .phone-feed-filters .icon-filter-button {
+    margin-left: 0;
+  }
+
+  .phone-filter-panel {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+  }
+
+  .phone-filter-panel select,
+  .phone-filter-panel input[type='search'],
+  .phone-filter-panel button {
+    width: 100%;
+    min-height: var(--touch);
+  }
+
+  .phone-filter-panel .filter-option {
+    min-height: var(--touch);
+    padding: 0;
+    font-size: var(--fs-md);
+  }
+
+  .phone-filter-panel .filter-option:hover {
+    background: none;
   }
 }

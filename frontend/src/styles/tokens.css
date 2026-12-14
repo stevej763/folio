@@ -40,6 +40,13 @@
   --content-max: 1680px;
   --pad-x: var(--space-4); /* page side padding; smaller on phones */
 
+  /* Phone (≤ 720 px) shell */
+  --topbar-h-phone: 48px;
+  --strip-h-phone: 28px;
+  --tabbar-h: 64px;
+  --touch: 44px; /* smallest tap target */
+  --sheet-radius: 10px; /* the More sheet's top corners: the one exception to --radius */
+
   /* Light palette */
   color-scheme: light;
   --bg: #eef0f2;

@@ -33,35 +33,37 @@ export function DividendsPage() {
             <h2 id="payments-heading" className="panel-title">
               Payments
             </h2>
-            <div className="table-wrap">
-              <table className="data-table dividend-payments">
-                <thead>
-                  <tr>
-                    <th scope="col">Paid</th>
-                    <th scope="col">Company</th>
-                    <th scope="col" className="num">Shares</th>
-                    <th scope="col" className="num">Per share</th>
-                    <th scope="col" className="num">Received</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {payments.data?.map((d) => (
-                    <tr key={`${d.account}-${d.paidOn}-${d.ticker}-${d.amount}`}>
-                      <td className="muted">
-                        <time dateTime={d.paidOn}>{formatDate(d.paidOn)}</time>
-                      </td>
-                      <td>
-                        <CompanyName symbol={d.symbol} name={d.name} ticker={d.ticker} />
-                      </td>
-                      <td className="num">
-                        {d.quantity?.toLocaleString('en-GB', { maximumFractionDigits: 6 }) ?? '–'}
-                      </td>
-                      <td className="num">{formatPrice(d.grossPerShare, d.tickerCurrency)}</td>
-                      <td className="num">{formatMoney(d.amount, d.currency)}</td>
+            <div className="table-scroll">
+              <div className="table-wrap">
+                <table className="data-table dividend-payments">
+                  <thead>
+                    <tr>
+                      <th scope="col">Paid</th>
+                      <th scope="col">Company</th>
+                      <th scope="col" className="num">Shares</th>
+                      <th scope="col" className="num">Per share</th>
+                      <th scope="col" className="num">Received</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {payments.data?.map((d) => (
+                      <tr key={`${d.account}-${d.paidOn}-${d.ticker}-${d.amount}`}>
+                        <td className="muted">
+                          <time dateTime={d.paidOn}>{formatDate(d.paidOn)}</time>
+                        </td>
+                        <td>
+                          <CompanyName symbol={d.symbol} name={d.name} ticker={d.ticker} />
+                        </td>
+                        <td className="num">
+                          {d.quantity?.toLocaleString('en-GB', { maximumFractionDigits: 6 }) ?? '–'}
+                        </td>
+                        <td className="num">{formatPrice(d.grossPerShare, d.tickerCurrency)}</td>
+                        <td className="num">{formatMoney(d.amount, d.currency)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </section>
         </>

@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { useLocation } from 'react-router'
 import { useMe } from '../api/auth'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
 import { ProjectionSettingsForm } from '../components/ProjectionSettingsForm'
@@ -5,6 +7,11 @@ import { ThemeToggle } from '../components/ThemeToggle'
 
 export function AccountPage() {
   const me = useMe()
+  const { hash } = useLocation()
+  // /account#projection (from the phone's More sheet): the router doesn't scroll to the fragment itself.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
+  }, [hash])
   return (
     <div className="page account-page">
       <header className="page-header">
@@ -20,7 +27,7 @@ export function AccountPage() {
           <ThemeToggle large />
         </div>
       </section>
-      <section className="panel" aria-labelledby="projection-heading">
+      <section className="panel" id="projection" aria-labelledby="projection-heading">
         <h2 id="projection-heading" className="panel-title">
           Projection
         </h2>

@@ -39,6 +39,9 @@ first. It stays open all day on a desktop, and the job is scanning numbers and s
 | `frontend/src/hooks/useTheme.ts` | Theme choice: System / Light / Dark |
 | `frontend/src/hooks/useDisclosure.ts` | A button that opens a menu or popover: Escape and outside click close it |
 | `frontend/src/lib/health.ts` | Each source's state, and whether any needs attention (the header's health pill) |
+| `frontend/src/hooks/useMediaQuery.ts` | Whether a media query matches (`PHONE`, `NO_HOVER`), for parts that render differently on phones |
+| `frontend/src/components/TabBar.tsx`, `PhoneBarTools.tsx`, `PhoneBack.tsx`, `MoreSheet.tsx` | The phone shell: tab bar, top bar's health and account buttons, Back on company pages, the More sheet |
+| `frontend/src/components/icons.tsx` | The phone navigation's stroke icons (24 × 24, `currentColor`) |
 
 Plain CSS with custom properties: there is no framework or CSS-in-JS. Components keep their class names
 (the tests and e2e suite rely on some of them: `.feed`, `.feed-item`, `.blocked-publishers li`).
@@ -52,6 +55,7 @@ Use tokens, never raw values, in component CSS. The main ones:
 | Type | `--font-ui` (Plex Sans), `--font-num` (Plex Mono); `--fs-2xs` 10.5 · `--fs-xs` 11 · `--fs-sm` 12 · `--fs-md` 13 (body) · `--fs-lg` 14 · `--fs-xl` 18 · `--fs-figure` 22 | `--label-tracking` for uppercase labels |
 | Space | `--space-1`…`--space-7`: 4, 8, 12, 16, 24, 32, 48 | 4 px grid |
 | Shape | `--radius` 2px, `--cell-y`/`--cell-x` table padding, `--control-h` 28px, `--bar-h`, `--header-h`, `--content-max` | Square, not rounded |
+| Phone | `--topbar-h-phone` 48px, `--strip-h-phone` 28px, `--tabbar-h` 64px, `--touch` 44px (smallest tap target), `--sheet-radius` 10px | `--sheet-radius` rounds the More sheet's top corners: the one deliberate exception to the 2 px radius |
 | Surfaces | `--bg`, `--surface`, `--surface-2` (zebra rows, panel title bars), `--border`, `--border-strong` | |
 | Text | `--text`, `--text-muted`, `--link`, `--accent` (+ `--accent-text`), `--focus` | Accent: dark amber in light, amber in dark |
 | Meaning | `--up`, `--down`; `--filing`/`--filing-bg`; `--kept`/`--kept-bg`; `--owned`/`--owned-bg`; `--warning-*`; source states `--ok`, `--bad`, `--paused`, `--off` (each with `-bg`) | |
@@ -102,7 +106,8 @@ so there is no flash of the wrong theme, including on the sign-in screen.
   each item shows only its time (`HH:mm`, the full date and time in its `title`). The heading rows are not
   `.feed-item`s.
 - **Quiet actions:** feed actions (Keep, Block) are hidden until the row is hovered or focused on devices
-  that can hover, always visible on touch, and a kept article's "Kept" stays visible.
+  that can hover, and a kept article's "Kept" stays visible. Touch screens get them from a ⋯ menu instead, with
+  a KEPT tag on kept articles.
 - **States:** `.state` plus `.state-loading` (gentle pulse), `.state-empty` or `.state-error` for
   in-panel messages; `.callout` for a notice that matters but isn't an error (e.g. no LEI). Errors that
   block an action use `role="alert"`; confirmations use `role="status"`.
@@ -110,10 +115,36 @@ so there is no flash of the wrong theme, including on the sign-in screen.
   rely on a placeholder alone. The primary action uses `.button-primary`; destructive actions use
   `.button-danger` (red on hover) and still ask first.
 - **Focus:** everything focusable shows a 2px amber outline (`:focus-visible`).
-- **Phone (≤ 720 px):** holdings become cards (`data-label` on each cell provides the caption). Wide
-  tables (watchlist, sources, problems) scroll sideways. The header nav moves to its own row; the health
-  pill shows only its dot (its label is still read out) and the account menu only the initial. The Holdings
-  title bar's sync status wraps under the title. The ticker stays a scrolling strip.
+- **Phone (≤ 720 px):** the layout is rebuilt for a thumb, not squeezed. Desktop is untouched: phone styles
+  live in `@media (max-width: 720px)`, and phone-only elements are hidden above it.
+  - **Tab bar** (`TabBar`, `.tab-bar`): fixed to the bottom, `--tabbar-h` plus the home-bar inset, on
+    `--header-bg`. Dashboard, Watchlist, Performance, Dividends and More, each a 24 px stroke icon over an 11 px
+    sentence-case label; the current one is amber with a 2 px bar along its top and `aria-current="page"`. More
+    counts as current on Status, Account and company pages. The header nav (`.app-nav`) is hidden.
+  - **Top bar**: 48 px over the 28 px market strip (78 px in all), the strip fading at its right edge to show
+    it scrolls. Wordmark on the left; on the right a 44 px health button (pulse icon, amber or red dot when a
+    source needs attention, linking to Status) and a 44 px account button (the initial) that opens More. On a
+    company page, Back and the symbol replace the wordmark. The health pill and account menu are hidden.
+  - **More sheet** (`MoreSheet`): a modal `<dialog>` pinned to the bottom, `--sheet-radius` top corners, over a
+    60% black backdrop; Escape, a tap on the backdrop or a route change closes it. The user and Trading 212
+    accounts, then 56 px rows: Status (with "N need attention" or "All OK"), Account and password, Projection
+    settings (the low / expected / high returns), Theme (the toggle) and Sign out in `--down`.
+  - **Dashboard**: a sticky Holdings | Latest switch (`?view=`) shows one panel at a time; the panel titles
+    are only read out. Latest hides the ticker and shows the value and today's move in one line.
+  - **Holdings** are a list (`HoldingsList`), not a table: about 60 px a row, symbol and name (US rows add
+    the dollar value), today's move, value over gain (`compactGain`: whole pounds and percent when the full
+    figure won't fit), with group subtotals and the total.
+  - **Filters**: one row. Holdings and watchlist: the type as pill chips, then a 44 px Filter button (with a
+    count) opening market, status, search and Clear. Feed: Market, Companies and Filters, with Type, the
+    options and search in the panel; on a company page, Type, Filters and a search button.
+  - **Feed actions**: on touch screens (`hover: none`) Keep and Block sit behind a 44 px ⋯ menu, and a kept
+    item shows a KEPT tag. Phone titles are 14 px with two-line summaries.
+  - **Company page**: a compact header (40 px logo, 28 px price), a Your position strip when held (shares,
+    average price, value, gain %), and News | Trades | Dividends | Info tabs (`?tab=`).
+  - **Wide tables**: Trading 212 accounts and sources become labelled cards (`data-label`); problems and
+    dividend payments scroll sideways in `.table-scroll` with a fade at the edge. The watchlist is a card per
+    company.
+  - Tap targets are at least 44 px (`--touch`); text fields are 16 px on touch screens so iOS doesn't zoom.
 - **Times:** always Europe/London via `formatLondonTime` / `timeAgo` (and `londonDayKey`, `formatLondonDay`,
   `formatLondonClock` for the feed's day groups), with `en-GB` formatting throughout.
 
@@ -121,3 +152,5 @@ so there is no flash of the wrong theme, including on the sign-in screen.
 
 `npm run dev:mock` in `frontend/` runs the app with mock data and no backend. The README lists the
 scenarios (signed out, first run, empty, error, partial totals, slow, stream down).
+With it running, `npm run screenshots` regenerates the screenshots in [design/screens/](design/screens/)
+(`frontend/scripts/screenshots.mjs`).

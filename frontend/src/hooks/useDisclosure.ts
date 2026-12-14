@@ -11,6 +11,7 @@ export function useDisclosure<B extends HTMLElement = HTMLButtonElement, P exten
   const buttonRef = useRef<B>(null)
   const panelRef = useRef<P>(null)
   const close = useCallback(() => setOpen(false), [])
+  const show = useCallback(() => setOpen(true), [])
   const toggle = useCallback(() => setOpen((o) => !o), [])
 
   useEffect(() => {
@@ -36,6 +37,7 @@ export function useDisclosure<B extends HTMLElement = HTMLButtonElement, P exten
   return {
     open,
     close,
+    show,
     toggle,
     buttonProps: { ref: buttonRef, 'aria-expanded': open, 'aria-controls': id, onClick: toggle },
     panelProps: { ref: panelRef, id },
