@@ -41,6 +41,10 @@ as a pull request against `main` for review.
   - backend: `cd backend && ./gradlew test` (needs Docker for Testcontainers)
   - frontend: `cd frontend && npm run lint && npm test && npm run build`
   - UI flows: `cd frontend && npm run e2e` when user-facing flows changed
+  - Look and layout: when a page looks different, regenerate the screenshots in `docs/design/screens/`
+    with `npm run dev:mock` running, then `cd frontend && npm run screenshots` (all pages at 1440 px and
+    375 px in both themes; narrow it with `--only=phone|desktop` and `--pages=dashboard,status`). Commit
+    only the images that changed, and use before and after copies in the PR description.
 - Push the branch and open the PR with `gh pr create --base main`. The description should say
   what changed and why, how it was tested, and anything the reviewer should check (migrations,
   new env vars, follow-ups).

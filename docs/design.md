@@ -121,3 +121,5 @@ so there is no flash of the wrong theme, including on the sign-in screen.
 
 `npm run dev:mock` in `frontend/` runs the app with mock data and no backend. The README lists the
 scenarios (signed out, first run, empty, error, partial totals, slow, stream down).
+With it running, `npm run screenshots` regenerates the screenshots in [design/screens/](design/screens/)
+(`frontend/scripts/screenshots.mjs`).
