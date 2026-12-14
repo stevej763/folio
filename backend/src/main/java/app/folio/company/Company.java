@@ -61,6 +61,10 @@ public class Company {
     private String industry;
     private String logoUrl;
 
+    /** Null until classified. */
+    @Enumerated(EnumType.STRING)
+    private AssetType assetType;
+
     /** Other names the company goes by in headlines, used for keyword matching. */
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(columnDefinition = "text[]", nullable = false)
@@ -181,5 +185,13 @@ public class Company {
 
     public void setAliases(List<String> aliases) {
         this.aliases = new ArrayList<>(aliases);
+    }
+
+    public AssetType getAssetType() {
+        return assetType;
+    }
+
+    public void setAssetType(AssetType assetType) {
+        this.assetType = assetType;
     }
 }

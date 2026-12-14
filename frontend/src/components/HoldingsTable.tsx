@@ -1,11 +1,19 @@
 import { Link } from 'react-router'
 import { usePortfolio } from '../api/hooks'
+import type { Holding } from '../api/types'
+import { useTableFilter } from '../hooks/useTableFilter'
 import { changeClass, formatMoney, formatPercent, formatPrice } from '../lib/format'
+import { filterHoldings, groupHoldings, isFiltering, type Subtotal, subtotal } from '../lib/holdings'
 import { signed } from '../lib/summary'
+import { TableFilters } from './TableFilters'
 
-/** Owned holdings valued in their own currency and in pounds, with a GBP total. */
+/**
+ * Owned holdings valued in their own currency and in pounds, grouped into stocks and ETFs & funds, each
+ * with a subtotal, and a GBP total. Filters narrow the rows; the total then covers only what is shown.
+ */
 export function HoldingsTable() {
   const { data, isPending, isError } = usePortfolio()
+  const [filter, setFilter, clearFilter] = useTableFilter()
   if (isPending) {
     return (
       <>
@@ -57,72 +65,121 @@ export function HoldingsTable() {
       </p>
     )
   }
-  const { totals } = data
+  const filtering = isFiltering(filter)
+  const shown = filterHoldings(data.holdings, filter)
+  const groups = groupHoldings(shown)
+  // With one kind of holding there's nothing to tell apart: no group headings or subtotals.
+  const grouped = groups.length > 1
+  const total: Subtotal = filtering ? subtotal(shown) : data.totals
   return (
-    <div className="table-wrap">
-      <table className="holdings data-table">
-        <thead>
-          <tr>
-            <th scope="col">Company</th>
-            <th scope="col" className="num">Shares</th>
-            <th scope="col" className="num">Price</th>
-            <th scope="col" className="num">Today</th>
-            <th scope="col" className="num col-native">Value</th>
-            <th scope="col" className="num">Value (£)</th>
-            <th scope="col" className="num">Gain (£)</th>
-            <th scope="col" className="num">Gain %</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.holdings.map((h) => (
-            <tr key={h.symbol}>
-              <td className="cell-company">
-                <Link to={`/company/${h.symbol}`} className="symbol">
-                  {h.symbol}
-                </Link>{' '}
-                <span className="company-name muted">{h.name}</span>
-              </td>
-              <td className="num" data-label="Shares">{h.shares.toLocaleString('en-GB')}</td>
-              <td className="num" data-label="Price">{formatPrice(h.price, h.priceCurrency)}</td>
-              <td className={`num ${changeClass(h.dayChangePercent)}`} data-label="Today">
-                {formatPercent(h.dayChangePercent)}
-              </td>
-              <td className={`num col-native${h.currency === 'GBP' ? ' same-currency' : ''}`} data-label="Value">
-                {formatMoney(h.value, h.currency)}
-              </td>
-              <td className="num" data-label="Value (£)">{formatMoney(h.valueGbp, 'GBP')}</td>
-              <td className={`num ${changeClass(h.gainGbp)}`} data-label="Gain (£)">
-                {signed(formatMoney(h.gainGbp, 'GBP'), h.gainGbp)}
-              </td>
-              <td className={`num ${changeClass(h.gainPercent)}`} data-label="Gain %">
-                {formatPercent(h.gainPercent)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr className="total-row">
-            <th scope="row" colSpan={5}>
-              Total
-            </th>
-            <td className="num" data-label="Value (£)">{formatMoney(totals.valueGbp, 'GBP')}</td>
-            <td className={`num ${changeClass(totals.gainGbp)}`} data-label="Gain (£)">
-              {signed(formatMoney(totals.gainGbp, 'GBP'), totals.gainGbp)}
-            </td>
-            <td className={`num ${changeClass(totals.gainPercent)}`} data-label="Gain %">
-              {formatPercent(totals.gainPercent)}
-            </td>
-          </tr>
-          {(!totals.complete || data.fxDate) && (
-            <tr className="table-note">
-              <td colSpan={8} className="muted">
-                {!totals.complete && 'Some prices or costs are missing, so totals are partial. '}
-                {data.fxDate && `£ values use ECB exchange rates from ${data.fxDate}.`}
-              </td>
-            </tr>
-          )}
-        </tfoot>
-      </table>
-    </div>
+    <>
+      <TableFilters filter={filter} onChange={setFilter} onClear={clearFilter} noun="holdings" />
+      {shown.length === 0 ? (
+        <p className="state state-empty">
+          No holdings match these filters.{' '}
+          <button type="button" onClick={clearFilter}>
+            Clear filters
+          </button>
+        </p>
+      ) : (
+        <div className="table-wrap">
+          <table className="holdings data-table">
+            <thead>
+              <tr>
+                <th scope="col">Company</th>
+                <th scope="col" className="num">Shares</th>
+                <th scope="col" className="num">Price</th>
+                <th scope="col" className="num">Today</th>
+                <th scope="col" className="num col-native">Value</th>
+                <th scope="col" className="num">Value (£)</th>
+                <th scope="col" className="num">Gain (£)</th>
+                <th scope="col" className="num">Gain %</th>
+              </tr>
+            </thead>
+            {groups.map((g) => (
+              <tbody key={g.group} className={grouped ? 'holding-group' : undefined}>
+                {grouped && (
+                  <tr className="group-row">
+                    <th scope="rowgroup" colSpan={8}>
+                      {g.label} <span className="group-count">{g.rows.length}</span>
+                    </th>
+                  </tr>
+                )}
+                {g.rows.map((h) => (
+                  <HoldingRow key={h.symbol} h={h} />
+                ))}
+                {grouped && (
+                  <tr className="subtotal-row">
+                    <th scope="row" colSpan={5}>
+                      {g.label} subtotal
+                    </th>
+                    <TotalCells total={g.subtotal} />
+                  </tr>
+                )}
+              </tbody>
+            ))}
+            <tfoot>
+              <tr className="total-row">
+                <th scope="row" colSpan={5}>
+                  {filtering ? 'Total shown' : 'Total'}
+                </th>
+                <TotalCells total={total} />
+              </tr>
+              {(!total.complete || data.fxDate || filtering) && (
+                <tr className="table-note">
+                  <td colSpan={8} className="muted">
+                    {filtering && `Showing ${shown.length} of ${data.holdings.length} holdings. `}
+                    {!total.complete && 'Some prices or costs are missing, so totals are partial. '}
+                    {data.fxDate && `£ values use ECB exchange rates from ${data.fxDate}.`}
+                  </td>
+                </tr>
+              )}
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </>
+  )
+}
+
+function HoldingRow({ h }: { h: Holding }) {
+  return (
+    <tr>
+      <td className="cell-company">
+        <Link to={`/company/${h.symbol}`} className="symbol">
+          {h.symbol}
+        </Link>{' '}
+        <span className="company-name muted">{h.name}</span>
+      </td>
+      <td className="num" data-label="Shares">{h.shares.toLocaleString('en-GB')}</td>
+      <td className="num" data-label="Price">{formatPrice(h.price, h.priceCurrency)}</td>
+      <td className={`num ${changeClass(h.dayChangePercent)}`} data-label="Today">
+        {formatPercent(h.dayChangePercent)}
+      </td>
+      <td className={`num col-native${h.currency === 'GBP' ? ' same-currency' : ''}`} data-label="Value">
+        {formatMoney(h.value, h.currency)}
+      </td>
+      <td className="num" data-label="Value (£)">{formatMoney(h.valueGbp, 'GBP')}</td>
+      <td className={`num ${changeClass(h.gainGbp)}`} data-label="Gain (£)">
+        {signed(formatMoney(h.gainGbp, 'GBP'), h.gainGbp)}
+      </td>
+      <td className={`num ${changeClass(h.gainPercent)}`} data-label="Gain %">
+        {formatPercent(h.gainPercent)}
+      </td>
+    </tr>
+  )
+}
+
+function TotalCells({ total }: { total: Subtotal }) {
+  return (
+    <>
+      <td className="num" data-label="Value (£)">{formatMoney(total.valueGbp, 'GBP')}</td>
+      <td className={`num ${changeClass(total.gainGbp)}`} data-label="Gain (£)">
+        {signed(formatMoney(total.gainGbp, 'GBP'), total.gainGbp)}
+      </td>
+      <td className={`num ${changeClass(total.gainPercent)}`} data-label="Gain %">
+        {formatPercent(total.gainPercent)}
+      </td>
+    </>
   )
 }

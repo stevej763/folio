@@ -4,6 +4,7 @@
  */
 import type {
   BlockedPublisher,
+  Company,
   FeedItem,
   Holding,
   Portfolio,
@@ -178,6 +179,15 @@ export class MockApi {
       return company ? json(company) : problem(404, `Unknown company: ${decodeURIComponent(m[1])}`)
     }
 
+    if ((m = path.match(/^\/api\/companies\/([^/]+)\/asset-type$/)) && method === 'PUT') {
+      const company = findCompany(decodeURIComponent(m[1]))
+      if (!company) return problem(404, `Unknown company: ${decodeURIComponent(m[1])}`)
+      const { assetType } = body as { assetType: Company['assetType'] }
+      if (assetType !== 'STOCK' && assetType !== 'ETF' && assetType !== 'FUND') return problem(400, 'Invalid asset type')
+      company.assetType = assetType
+      return json(company)
+    }
+
     if (route === 'GET /api/quotes') {
       const all = buildQuotes(this.now)
       const wanted = (params.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase())
@@ -302,14 +312,14 @@ export class MockApi {
           transactions: { lastSyncedAt: this.brokerSyncedAt, lastError: null, count: empty ? 0 : buildMovements(this.now).length },
           figures: {
             currency: 'GBP',
-            totalValue: empty ? 0 : 31_842.17,
+            totalValue: empty ? 0 : 38_516.17,
             cashAvailable: empty ? 0 : 1_204.66,
             cashInPies: 0,
             cashReserved: 0,
-            investedValue: empty ? 0 : 30_637.51,
-            investedCost: empty ? 0 : 27_115.2,
+            investedValue: empty ? 0 : 37_311.51,
+            investedCost: empty ? 0 : 33_303.2,
             realisedProfitLoss: empty ? 0 : 812.4,
-            unrealisedProfitLoss: empty ? 0 : 3_522.31,
+            unrealisedProfitLoss: empty ? 0 : 4_008.31,
             asOf: this.brokerSyncedAt,
           },
         },
@@ -425,6 +435,8 @@ export class MockApi {
       return {
         symbol: c.symbol,
         name: c.name,
+        market: c.market,
+        assetType: c.assetType,
         shares,
         price: quote?.price ?? null,
         priceCurrency: quote?.currency ?? null,

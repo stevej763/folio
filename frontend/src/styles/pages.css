@@ -230,6 +230,17 @@
   color: var(--owned);
 }
 
+/* ETF / Fund next to the status. */
+.status-badge.asset-type {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.filter-count {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-xs);
+}
+
 /* Holdings synced from Trading 212: shares and cost come from the broker. */
 .status-badge.synced {
   border-style: dashed;

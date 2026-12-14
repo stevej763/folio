@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { lastSynced } from '../lib/broker'
 import { apiGet, apiSend, queryString } from './client'
 import type {
+  AssetType,
   BlockedPublisher,
   Company,
   FeedFilters,
@@ -104,6 +105,22 @@ export function useCompany(symbol: string) {
   return useQuery({
     queryKey: keys.company(symbol),
     queryFn: () => apiGet<Company>(`/api/companies/${encodeURIComponent(symbol)}`),
+  })
+}
+
+/** Overrides a company's type, which moves it between the Stocks and ETFs & funds groups. */
+export function useUpdateAssetType(symbol: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (assetType: AssetType) =>
+      apiSend<Company>('PUT', `/api/companies/${encodeURIComponent(symbol)}/asset-type`, { assetType }),
+    onSuccess: (company) => {
+      client.setQueryData(keys.company(symbol), company)
+      return Promise.all([
+        client.invalidateQueries({ queryKey: keys.watchlist }),
+        client.invalidateQueries({ queryKey: keys.portfolio }),
+      ])
+    },
   })
 }
 

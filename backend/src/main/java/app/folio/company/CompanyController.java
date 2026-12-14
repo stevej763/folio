@@ -47,6 +47,15 @@ public class CompanyController {
                 request.cik()));
     }
 
+    /** Stock, ETF or fund: overrides the type worked out from Yahoo. */
+    @PutMapping("/{symbol}/asset-type")
+    public CompanyDto updateAssetType(@PathVariable String symbol, @Valid @RequestBody AssetTypeRequest request) {
+        return CompanyDto.from(companies.updateAssetType(symbol, request.assetType()));
+    }
+
+    public record AssetTypeRequest(@NotNull AssetType assetType) {
+    }
+
     public record AliasesRequest(@NotNull @Size(max = 20) List<@Size(min = 1, max = 100) String> aliases) {
     }
 

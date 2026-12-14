@@ -15,9 +15,11 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import app.folio.company.AssetType;
 import app.folio.company.Company;
 import app.folio.market.Currencies;
 import app.folio.market.FxService;
+import app.folio.market.Market;
 import app.folio.market.Quote;
 import app.folio.market.QuoteService;
 import app.folio.trading212.BrokerPosition;
@@ -48,7 +50,8 @@ public class PortfolioService {
     }
 
     /** One holding. "Native" amounts are in {@code currency}, the listing's major currency. */
-    public record Holding(String symbol, String name, BigDecimal shares,
+    /** {@code assetType} is null until the company is classified. */
+    public record Holding(String symbol, String name, Market market, AssetType assetType, BigDecimal shares,
                           BigDecimal price, String priceCurrency, BigDecimal dayChangePercent,
                           String currency, BigDecimal value, BigDecimal cost, BigDecimal gain, BigDecimal gainPercent,
                           BigDecimal valueGbp, BigDecimal costGbp, BigDecimal gainGbp) {
@@ -111,7 +114,7 @@ public class PortfolioService {
         BigDecimal costGbp = cost == null ? null : fx.toGbp(cost, currency).orElse(null);
         BigDecimal gainGbp = valueGbp != null && costGbp != null ? valueGbp.subtract(costGbp) : null;
 
-        return new Holding(company.getSymbol(), company.getName(), shares,
+        return new Holding(company.getSymbol(), company.getName(), company.getMarket(), company.getAssetType(), shares,
                 quote.map(Quote::price).orElse(null), quote.map(Quote::currency).orElse(null),
                 quote.map(Quote::changePercent).orElse(null),
                 currency, money(value), money(cost), money(gain), percent(gain, cost),

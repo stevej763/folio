@@ -24,7 +24,12 @@ export const FX_DATE_DAYS_AGO = 1
 /** Logo for a mock company: a plain tile served by the mock server, standing in for a provider logo. */
 const logo = (symbol: string) => `/__mock/logo/${encodeURIComponent(symbol)}.svg`
 
-type CompanySeed = Omit<Company, 'id' | 'baseSymbol' | 'country' | 'currency'> & { price: number; prevClose: number }
+type CompanySeed = Omit<Company, 'id' | 'baseSymbol' | 'country' | 'currency' | 'assetType'> & {
+  price: number
+  prevClose: number
+  /** Defaults to STOCK. */
+  assetType?: Company['assetType']
+}
 
 const SEEDS: CompanySeed[] = [
   {
@@ -92,10 +97,23 @@ const SEEDS: CompanySeed[] = [
     lei: null, companiesHouseNumber: null, cik: '0001045810', industry: 'Semiconductors', logoUrl: null,
     aliases: ['Nvidia'], price: 182.36, prevClose: 179.94,
   },
+  {
+    symbol: 'ISF.L', market: 'UK', exchangeMic: 'XLON', exchangeName: 'London Stock Exchange',
+    name: 'iShares Core FTSE 100 UCITS ETF', lei: null, companiesHouseNumber: null, cik: null, industry: null,
+    logoUrl: null, aliases: [], price: 884.2, prevClose: 879.6, assetType: 'ETF',
+  },
+  {
+    // An investment trust: Yahoo calls it a share, so the user has marked it as a fund.
+    symbol: 'SMT.L', market: 'UK', exchangeMic: 'XLON', exchangeName: 'London Stock Exchange',
+    name: 'Scottish Mortgage Investment Trust PLC', lei: '213800G37DCS3Q9IJM38', companiesHouseNumber: 'SC007058',
+    cik: null, industry: null, logoUrl: null, aliases: ['Scottish Mortgage'], price: 1046, prevClose: 1052.5,
+    assetType: 'FUND',
+  },
 ]
 
 export const COMPANIES: Company[] = SEEDS.map(({ price: _price, prevClose: _prev, ...seed }, i) => ({
   ...seed,
+  assetType: seed.assetType ?? 'STOCK',
   id: i + 1,
   baseSymbol: seed.symbol.replace(/\.L$/, ''),
   country: seed.market === 'UK' ? (seed.symbol === 'BOO.L' ? 'JE' : 'GB') : 'US',
@@ -186,6 +204,8 @@ export function buildWatchlist(now: Date): WatchlistItem[] {
     item(6, 'BT-A.L', 'WATCHING', null, null, null, 'Openreach fibre build: wait for FY results', 60),
     item(7, 'BOO.L', 'WATCHING', null, null, null, null, 30),
     item(8, 'MSFT', 'WATCHING', null, null, null, null, 12),
+    item(9, 'ISF.L', 'OWNED', 400, 812, 'GBX', null, 300),
+    item(10, 'SMT.L', 'OWNED', 300, 980, 'GBX', null, 450),
   ]
 }
 
