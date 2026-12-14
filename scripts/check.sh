@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Runs the project's checks quietly and ends with a one-line summary per step.
 #
+#   scripts/check.sh [all]                   backend, frontend and e2e; runs every step even after a failure
 #   scripts/check.sh backend [gradle args]   ./gradlew test, e.g. backend --tests '*FeedApiTest'
 #   scripts/check.sh frontend                npm run lint, npm test, npm run build (stops at the first failure)
+#   scripts/check.sh e2e                     npm run e2e (Playwright against the app in Docker)
 #
 # Each step's full output goes to a log file. It's shown only when the step fails, and then only
-# the useful part (failing tests, lint and type errors), followed by the log's path.
+# the useful part (failing tests, lint and type errors), followed by the log's path. Exits non-zero
+# if any step failed, or straight away if something a step needs (Docker, node_modules) is missing.
 # Works from any directory, including inside a worktree: paths come from this script's location.
 
 set -o pipefail
@@ -22,7 +25,7 @@ else
 fi
 
 usage() {
-  sed -n '2,5p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,7p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 # Results, one entry per step, printed by print_summary.
@@ -30,6 +33,7 @@ STEP_NAMES=()
 STEP_STATUS=()
 STEP_DETAIL=()
 START_TIME=$SECONDS
+AFTER_FAILURE=
 
 record() { # name status detail
   STEP_NAMES+=("$1")
@@ -61,11 +65,19 @@ show_failure() { # title log excerpt
   fi
   local lines
   lines=$(printf '%s\n' "$excerpt" | wc -l | tr -d ' ')
-  printf '%s\n' "$excerpt" | sed "s|$ROOT/||g" | head -n "$EXCERPT_LINES"
+  printf '%s\n' "$excerpt" | sed -E "s#(^|[^/])$ROOT/#\1#g" | head -n "$EXCERPT_LINES"
   if [ "$lines" -gt "$EXCERPT_LINES" ]; then
     echo "${DIM}… $((lines - EXCERPT_LINES)) more lines${RESET}"
   fi
   echo "${DIM}Full output: $(rel "$log")${RESET}"
+  AFTER_FAILURE=1
+}
+
+# Names the step about to run, with a blank line after a failure excerpt.
+announce() {
+  [ -n "$AFTER_FAILURE" ] && echo
+  AFTER_FAILURE=
+  echo "${DIM}$*${RESET}"
 }
 
 # Runs a command in a directory with its output in a log file. Returns the command's exit code.
@@ -98,9 +110,19 @@ backend_excerpt() {
   '
 }
 
+# Totals from the JUnit XML of the last test run, for when Gradle skips the task as up to date (or
+# restores it from the build cache): those results came from the same inputs.
+backend_xml_counts() {
+  local dir="$BACKEND/build/test-results/test"
+  ls "$dir"/*.xml >/dev/null 2>&1 || return
+  cat "$dir"/*.xml | grep -o '<testsuite [^>]*>' |
+    sed -E 's/.* tests="([0-9]+)" skipped="([0-9]+)" failures="([0-9]+)" errors="([0-9]+)".*/\1 \2 \3 \4/' |
+    awk '{ t += $1; s += $2; f += $3 + $4 } END { print t " tests, " f " failed, " s " skipped" }'
+}
+
 run_backend() {
   local log="$BACKEND/build/check-backend.log" start=$SECONDS
-  echo "${DIM}backend: ./gradlew test $*${RESET}"
+  announce "backend: ./gradlew test${*:+ $*}"
   run_logged "$BACKEND" "$log" ./gradlew test "$@"
   local code=$?
   local took
@@ -112,7 +134,8 @@ run_backend() {
     if [ -n "$total" ]; then
       record backend ok "$total ($took)"
     else
-      record backend ok "up to date, tests not rerun; add --rerun to force ($took)"
+      total=$(backend_xml_counts)
+      record backend ok "${total:-no tests run}, up to date from the last run; --rerun forces it ($took)"
     fi
   else
     show_failure backend "$log" "$(backend_excerpt "$log")"
@@ -185,7 +208,7 @@ build_excerpt() {
 
 run_frontend() {
   local dir="$FRONTEND/build" start=$SECONDS log code
-  echo "${DIM}frontend: npm run lint, npm test, npm run build${RESET}"
+  announce "frontend: npm run lint, npm test, npm run build"
 
   log="$dir/check-lint.log"
   if ! run_logged "$FRONTEND" "$log" npm run lint; then
@@ -222,6 +245,58 @@ run_frontend() {
 }
 
 # ---------------------------------------------------------------------------------------------
+# E2E
+
+# Playwright's numbered failure list ("  1) [app] › e2e/x.e2e.ts:12:3 › ...") through its totals.
+e2e_excerpt() {
+  strip_ansi <"$1" | awk '/^ +[0-9]+\) \[/ { on = 1 } on { print }'
+}
+
+# "12 passed, 1 failed, 2 did not run" from Playwright's totals.
+e2e_counts() {
+  strip_ansi <"$1" | grep -E '^ +[0-9]+ (passed|failed|flaky|skipped|did not run|interrupted)' |
+    sed -E 's/^ +//; s/ \([0-9.]+(ms|s|m|h)\)$//' | paste -sd ',' - | sed 's/,/, /g'
+}
+
+run_e2e() {
+  local log="$FRONTEND/build/check-e2e.log" start=$SECONDS
+  announce "e2e: npm run e2e (builds the image and starts the stack; takes a few minutes)"
+  run_logged "$FRONTEND" "$log" npm run e2e
+  local code=$?
+  local took counts
+  took=$(duration $((SECONDS - start)))
+  counts=$(e2e_counts "$log")
+  if [ "$code" -eq 0 ]; then
+    record e2e ok "${counts:-passed} ($took)"
+  else
+    show_failure e2e "$log" "$(e2e_excerpt "$log")"
+    record e2e FAIL "${counts:-playwright failed before the tests ran} ($took)   (log: $(rel "$log"))"
+  fi
+  return "$code"
+}
+
+# ---------------------------------------------------------------------------------------------
+# Prerequisites: fail fast, with the fix, before spending minutes on a step that can't work.
+
+require_docker() {
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "${RED}check.sh: docker isn't installed; backend tests and e2e need it${RESET}" >&2
+    exit 2
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    echo "${RED}check.sh: Docker isn't running: start Docker Desktop, then rerun${RESET}" >&2
+    exit 2
+  fi
+}
+
+require_node_modules() {
+  if [ ! -d "$FRONTEND/node_modules" ]; then
+    echo "${RED}check.sh: frontend/node_modules is missing: run npm install in frontend/${RESET}" >&2
+    exit 2
+  fi
+}
+
+# ---------------------------------------------------------------------------------------------
 
 print_summary() {
   local i failed=0 colour
@@ -244,16 +319,39 @@ print_summary() {
   [ "$failed" -eq 0 ]
 }
 
-mode=${1:-}
+mode=${1:-all}
 [ $# -gt 0 ] && shift
 
+no_args() {
+  if [ "$1" -gt 0 ]; then
+    echo "check.sh: only backend takes extra arguments (they go to Gradle)" >&2
+    exit 2
+  fi
+}
+
 case $mode in
+  all)
+    no_args $#
+    require_docker
+    require_node_modules
+    run_backend
+    run_frontend
+    run_e2e
+    ;;
   backend)
+    require_docker
     run_backend "$@"
     ;;
   frontend)
-    [ $# -gt 0 ] && { echo "frontend takes no extra arguments" >&2; exit 2; }
+    no_args $#
+    require_node_modules
     run_frontend
+    ;;
+  e2e)
+    no_args $#
+    require_docker
+    require_node_modules
+    run_e2e
     ;;
   -h | --help)
     usage
