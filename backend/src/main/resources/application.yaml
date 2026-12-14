@@ -19,6 +19,20 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  mail:
+    # SMTP for the daily email. Leave SMTP_HOST unset to turn email off: no mail sender is created and
+    # the Account page says email isn't set up.
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:true}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 30000
+      mail.smtp.writetimeout: 30000
   http:
     clients:
       # Every outbound call (news, filings, quotes, Trading 212) uses these. Without a read timeout a
@@ -45,6 +59,10 @@ management:
     web:
       exposure:
         include: health,info
+  health:
+    mail:
+      # An SMTP outage shouldn't mark the whole app as down; a failed send shows on the Account page.
+      enabled: false
 
 app:
   auth:
@@ -112,6 +130,12 @@ app:
     snapshot-cron: "0 5 0 * * *"
     # Figures older than this at snapshot time (a failed sync) are skipped, not saved.
     max-age: PT3H
+  email:
+    # The daily summary's sender (defaults to SMTP_USERNAME) and the app's address for its link.
+    # Recipient, send time and on/off are set on the Account page.
+    from: ${MAIL_FROM:}
+    app-url: ${APP_URL:}
+    scheduler-enabled: ${EMAIL_SCHEDULER_ENABLED:true}
   retention:
     # Articles older than this are deleted nightly (03:30 London) unless kept. Filings are not.
     article-months: ${ARTICLE_RETENTION_MONTHS:6}

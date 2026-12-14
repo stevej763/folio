@@ -3,6 +3,7 @@ package app.folio;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -60,4 +61,7 @@ public abstract class IntegrationTest {
 
     @MockitoBean
     protected Trading212Client trading212;
+
+    @MockitoBean
+    protected JavaMailSender mailSender;
 }
