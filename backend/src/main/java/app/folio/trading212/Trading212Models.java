@@ -79,4 +79,12 @@ public final class Trading212Models {
                            String currency, BigDecimal grossAmountPerShare, BigDecimal quantity, Instant paidOn,
                            String reference, String type) {
     }
+
+    /**
+     * A cash movement: {@code type} is DEPOSIT, WITHDRAW, FEE or TRANSFER. {@code amount} is in the account
+     * currency; {@code currency} is not always sent.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Transaction(String type, BigDecimal amount, String currency, String reference, Instant dateTime) {
+    }
 }

@@ -25,9 +25,10 @@ import app.folio.trading212.Trading212Models.Fill;
 import app.folio.trading212.Trading212Models.HistoricalOrder;
 import app.folio.trading212.Trading212Models.Order;
 import app.folio.trading212.Trading212Models.Page;
+import app.folio.trading212.Trading212Models.Transaction;
 
 /**
- * Copies filled orders and paid dividends from Trading 212. Pages come newest first, so once a full
+ * Copies filled orders, paid dividends and cash movements (deposits, withdrawals) from Trading 212. Pages come newest first, so once a full
  * backfill has completed, a run stops at the first page with nothing new. Until then (first run, or one
  * cut short by an error) it walks every page.
  */
@@ -41,6 +42,7 @@ public class HistorySyncService {
     private final Trading212Client client;
     private final BrokerOrderRepository orders;
     private final BrokerDividendRepository dividends;
+    private final BrokerTransactionRepository transactions;
     private final BrokerInstrumentRepository instruments;
     private final BrokerAccountSnapshotRepository snapshots;
     private final CompanyRepository companies;
@@ -49,12 +51,14 @@ public class HistorySyncService {
     private final ReentrantLock lock = new ReentrantLock();
 
     public HistorySyncService(Trading212Client client, BrokerOrderRepository orders,
-                              BrokerDividendRepository dividends, BrokerInstrumentRepository instruments,
+                              BrokerDividendRepository dividends, BrokerTransactionRepository transactions,
+                              BrokerInstrumentRepository instruments,
                               BrokerAccountSnapshotRepository snapshots, CompanyRepository companies,
                               ProviderCursorRepository cursors) {
         this.client = client;
         this.orders = orders;
         this.dividends = dividends;
+        this.transactions = transactions;
         this.instruments = instruments;
         this.snapshots = snapshots;
         this.companies = companies;
@@ -62,29 +66,30 @@ public class HistorySyncService {
     }
 
     public enum Kind {
-        ORDERS, DIVIDENDS;
+        ORDERS, DIVIDENDS, TRANSACTIONS;
 
         String cursorName(BrokerAccount account) {
             return HoldingsWriter.cursorName(account) + "-" + name().toLowerCase(java.util.Locale.ROOT);
         }
     }
 
-    public record Result(int orders, int dividends, List<String> errors) {
+    public record Result(int orders, int dividends, int transactions, List<String> errors) {
     }
 
     public boolean isRunning() {
         return lock.isLocked();
     }
 
-    /** Syncs both kinds for every configured account; skipped if a history sync is already running. */
+    /** Syncs every kind for every configured account; skipped if a history sync is already running. */
     public Result sync() {
         if (!client.isConfigured() || !lock.tryLock()) {
-            return new Result(0, 0, List.of());
+            return new Result(0, 0, 0, List.of());
         }
         try {
             Map<String, String> symbols = new HashMap<>();
             int newOrders = 0;
             int newDividends = 0;
+            int newTransactions = 0;
             List<String> errors = new ArrayList<>();
             for (BrokerAccount account : client.accounts()) {
                 try {
@@ -97,11 +102,17 @@ public class HistorySyncService {
                 } catch (RuntimeException e) {
                     errors.add(fail(account, Kind.DIVIDENDS, e));
                 }
+                try {
+                    newTransactions += syncTransactions(account);
+                } catch (RuntimeException e) {
+                    errors.add(fail(account, Kind.TRANSACTIONS, e));
+                }
             }
-            if (newOrders > 0 || newDividends > 0) {
-                log.info("Trading 212 history: {} new orders, {} new dividends", newOrders, newDividends);
+            if (newOrders > 0 || newDividends > 0 || newTransactions > 0) {
+                log.info("Trading 212 history: {} new orders, {} new dividends, {} new cash movements",
+                        newOrders, newDividends, newTransactions);
             }
-            return new Result(newOrders, newDividends, errors);
+            return new Result(newOrders, newDividends, newTransactions, errors);
         } finally {
             lock.unlock();
         }
@@ -162,6 +173,49 @@ public class HistorySyncService {
         } while (next != null && ++pages < MAX_PAGES);
         succeed(account, Kind.DIVIDENDS);
         return added;
+    }
+
+    private int syncTransactions(BrokerAccount account) {
+        boolean backfilled = backfilled(account, Kind.TRANSACTIONS);
+        String fallbackCurrency = snapshots.findById(account).map(BrokerAccountSnapshot::getCurrency).orElse(null);
+        int added = 0;
+        String next = null;
+        int pages = 0;
+        do {
+            Page<Transaction> page = client.transactions(account, next);
+            List<BrokerTransaction> moved = new ArrayList<>();
+            for (Transaction t : items(page)) {
+                BrokerTransaction tx = toTransaction(account, t, fallbackCurrency);
+                if (tx != null) {
+                    moved.add(tx);
+                }
+            }
+            Set<String> existing = moved.isEmpty() ? Set.of()
+                    : transactions.findExistingReferences(account, moved.stream().map(BrokerTransaction::getReference).toList());
+            List<BrokerTransaction> fresh = moved.stream().filter(t -> !existing.contains(t.getReference())).toList();
+            transactions.saveAll(fresh);
+            added += fresh.size();
+            if (backfilled && !items(page).isEmpty() && fresh.isEmpty()) {
+                break;
+            }
+            next = page == null ? null : page.nextPagePath();
+        } while (next != null && ++pages < MAX_PAGES);
+        succeed(account, Kind.TRANSACTIONS);
+        return added;
+    }
+
+    private static BrokerTransaction toTransaction(BrokerAccount account, Transaction t, String fallbackCurrency) {
+        if (t.type() == null || t.amount() == null || t.dateTime() == null) {
+            return null;
+        }
+        String currency = t.currency() != null ? t.currency() : fallbackCurrency;
+        if (currency == null) {
+            // Skipping it would mark the backfill done without it: fail, and retry once holdings have synced.
+            throw new IllegalStateException("account currency not known yet (holdings not synced)");
+        }
+        String reference = t.reference() != null && !t.reference().isBlank() ? t.reference()
+                : t.type() + "@" + t.dateTime() + "=" + t.amount().stripTrailingZeros().toPlainString();
+        return new BrokerTransaction(account, reference, t.type(), t.amount(), currency, t.dateTime());
     }
 
     /** Only executed orders are kept; cancelled and rejected ones have no fill. */
@@ -274,7 +328,11 @@ public class HistorySyncService {
 
     public KindStatus status(BrokerAccount account, Kind kind) {
         var cursor = cursors.findByProviderAndCompanyId(kind.cursorName(account), null);
-        long count = kind == Kind.ORDERS ? orders.countByAccount(account) : dividends.countByAccount(account);
+        long count = switch (kind) {
+            case ORDERS -> orders.countByAccount(account);
+            case DIVIDENDS -> dividends.countByAccount(account);
+            case TRANSACTIONS -> transactions.countByAccount(account);
+        };
         return new KindStatus(cursor.map(ProviderCursor::getLastSuccessAt).orElse(null),
                 cursor.map(ProviderCursor::getLastError).orElse(null), count);
     }

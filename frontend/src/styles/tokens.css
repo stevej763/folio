@@ -74,6 +74,10 @@
   --off-bg: #eceef1;
   --ticker-bg: #fffaf0;
 
+  /* Chart series (validated for colour-blind separation and contrast against --surface). */
+  --chart-value: #0b55a8;
+  --chart-projection: #9a5800;
+
   /* The header and market strip are dark in both themes. */
   --header-bg: #11151a;
   --header-text: #e8ecf0;
@@ -118,6 +122,8 @@
   --off: #8f9aa8;
   --off-bg: #1a1f26;
   --ticker-bg: #0c0f13;
+  --chart-value: #3b98e0;
+  --chart-projection: #d0841a;
   --header-bg: #10141a;
   --header-border: #232a33;
   --strip-bg: #0c0f13;
@@ -157,6 +163,8 @@
     --off: #8f9aa8;
     --off-bg: #1a1f26;
     --ticker-bg: #0c0f13;
+    --chart-value: #3b98e0;
+    --chart-projection: #d0841a;
     --header-bg: #10141a;
     --header-border: #232a33;
     --strip-bg: #0c0f13;

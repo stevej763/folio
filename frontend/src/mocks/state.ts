@@ -29,6 +29,7 @@ import {
   GBP_USD,
   searchCatalogue,
 } from './fixtures.ts'
+import { buildContributions, buildHistory, buildMovements, buildSnapshotStatus } from './history.ts'
 import { iso, londonAt, minutesAgo } from './time.ts'
 
 /** How the signed-in state starts: chosen with ?auth=… (see the README). */
@@ -211,6 +212,18 @@ export class MockApi {
       return json({ status: 'started' }, 202)
     }
 
+    if (route === 'GET /api/portfolio/history') {
+      const from = params.get('from')
+      return json(empty ? [] : buildHistory(this.now).filter((p) => !from || p.date >= from))
+    }
+    if (route === 'GET /api/portfolio/contributions') {
+      return json(empty ? { netContributed: 0, averageMonthly: null, firstDeposit: null, movements: [] } : buildContributions(this.now))
+    }
+    if (route === 'GET /api/portfolio/history/status') return json(buildSnapshotStatus(this.now, empty))
+    if (route === 'POST /api/portfolio/history/snapshot') {
+      return json({ asOf: new Date().toISOString().slice(0, 10), at: new Date().toISOString(), saved: ['ISA'], skipped: [] })
+    }
+
     if (route === 'GET /api/admin/ingest/status') return json({ providers: this.providers, cursors: this.cursors })
     if (route === 'POST /api/admin/ingest/run') return this.runProvider(params.get('provider') ?? '')
     if (route === 'GET /api/admin/storage') return json(this.storage())
@@ -286,6 +299,7 @@ export class MockApi {
             lastError: null,
             count: empty ? 0 : this.brokerDividends().length,
           },
+          transactions: { lastSyncedAt: this.brokerSyncedAt, lastError: null, count: empty ? 0 : buildMovements(this.now).length },
           figures: {
             currency: 'GBP',
             totalValue: empty ? 0 : 31_842.17,

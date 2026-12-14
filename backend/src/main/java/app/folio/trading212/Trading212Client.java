@@ -21,6 +21,7 @@ import app.folio.trading212.Trading212Models.Dividend;
 import app.folio.trading212.Trading212Models.HistoricalOrder;
 import app.folio.trading212.Trading212Models.Page;
 import app.folio.trading212.Trading212Models.Position;
+import app.folio.trading212.Trading212Models.Transaction;
 
 /**
  * Read-only client for the Trading 212 public API. Each account has its own key and secret, sent as
@@ -48,7 +49,8 @@ public class Trading212Client {
                     new RateLimiter(1, Duration.ofSeconds(1)),
                     new RateLimiter(1, Duration.ofSeconds(5)),
                     new RateLimiter(20, Duration.ofMinutes(1)),
-                    new RateLimiter(20, Duration.ofMinutes(1))));
+                    new RateLimiter(20, Duration.ofMinutes(1)),
+                    new RateLimiter(6, Duration.ofMinutes(1))));
         }
     }
 
@@ -94,16 +96,28 @@ public class Trading212Client {
                 new ParameterizedTypeReference<Page<Dividend>>() { });
     }
 
+    /** One page of deposits, withdrawals and other cash movements, newest first; paging as for {@link #orders}. */
+    public Page<Transaction> transactions(BrokerAccount account, String nextPagePath) {
+        Api api = api(account);
+        api.transactions().acquire();
+        return page(api, "/history/transactions?limit=" + PAGE_SIZE, nextPagePath,
+                new ParameterizedTypeReference<Page<Transaction>>() { });
+    }
+
     private <T> Page<T> page(Api api, String first, String nextPagePath, ParameterizedTypeReference<Page<T>> type) {
         String path = nextPagePath == null ? first : relative(nextPagePath);
         Page<T> page = api.http().get().uri(URI.create(baseUrl + path)).retrieve().body(type);
         return page == null ? new Page<>(List.of(), null) : page;
     }
 
-    /** T212 returns next-page paths from the host root ("/api/v0/equity/..."); the client's base URL already has /api/v0. */
+    /**
+     * T212 returns next-page paths from the host root ("/api/v0/equity/...", "/api/v0/history/..."); the
+     * client's base URL already has /api/v0.
+     */
     static String relative(String nextPagePath) {
-        int at = nextPagePath.indexOf("/equity/");
-        return at >= 0 ? nextPagePath.substring(at) : nextPagePath;
+        String prefix = "/api/v0/";
+        int at = nextPagePath.indexOf(prefix);
+        return at >= 0 ? nextPagePath.substring(at + prefix.length() - 1) : nextPagePath;
     }
 
     private Api api(BrokerAccount account) {
@@ -120,6 +134,6 @@ public class Trading212Client {
     }
 
     private record Api(RestClient http, RateLimiter positions, RateLimiter summary, RateLimiter orders,
-                       RateLimiter dividends) {
+                       RateLimiter dividends, RateLimiter transactions) {
     }
 }

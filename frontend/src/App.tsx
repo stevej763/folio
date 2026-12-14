@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link, NavLink, Route, Routes } from 'react-router'
 import { AuthGate } from './components/AuthGate'
 import { MarketStrip } from './components/MarketStrip'
@@ -11,6 +12,9 @@ import { DividendsPage } from './pages/DividendsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { StatusPage } from './pages/StatusPage'
 import { WatchlistPage } from './pages/WatchlistPage'
+
+// Charts (Recharts) load only when this page is opened.
+const PerformancePage = lazy(() => import('./pages/PerformancePage').then((m) => ({ default: m.PerformancePage })))
 
 export default function App() {
   return (
@@ -26,6 +30,7 @@ export default function App() {
                 Dashboard
               </NavLink>
               <NavLink to="/watchlist">Watchlist</NavLink>
+              <NavLink to="/performance">Performance</NavLink>
               <NavLink to="/dividends">Dividends</NavLink>
               <NavLink to="/status" className="nav-utility">
                 Status
@@ -44,6 +49,14 @@ export default function App() {
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />
+            <Route
+              path="/performance"
+              element={
+                <Suspense fallback={<p className="state state-loading">Loading…</p>}>
+                  <PerformancePage />
+                </Suspense>
+              }
+            />
             <Route path="/dividends" element={<DividendsPage />} />
             <Route path="/company/:symbol" element={<CompanyPage />} />
             <Route path="/account" element={<AccountPage />} />

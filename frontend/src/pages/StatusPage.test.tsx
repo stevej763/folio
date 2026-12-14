@@ -39,6 +39,7 @@ const trading212: Trading212Status = {
       },
       orders: { lastSyncedAt: now, lastError: 'API key lacks a permission (403): history:orders', count: 0 },
       dividends: { lastSyncedAt: now, lastError: null, count: 12 },
+      transactions: { lastSyncedAt: now, lastError: null, count: 5 },
     },
   ],
   unmapped: [{ ticker: 'SAPd_EQ', name: 'SAP', isin: 'DE0007164600' }],
@@ -54,7 +55,9 @@ function stubServer() {
         ? storage
         : url === '/api/trading212/status'
           ? trading212
-          : blocked
+          : url === '/api/portfolio/history/status'
+            ? { latest: '2026-12-13', days: 3, lastRun: null }
+            : blocked
     return new Response(JSON.stringify(body), { status: 200 })
   })
   vi.stubGlobal('fetch', fetchMock)
