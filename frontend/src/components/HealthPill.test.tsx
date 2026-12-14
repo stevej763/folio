@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { IngestStatus, Trading212Status } from '../api/types'
+import type { EmailSettings, IngestStatus, Trading212Status } from '../api/types'
 import { HealthPill } from './HealthPill'
 
 const broker: Trading212Status = { configured: false, running: false, accounts: [], unmapped: [] }
@@ -11,11 +11,17 @@ const run = (failures: number) => ({
   targets: 1, fetched: 1, created: 0, duplicates: 0, irrelevant: 0, blocked: 0, failures,
 })
 
-function serve(ingest: IngestStatus | null) {
+const email: EmailSettings = {
+  enabled: true, recipient: 'me@example.com', sendTime: '07:30', mailConfigured: true, from: 'folio@example.com',
+  lastSentOn: '2026-12-11', lastAttemptAt: '2026-12-14T07:30:00Z', lastError: null,
+}
+
+function serve(ingest: IngestStatus | null, emailSettings: EmailSettings = email) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       if (url.includes('trading212')) return new Response(JSON.stringify(broker))
+      if (url.includes('/settings/email')) return new Response(JSON.stringify(emailSettings))
       return ingest ? new Response(JSON.stringify(ingest)) : new Response(null, { status: 500 })
     }),
   )
@@ -52,9 +58,19 @@ describe('HealthPill', () => {
       cursors: [],
     })
     renderPill()
-    const link = await screen.findByRole('link', { name: 'Status: 2 sources need attention' })
+    const link = await screen.findByRole('link', { name: 'Status: 2 need attention' })
     expect(link).toHaveAttribute('data-level', 'error')
-    expect(link).toHaveTextContent('2 sources need attention')
+    expect(link).toHaveTextContent('2 need attention')
+  })
+
+  it('counts a failed daily email', async () => {
+    serve(
+      { providers: [{ name: 'a', kind: 'FILINGS', enabled: true, pausedUntil: null, lastRun: run(0) }], cursors: [] },
+      { ...email, lastError: '535 Authentication failed' },
+    )
+    renderPill()
+    const link = await screen.findByRole('link', { name: 'Status: 1 needs attention' })
+    expect(link).toHaveAttribute('data-level', 'error')
   })
 
   it('is red when the status itself cannot be loaded', async () => {

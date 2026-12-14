@@ -1,4 +1,4 @@
-import type { IngestStatus, ProviderInfo, Trading212Status } from '../api/types'
+import type { EmailSettings, IngestStatus, ProviderInfo, Trading212Status } from '../api/types'
 import { formatLondonTime } from './format'
 
 export type ProviderStateKey = 'off' | 'paused' | 'errors' | 'ok' | 'waiting'
@@ -12,6 +12,15 @@ export function providerState(p: ProviderInfo): { key: ProviderStateKey; label: 
   return { key: 'waiting', label: 'Waiting for first run' }
 }
 
+/** The daily email's state for the Status page: failing only while it's switched on and the last send failed. */
+export function emailState(e: EmailSettings): { key: ProviderStateKey; label: string } {
+  if (!e.mailConfigured) return { key: 'off', label: 'Off (not configured)' }
+  if (!e.enabled) return { key: 'off', label: 'Off' }
+  if (e.lastError) return { key: 'errors', label: 'Failing' }
+  if (e.lastSentOn) return { key: 'ok', label: 'OK' }
+  return { key: 'waiting', label: 'Waiting for first send' }
+}
+
 export type HealthLevel = 'ok' | 'warning' | 'error' | 'unknown'
 
 export interface HealthSummary {
@@ -21,11 +30,12 @@ export interface HealthSummary {
 }
 
 /**
- * Whether any source needs attention: an enabled provider whose last run failed, or a broker account
- * whose last sync failed, is an error; a paused (rate-limited) provider is a warning. Each source is
- * counted once, in the same state the Status page shows for it. Unknown until both are loaded.
+ * Whether anything needs attention: an enabled provider whose last run failed, a broker account whose
+ * last sync failed, or a daily email whose last send failed, is an error; a paused (rate-limited) provider
+ * is a warning. Each is counted once, in the same state the Status page shows for it. Unknown until the
+ * sources are loaded; the email counts once it is.
  */
-export function summariseHealth(ingest?: IngestStatus, broker?: Trading212Status): HealthSummary {
+export function summariseHealth(ingest?: IngestStatus, broker?: Trading212Status, email?: EmailSettings): HealthSummary {
   if (!ingest || !broker) return { level: 'unknown', count: 0 }
   let errors = 0
   let warnings = 0
@@ -37,6 +47,7 @@ export function summariseHealth(ingest?: IngestStatus, broker?: Trading212Status
   for (const a of broker.accounts ?? []) {
     if (a.lastError) errors++
   }
+  if (email && emailState(email).key === 'errors') errors++
   const level = errors > 0 ? 'error' : warnings > 0 ? 'warning' : 'ok'
   return { level, count: errors + warnings }
 }

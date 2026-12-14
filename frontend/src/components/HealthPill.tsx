@@ -1,12 +1,12 @@
 import { NavLink } from 'react-router'
 import { useSourceHealth } from '../hooks/useSourceHealth'
 
-/** The header's link to the Status page, which says when sources need attention. */
+/** The header's link to the Status page, which says when sources or the daily email need attention. */
 export function HealthPill() {
   const { level, count } = useSourceHealth()
   const label =
     count > 0
-      ? `${count} ${count === 1 ? 'source needs' : 'sources need'} attention`
+      ? `${count} ${count === 1 ? 'needs' : 'need'} attention`
       : level === 'error'
         ? 'Status unavailable'
         : 'Status'
