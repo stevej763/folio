@@ -405,6 +405,13 @@
   text-transform: uppercase;
 }
 
+/* A title bar holding more than the title: a div.panel-title with the h2 and a .panel-meta inside. */
+.panel-title > h2 {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
 .panel-title .panel-meta {
   margin-left: auto;
   color: var(--text-muted);

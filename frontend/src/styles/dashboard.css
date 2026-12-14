@@ -317,6 +317,32 @@
   margin-top: 0;
 }
 
+/* Compact, in the Holdings title bar: the button overhangs the bar's padding so the bar keeps its height. */
+.sync-bar-title {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+.sync-bar-title .sync-now {
+  min-height: 0;
+  height: 22px;
+  margin: calc(-1 * var(--space-1)) 0;
+  padding: 0 var(--space-2);
+  border-color: var(--border-strong);
+  font-size: var(--fs-xs);
+}
+
+/* Sync failures under the summary figures. */
+.sync-errors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
+}
+
 /* ---------------------------------------------------------------- Holdings */
 /* Slightly tighter than other tables, so all eight columns fit the panel at 1440 px. */
 .holdings th,
@@ -649,6 +675,12 @@
   .panel-title {
     margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-2);
     padding: 6px var(--space-2);
+  }
+
+  /* The sync status in the Holdings title bar wraps under the title rather than overflowing. */
+  .panel-holdings .panel-title,
+  .sync-bar-title {
+    flex-wrap: wrap;
   }
 
   /* Holdings: one card per row, symbol first, then labelled figures in three columns. */
