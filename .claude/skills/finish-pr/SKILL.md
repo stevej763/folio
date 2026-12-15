@@ -1,6 +1,6 @@
 ---
 name: finish-pr
-description: Finish the current branch as a pull request against main. Runs only the checks that cover the changed files (scripts/check.sh), checks screenshots when pages or emails changed, pushes, and opens the PR with gh pr create from the template. Stops and reports if a check fails, and never merges. Use when the work on a branch is done and committed. "/finish-pr dry-run" does everything except commit, push and open the PR, and prints the description it would use.
+description: Finish the current branch as a pull request against main. Runs only the checks that cover the changed files (scripts/check.sh), checks screenshots when pages or emails changed, then summarises the work and asks before pushing and opening the PR with gh pr create from the template. Stops and reports if a check fails, and never merges. Use as soon as the work on a branch is done and committed; it asks before anything leaves the machine. "/finish-pr dry-run" does everything except commit, push and open the PR, and prints the description it would use.
 ---
 
 # Finish the branch as a PR
@@ -17,8 +17,9 @@ asks for.
 
 - On `main`, or in the main checkout (not under `.claude/worktrees/`): stop. Work belongs in a
   worktree (CLAUDE.md).
-- `gh pr view --json url,state` shows an open PR for this branch: stop and give its URL. Push
-  follow-up commits to that PR instead of opening another one.
+- `gh pr view --json url,state` shows an open PR for this branch: stop and give its URL. Don't
+  open another one: summarise the new commits, ask whether to push them to that PR, and push only
+  on a yes.
 - `git status --short` lists changes: stop and list them. Committing is part of the work, in
   stages, not part of finishing. In a dry run, note them and carry on.
 - `git fetch origin main` so the comparison is with the current `main`.
@@ -80,12 +81,25 @@ the commits (`git log --reverse origin/main..HEAD`), the diff and this session:
 
 The title is a short sentence-case summary in the commit style, no prefix.
 
-## 5. Push and open
+## 5. Summarise and ask
 
 In a dry run, stop here: print the title, the base (`main`) and the description, and say which
 steps were run and which were skipped.
 
-Otherwise:
+Otherwise, don't push yet. Tell the user, briefly:
+
+- what was done: the What and Why, and the commits on the branch
+- how it was checked: the check.sh results, and anything skipped
+- anything to look at first: changed screenshots, migrations, new env vars, follow-ups
+- the PR title and base (`main`)
+
+Then ask whether to push the branch and create the PR, and end your turn there. Being asked to run
+`/finish-pr`, or to do the work in the first place, is not a yes.
+
+## 6. Push and open
+
+Only once the user has said yes to step 5. If they want changes instead, make and commit them, then
+go back to step 2. A yes covers this push and PR, not later ones.
 
 ```sh
 git push -u origin HEAD

@@ -33,8 +33,9 @@ Anything an AI wrote must be flagged wherever a user sees it. In the frontend, r
   them in the background"), plus a body when the *why* isn't obvious.
 - Stage specific files, not `git add -A`. Never commit `.env`, secrets, build output,
   `test-results/` or `playwright-report/`.
-- Finish with `/finish-pr`: it runs the `scripts/check.sh` steps that cover what changed, pushes, and
-  opens the PR against `main` from `.github/pull_request_template.md`.
+- When the work is committed, finish with `/finish-pr`: it runs the `scripts/check.sh` steps that cover
+  what changed, summarises the work and asks me before pushing and opening the PR against `main` from
+  `.github/pull_request_template.md`. Don't push or open a PR without that yes.
 - Screenshots are only for UI or CSS changes, and only of the pages touched:
   `npm run screenshots -- --changed`. Email screenshots (`npm run screenshots:emails`) only when an
   email's rendering changes. They're gitignored; commit an image to `docs/pr-images/<topic>/` only when
