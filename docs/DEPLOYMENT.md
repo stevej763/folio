@@ -204,7 +204,7 @@ the last error. Summaries can be wrong, so check the announcement before acting 
 Claude can also judge each news article against the company it matched, and group reports of the same
 story. The feed shows a story once, with the other reports folded under it, and puts its rating under each
 judged item with a sparkle icon ("AI generated" on hover): mainly about the company, affects it, only a passing mention, or
-not about it. The last two are dimmed, and news still in the queue has a small sparkle-and-clock icon ("Waiting for AI rating" on hover). Nothing is hidden. To
+not about it. The last two are hidden unless you tick "Show off-topic news" under Filters (and dimmed when shown; "Kept only" always shows them), and news still in the queue has a small sparkle-and-clock icon ("Waiting for AI rating" on hover). To
 switch it on, set `ANTHROPIC_API_KEY` and `CLAUDE_TRIAGE_ENABLED=true` in `.env`, then
 `docker compose up -d`. It doesn't need filing summaries to be on.
 
@@ -212,7 +212,7 @@ Every 10 minutes, new articles from the last 2 days go to Anthropic in batches: 
 publishers and the first 200 characters of each extract (all public). Near-identical headlines are
 grouped without being sent. It stops at 600,000 tokens a day (at most about $2.50 a month) and pauses
 until the next day if the account runs out of credit. The Status page's *News triage* block shows the
-queue, today's use and the last error. It can be wrong, so nothing is removed on its say-so.
+queue, today's use and the last error. It can be wrong, so nothing is deleted on its say-so.
 
 ### Emails
 

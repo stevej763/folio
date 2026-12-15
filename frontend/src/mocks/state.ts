@@ -674,6 +674,7 @@ export class MockApi {
     const include = params.get('include') ?? 'ALL'
     const includeNoisy = params.get('includeNoisy') === 'true'
     const keptOnly = params.get('keptOnly') === 'true'
+    const includeOffTopic = params.get('includeOffTopic') === 'true'
     const minRelevance = Number(params.get('minRelevance') ?? 0.6)
     const q = params.get('q')?.trim().toLowerCase()
     const limit = Math.min(Math.max(Number(params.get('limit') ?? 30), 1), 100)
@@ -694,7 +695,9 @@ export class MockApi {
         if (symbol && c.symbol !== symbol) return false
         if (status && watched.status !== status) return false
         if (market && watched.company.market !== market) return false
-        return item.kind === 'FILING' || keptOnly || (c.relevance ?? 0) >= minRelevance
+        if (item.kind === 'FILING' || keptOnly) return true
+        if ((c.relevance ?? 0) < minRelevance) return false
+        return includeOffTopic || (c.aiRelevance !== 'MENTION' && c.aiRelevance !== 'UNRELATED')
       })
     }
     const all = this.feed.filter(matches)

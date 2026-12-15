@@ -100,8 +100,8 @@ so there is no flash of the wrong theme, including on the sign-in screen.
 - **Badges:** `.source-badge` / `.ticker-source` (filing source), `.status-badge.owned` / `.watching`,
   `.state-pill[data-state]` (ok, errors, paused, off, waiting) with dot, colour and text.
 - **Feed:** one row of controls: Market, Companies and Type selects (each as wide as its chosen option), a
-  Filters button, then search taking the rest. Filters opens a popover with Show routine filings, Weaker matches
-  and Kept only; when any is on, the button takes the accent outline and a count. Items are grouped by London
+  Filters button, then search taking the rest. Filters opens a popover with Show routine filings, Show off-topic news,
+  Weaker matches and Kept only; when any is on, the button takes the accent outline and a count. Items are grouped by London
   day under a `.feed-day` heading row ("Today · Mon 14 Dec", "Yesterday · Sun 13 Dec", then "Fri 12 Dec"), so
   each item shows only its time (`HH:mm`, the full date and time in its `title`). The heading rows are not
   `.feed-item`s.

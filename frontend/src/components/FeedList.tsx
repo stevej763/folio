@@ -21,6 +21,7 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
   const [status, setStatus] = useState<FeedFilters['status']>()
   const [market, setMarket] = useState<FeedFilters['market']>()
   const [weakMatches, setWeakMatches] = useState(false)
+  const [offTopic, setOffTopic] = useState(false)
   const [keptOnly, setKeptOnly] = useState(false)
   const [include, setInclude] = useState<NonNullable<FeedFilters['include']>>('ALL')
   const [includeNoisy, setIncludeNoisy] = useState(false)
@@ -34,6 +35,7 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
     include,
     includeNoisy,
     minRelevance: weakMatches ? 0.3 : undefined,
+    includeOffTopic: offTopic || undefined,
     keptOnly: keptOnly || undefined,
     q: q || undefined,
   }
@@ -75,6 +77,12 @@ export function FeedList({ base = {}, showStatusFilter = true }: Props) {
       label: 'Show routine filings',
       checked: includeNoisy,
       onChange: setIncludeNoisy,
+    },
+    {
+      label: 'Show off-topic news',
+      title: 'News the AI rates as only a passing mention of the company, or not about it',
+      checked: offTopic,
+      onChange: setOffTopic,
     },
     {
       label: 'Weaker matches',
@@ -396,7 +404,7 @@ interface PhoneFiltersProps {
 
 /**
  * Phones: one row of 36 px controls and a Filters button with a count, opening a panel under the row
- * with the rest (Type on the dashboard, the three options, search).
+ * with the rest (Type on the dashboard, the options, search).
  */
 function PhoneFeedFilters({ selects, typeSelect, typeOn, options, search, searchOn, searchButton }: PhoneFiltersProps) {
   const panel = useDisclosure()

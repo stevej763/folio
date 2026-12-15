@@ -169,7 +169,7 @@ describe('FeedList toolbar', () => {
       within(popover)
         .getAllByRole('checkbox')
         .map((c) => c.closest('label')!.textContent!.trim()),
-    ).toEqual(['Show routine filings', 'Weaker matches', 'Kept only'])
+    ).toEqual(['Show routine filings', 'Show off-topic news', 'Weaker matches', 'Kept only'])
     expect(within(popover).getByLabelText('Kept only').closest('label')).toHaveAttribute(
       'title',
       expect.stringMatching(/never removed/),
@@ -189,6 +189,21 @@ describe('FeedList toolbar', () => {
     await vi.waitFor(() => {
       const urls = fetchMock.mock.calls.map(([url]) => url)
       expect(urls.some((u) => u.includes('keptOnly=true') && u.includes('includeNoisy=true'))).toBe(true)
+    })
+  })
+
+  it('leaves off-topic news out until asked for it', async () => {
+    const fetchMock = serveFeed([])
+    renderFeed()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(fetchMock.mock.calls.some(([url]) => url.includes('includeOffTopic'))).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(screen.getByLabelText('Show off-topic news')).not.toBeChecked()
+    fireEvent.click(screen.getByLabelText('Show off-topic news'))
+
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some(([url]) => url.includes('includeOffTopic=true'))).toBe(true)
     })
   })
 

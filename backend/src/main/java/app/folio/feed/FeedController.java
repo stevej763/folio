@@ -32,6 +32,8 @@ public class FeedController {
      * hidden unless {@code includeNoisy}. Text search ({@code q}) covers news only. The default
      * {@code minRelevance} keeps articles that name the company; 0.5 adds items a provider merely
      * tagged with it, 0.3 adds summary-only mentions.
+     * News the AI rates as only a passing mention of, or not about, every company it would show on is hidden
+     * unless {@code includeOffTopic} or {@code keptOnly}.
      */
     @GetMapping
     public FeedService.Page feed(@RequestParam(required = false) WatchlistStatus status,
@@ -40,12 +42,14 @@ public class FeedController {
                                  @RequestParam(defaultValue = "ALL") Include include,
                                  @RequestParam(defaultValue = "false") boolean includeNoisy,
                                  @RequestParam(defaultValue = "false") boolean keptOnly,
+                                 @RequestParam(defaultValue = "false") boolean includeOffTopic,
                                  @RequestParam(defaultValue = "0.6") float minRelevance,
                                  @RequestParam(required = false) String q,
                                  @RequestParam(required = false) String cursor,
                                  @RequestParam(defaultValue = "30") int limit) {
         return feed.feed(new FeedQuery(status, market, symbol == null ? null : Symbols.parse(symbol).symbol(), include,
-                includeNoisy, keptOnly, minRelevance, q, Cursor.decode(cursor), Math.clamp(limit, 1, MAX_LIMIT)));
+                includeNoisy, keptOnly, includeOffTopic, minRelevance,
+                q, Cursor.decode(cursor), Math.clamp(limit, 1, MAX_LIMIT)));
     }
 
     @GetMapping("/stream")
