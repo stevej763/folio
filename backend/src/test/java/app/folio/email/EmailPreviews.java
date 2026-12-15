@@ -81,7 +81,8 @@ public final class EmailPreviews {
         Files.createDirectories(out);
         List<Sample> samples = samples();
         for (Sample s : samples) {
-            Files.writeString(out.resolve(s.name() + ".html"), s.email().html(), StandardCharsets.UTF_8);
+            Files.writeString(out.resolve(s.name() + ".html"), EmailLogo.embed(s.email().html()),
+                    StandardCharsets.UTF_8);
             Files.writeString(out.resolve(s.name() + ".txt"), "Subject: " + s.email().subject() + "\n\n"
                     + s.email().text(), StandardCharsets.UTF_8);
         }
