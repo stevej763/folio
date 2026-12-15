@@ -8,7 +8,7 @@ import { NO_HOVER, PHONE, useMediaQuery } from '../hooks/useMediaQuery'
 import { formatLondonClock, formatLondonDay, formatLondonTime, londonDayKey } from '../lib/format'
 import { httpsUrl } from '../lib/links'
 import { AiText } from './AiText'
-import { MoreIcon, SearchIcon } from './icons'
+import { AiPendingIcon, MoreIcon, SearchIcon } from './icons'
 
 interface Props {
   /** Fixed filters, e.g. one company on its page. */
@@ -197,6 +197,11 @@ function FeedRow({ item }: { item: FeedItem }) {
             item.source
           )}
         </span>
+        {item.aiPending && (
+          <span className="ai-pending" role="img" aria-label="Waiting for AI rating" title="Waiting for AI rating">
+            <AiPendingIcon />
+          </span>
+        )}
         {touch && item.kept && <span className="kept-tag">Kept</span>}
       </div>
       <a href={httpsUrl(item.url)} target="_blank" rel="noopener noreferrer" className="feed-title">
@@ -205,7 +210,6 @@ function FeedRow({ item }: { item: FeedItem }) {
       {item.summary && <p className="feed-summary">{truncate(item.summary, 280)}</p>}
       {item.aiSummary && <AiText>{item.aiSummary}</AiText>}
       {rating && <AiText>{rating}</AiText>}
-      {item.aiPending && <p className="ai-pending">Waiting for AI rating</p>}
       {item.also.length > 0 && (
         <div className="feed-also">
           <button type="button" aria-expanded={showAlso} onClick={() => setShowAlso(!showAlso)}>

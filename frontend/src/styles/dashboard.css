@@ -712,9 +712,10 @@
 
 /* Not AI-written, so it has no badge. */
 .ai-pending {
+  display: inline-flex;
+  align-self: center;
   color: var(--text-muted);
-  font-size: var(--fs-xs);
-  font-style: italic;
+  cursor: help;
 }
 
 /* Never clamped: the whole point is to be read in place of the announcement. */

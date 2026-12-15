@@ -331,7 +331,10 @@ describe('FeedList AI triage', () => {
     renderFeed()
 
     const row = (await screen.findByText('Fresh news')).closest('.feed-item') as HTMLElement
-    expect(row).toHaveTextContent('Waiting for AI rating')
+    expect(within(row).getByRole('img', { name: 'Waiting for AI rating' })).toHaveAttribute(
+      'title',
+      'Waiting for AI rating',
+    )
     expect(row).not.toHaveTextContent('AI generated')
   })
 })
