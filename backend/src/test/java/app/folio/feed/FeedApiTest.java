@@ -109,6 +109,28 @@ class FeedApiTest extends IntegrationTest {
     }
 
     @Test
+    void hidesNewsTheAiRatesOffTopicUnlessAskedFor() throws Exception {
+        article(4, "Vodafone harvest festival", t0.minusSeconds(10), vod, 0.9f);
+        article(5, "Markets close higher", t0.minusSeconds(20), vod, 0.9f);
+        jdbc.update("update article_company set ai_relevance = 'UNRELATED' where article_id = 4");
+        jdbc.update("update article_company set ai_relevance = 'MENTION' where article_id in (5, 1)");
+        // News 1 is only a mention of Vodafone, but it affects Apple.
+        jdbc.update("insert into article_company (article_id, company_id, match_type, relevance, ai_relevance)"
+                + " select 1, ?, match_type, relevance, 'AFFECTS' from article_company where article_id = 1", aapl);
+
+        JsonNode page = feed("include=NEWS");
+        assertThat(keys(page)).containsExactly("news-1", "news-2");
+        assertThat(page.get("items").get(0).get("companies").size()).isEqualTo(2);
+        // Judged on the companies being shown: on Vodafone's page, news 1 is off topic.
+        assertThat(keys(feed("include=NEWS&symbol=VOD.L"))).isEmpty();
+        assertThat(keys(feed("include=NEWS&includeOffTopic=true")))
+                .containsExactly("news-1", "news-4", "news-5", "news-2");
+
+        jdbc.update("update article set kept = true where id = 4");
+        assertThat(keys(feed("keptOnly=true"))).containsExactly("news-4");
+    }
+
+    @Test
     void showsAStoryOnceUnderItsEarliestReport() throws Exception {
         article(4, "Vodafone tower deal done", t0.minusSeconds(10), vod, 0.9f);
         article(5, "Vodafone sells its towers", t0.minusSeconds(20), vod, 0.9f);

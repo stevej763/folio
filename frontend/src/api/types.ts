@@ -161,6 +161,7 @@ export interface FeedFilters {
   includeNoisy?: boolean
   q?: string
   keptOnly?: boolean
+  includeOffTopic?: boolean
   limit?: number
 }
 

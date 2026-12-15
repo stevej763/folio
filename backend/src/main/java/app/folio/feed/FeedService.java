@@ -68,7 +68,7 @@ public class FeedService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return news(new FeedQuery(null, null, null, Include.NEWS, false, false, minRelevance, null, null, ids.size()), ids);
+        return news(new FeedQuery(null, null, null, Include.NEWS, false, false, false, minRelevance, null, null, ids.size()), ids);
     }
 
     /** Specific filings (noisy ones excluded), for pushing to live clients. */
@@ -76,7 +76,7 @@ public class FeedService {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return filings(new FeedQuery(null, null, null, Include.FILINGS, false, false, 0, null, null, ids.size()), ids);
+        return filings(new FeedQuery(null, null, null, Include.FILINGS, false, false, false, 0, null, null, ids.size()), ids);
     }
 
     /**
@@ -182,14 +182,32 @@ public class FeedService {
 
     /**
      * What makes an article visible under these filters, over the tables aliased with {@code n}. Kept articles
-     * stay visible whatever their score; blocked publishers are hidden.
+     * stay visible under "kept only" whatever their score or AI rating; blocked publishers are hidden.
      */
     private static String shown(FeedQuery q, String n, MapSqlParameterSource p) {
         StringBuilder where = new StringBuilder(q.keptOnly() ? "a.kept" : "ac.relevance >= :minRelevance");
         where.append(" and not exists (select 1 from blocked_publisher b"
                 + " where b.name_key = lower(trim(a.publisher)))");
         companyFilters(q, where, p);
+        if (!q.includeOffTopic() && !q.keptOnly()) {
+            where.append(onTopic(q, p));
+        }
         return where.toString().replaceAll("\\b(a|ac|c|w)\\.", "$1" + n + ".");
+    }
+
+    /**
+     * At least one of the companies the article would show on is not rated as off topic (unrated counts). Asked
+     * of the article as a whole, so an item that stays keeps all its companies.
+     */
+    private static String onTopic(FeedQuery q, MapSqlParameterSource p) {
+        StringBuilder company = new StringBuilder("ac.relevance >= :minRelevance");
+        companyFilters(q, company, p);
+        return " and exists (select 1 from article_company acr"
+                + " join company cr on cr.id = acr.company_id"
+                + " join watchlist_item wr on wr.company_id = cr.id"
+                + " where acr.article_id = a.id and "
+                + company.toString().replaceAll("\\b(ac|c|w)\\.", "$1r.")
+                + " and coalesce(acr.ai_relevance, '') not in ('MENTION', 'UNRELATED'))";
     }
 
     private List<FeedItem> filings(FeedQuery q, Collection<Long> ids) {
