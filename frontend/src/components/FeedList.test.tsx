@@ -321,4 +321,17 @@ describe('FeedList AI triage', () => {
     expect(row).toHaveTextContent('AI generated Mainly about Tesco. Affects Unilever.')
     expect(row).not.toHaveClass('low-relevance')
   })
+
+  it('says when an item is still waiting for its rating', async () => {
+    const item = feedItem('news-45', new Date().toISOString(), { title: 'Fresh news', aiPending: true })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items: [item], nextCursor: null }))),
+    )
+    renderFeed()
+
+    const row = (await screen.findByText('Fresh news')).closest('.feed-item') as HTMLElement
+    expect(row).toHaveTextContent('Waiting for AI rating')
+    expect(row).not.toHaveTextContent('AI generated')
+  })
 })

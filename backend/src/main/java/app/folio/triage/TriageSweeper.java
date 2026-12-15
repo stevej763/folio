@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -92,6 +93,16 @@ public class TriageSweeper {
 
     Instant oldest() {
         return clock.instant().minus(Duration.ofDays(config.triage().backfillDays()));
+    }
+
+    /** Which article links are still to be judged: recent and strong enough, with attempts left. */
+    public record Waiting(Instant since, float minMatch, int maxAttempts) {
+    }
+
+    /** Empty when triage is off, so nothing is waiting. */
+    public Optional<Waiting> waiting() {
+        return active() ? Optional.of(new Waiting(oldest(), TriageStore.MIN_MATCH, TriageStore.MAX_ATTEMPTS))
+                : Optional.empty();
     }
 
     /** Works through the queue. Only one sweep runs at a time. */

@@ -205,6 +205,7 @@ function FeedRow({ item }: { item: FeedItem }) {
       {item.summary && <p className="feed-summary">{truncate(item.summary, 280)}</p>}
       {item.aiSummary && <AiText>{item.aiSummary}</AiText>}
       {rating && <AiText>{rating}</AiText>}
+      {item.aiPending && <p className="ai-pending">Waiting for AI rating</p>}
       {item.also.length > 0 && (
         <div className="feed-also">
           <button type="button" aria-expanded={showAlso} onClick={() => setShowAlso(!showAlso)}>

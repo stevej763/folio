@@ -710,6 +710,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Not AI-written, so it has no badge. */
+.ai-pending {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-style: italic;
+}
+
 /* Never clamped: the whole point is to be read in place of the announcement. */
 .ai-text {
   overflow-wrap: anywhere;

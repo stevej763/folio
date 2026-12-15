@@ -23,7 +23,9 @@ public record FeedItem(String key,
                        boolean noisy,
                        boolean kept,
                        /* Later reports of the same story, oldest first; this item is the earliest. */
-                       List<Member> also) {
+                       List<Member> also,
+                       /* True while the AI has still to judge a news item against a company shown on it. */
+                       boolean aiPending) {
 
     public enum Kind {
         NEWS,
@@ -39,6 +41,6 @@ public record FeedItem(String key,
 
     FeedItem withAlso(List<Member> others) {
         return new FeedItem(key, kind, id, title, url, source, summary, aiSummary, publishedAt, companies,
-                filingType, category, noisy, kept, others);
+                filingType, category, noisy, kept, others, aiPending);
     }
 }
