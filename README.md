@@ -2,6 +2,13 @@
 
 Personal dashboard for news on companies I own or am watching.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/design/screens/dashboard-desktop-dark.png">
+    <img alt="The Folio dashboard: holdings with prices and gains on the left, the news and filings feed on the right" src="docs/design/screens/dashboard-desktop-light.png">
+  </picture>
+</p>
+
 - `backend/`: Spring Boot 4 (Java 25), Postgres, Flyway
 - `frontend/`: Vite + React + TypeScript
 - `compose.yaml` (default): production, app only (see docs/DEPLOYMENT.md); `compose.dev.yaml`: local Postgres + app
