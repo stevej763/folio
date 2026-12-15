@@ -3,7 +3,9 @@ package app.folio.feed;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,6 +17,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import app.folio.ingest.ArticlesIngested;
 import app.folio.ingest.FilingsIngested;
+import app.folio.triage.ArticlesTriaged;
 
 /**
  * Server-sent events for the live ticker: every newly stored relevant article or non-routine filing
@@ -62,6 +65,20 @@ public class FeedStream {
         if (!emitters.isEmpty()) {
             broadcast(feed.filings(event.filingIds()));
         }
+    }
+
+    /** Tells live clients which articles now sit under an earlier report, so they drop them. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void onTriaged(ArticlesTriaged event) {
+        if (emitters.isEmpty()) {
+            return;
+        }
+        Set<String> shown = feed.articles(event.articleIds(), LIVE_MIN_RELEVANCE).stream()
+                .map(FeedItem::key).collect(Collectors.toSet());
+        List<String> grouped = event.articleIds().stream().map(id -> "news-" + id)
+                .filter(key -> !shown.contains(key)).toList();
+        emitters.forEach(e -> send(e, SseEmitter.event().name("triaged")
+                .data(grouped, MediaType.APPLICATION_JSON)));
     }
 
     /** Keeps proxies from closing idle connections. */

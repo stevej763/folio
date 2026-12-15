@@ -21,13 +21,24 @@ public record FeedItem(String key,
                        String filingType,
                        String category,
                        boolean noisy,
-                       boolean kept) {
+                       boolean kept,
+                       /* Later reports of the same story, oldest first; this item is the earliest. */
+                       List<Member> also) {
 
     public enum Kind {
         NEWS,
         FILING
     }
 
-    public record CompanyRef(String symbol, String name, Float relevance) {
+    /** {@code aiRelevance} is the AI's judgement of a news item against the company; null if not judged. */
+    public record CompanyRef(String symbol, String name, Float relevance, String aiRelevance) {
+    }
+
+    public record Member(long id, String title, String url, String source, Instant publishedAt) {
+    }
+
+    FeedItem withAlso(List<Member> others) {
+        return new FeedItem(key, kind, id, title, url, source, summary, aiSummary, publishedAt, companies,
+                filingType, category, noisy, kept, others);
     }
 }
