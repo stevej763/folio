@@ -252,3 +252,24 @@ describe('FeedList day groups', () => {
     expect(time).toHaveAttribute('title', '14 Dec, 09:30')
   })
 })
+
+describe('FeedList AI summaries', () => {
+  it('shows a labelled summary only where a filing has one', async () => {
+    const at = new Date().toISOString()
+    const summarised = feedItem('filing-1', at, {
+      kind: 'FILING',
+      title: 'Half-year results',
+      aiSummary: 'Revenue rose 2%.',
+    })
+    const plain = feedItem('filing-2', at, { kind: 'FILING', title: 'Notice of results' })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items: [summarised, plain], nextCursor: null }))),
+    )
+    renderFeed()
+
+    const row = (await screen.findByText('Half-year results')).closest('li')!
+    expect(row).toHaveTextContent('AI summary Revenue rose 2%.')
+    expect(screen.getAllByText('AI summary')).toHaveLength(1)
+  })
+})

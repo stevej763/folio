@@ -119,6 +119,8 @@ export interface FeedItem {
   url: string
   source: string | null
   summary: string | null
+  /** An AI-written summary of a filing. */
+  aiSummary: string | null
   publishedAt: string
   companies: { symbol: string; name: string; relevance: number | null }[]
   filingType: string | null
@@ -178,6 +180,28 @@ export interface ProviderCursor {
 export interface IngestStatus {
   providers: ProviderInfo[]
   cursors: ProviderCursor[]
+}
+
+export interface SummaryStatus {
+  enabled: boolean
+  /** An API key is set. */
+  configured: boolean
+  model: string
+  pending: number
+  done: number
+  skipped: number
+  failed: number
+  lastError: string | null
+  /** Set while the API account is out of credit. */
+  pausedUntil: string | null
+  today: {
+    filings: number
+    filingCap: number
+    inputTokens: number
+    outputTokens: number
+    tokenCap: number
+    estimatedCostUsd: number
+  }
 }
 
 export interface Storage {
