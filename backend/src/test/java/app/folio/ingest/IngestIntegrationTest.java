@@ -32,6 +32,7 @@ import app.folio.sec.SecClient.Submissions;
 import app.folio.watchlist.WatchlistItem;
 import app.folio.watchlist.WatchlistRepository;
 import app.folio.watchlist.WatchlistStatus;
+import io.micrometer.core.instrument.MeterRegistry;
 
 class IngestIntegrationTest extends IntegrationTest {
 
@@ -52,6 +53,9 @@ class IngestIntegrationTest extends IntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    MeterRegistry registry;
 
     private final Instant recent = Instant.now().minus(Duration.ofHours(2));
 
@@ -130,14 +134,65 @@ class IngestIntegrationTest extends IntegrationTest {
                 .singleElement().extracting(Filing::getUrl).isEqualTo("https://data.fca.org.uk/artefacts/NSM/RNS/d3.html");
     }
 
+    /** The registry is shared by every test, so these compare before and after. */
+    @Test
+    void countsArticlesAndFetchesByProvider() {
+        double created = articles("yahoo-rss", "created");
+        double duplicates = articles("yahoo-rss", "duplicate");
+        long fetches = fetches("yahoo-rss", "success");
+
+        var first = ingest.run("yahoo-rss").orElseThrow();
+        var second = ingest.run("yahoo-rss").orElseThrow();
+
+        assertThat(first.created()).isPositive();
+        assertThat(articles("yahoo-rss", "created") - created).isEqualTo(first.created() + second.created());
+        assertThat(articles("yahoo-rss", "duplicate") - duplicates)
+                .isEqualTo(first.duplicates() + second.duplicates());
+        assertThat(fetches("yahoo-rss", "success") - fetches).isEqualTo(first.targets() + second.targets());
+        assertThat(registry.get("folio.ingest.last.success").tag("provider", "yahoo-rss").gauge().value())
+                .isPositive();
+    }
+
+    @Test
+    void countsEachFeedSeparately() {
+        double bbc = feedFetches("bbc-business", "success");
+        double cityAm = feedFetches("city-am", "error");
+        when(rss.fetch(any(URI.class))).thenAnswer(inv -> {
+            if (inv.getArgument(0).toString().contains("cityam")) {
+                throw new IllegalStateException("boom");
+            }
+            return List.of();
+        });
+
+        ingest.run("uk-feeds");
+
+        assertThat(feedFetches("bbc-business", "success") - bbc).isEqualTo(1);
+        assertThat(feedFetches("city-am", "error") - cityAm).isEqualTo(1);
+    }
+
+    private double articles(String provider, String outcome) {
+        return registry.get("folio.ingest.articles").tags("provider", provider, "outcome", outcome).counter().count();
+    }
+
+    private long fetches(String provider, String outcome) {
+        return registry.get("folio.ingest.fetch").tags("provider", provider, "outcome", outcome).timer().count();
+    }
+
+    private double feedFetches(String feed, String outcome) {
+        return registry.get("folio.ingest.feed.fetches").tags("feed", feed, "outcome", outcome).counter().count();
+    }
+
     @Test
     void tooManyRequestsPausesTheProviderInsteadOfHammeringIt() {
         when(rss.fetch(any(URI.class))).thenThrow(org.springframework.web.client.HttpClientErrorException.create(
                 org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests",
                 new org.springframework.http.HttpHeaders(), "<html>Sorry...</html>".getBytes(), null));
 
+        long limited = fetches("google-news", "rate_limited");
+
         var first = ingest.run("google-news").orElseThrow();
         assertThat(first.failures()).isEqualTo(1);
+        assertThat(fetches("google-news", "rate_limited") - limited).isEqualTo(1);
         assertThat(first.targets()).as("second company skipped once paused").isEqualTo(1);
         assertThat(ingest.providers()).filteredOn(p -> p.name().equals("google-news"))
                 .singleElement().satisfies(p -> assertThat(p.pausedUntil()).isAfter(Instant.now().plus(Duration.ofMinutes(50))));
