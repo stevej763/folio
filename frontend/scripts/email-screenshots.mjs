@@ -1,30 +1,27 @@
 /**
- * Screenshots every email in docs/design/emails/, from the sample data the backend renders.
+ * Screenshots every email into docs/design/emails/ (gitignored), from the sample data the backend renders.
  *
  *   npm run screenshots:emails                 # renders the emails (./gradlew renderEmails), then shoots them
  *   options: --only=phone|desktop, --emails=daily,weekly (sample names), --no-render to shoot what's
- *            already in backend/build/emails/, --base=<ref> to compare with a branch other than origin/main
+ *            already in backend/build/emails/
  *
  * Desktop: 800 px wide (a mail client's reading pane). Phone: 375 px wide. Both 2x, so a one-character
  * change is well over compare.mjs's noise allowance; full page; light only (the emails set their own
  * colours). Files are named <sample>-<desktop|phone>.png. Like
  * `npm run screenshots`, an image is rewritten only when its pixels differ from the one on disk, images of
- * samples that no longer exist are deleted, and docs/design/emails/before-after.md (gitignored) gets a
- * before/after table of the images that differ from origin/main, to paste into the PR description.
+ * samples that no longer exist are deleted.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from '@playwright/test'
-import { beforeAfterTable, imagesChangedFrom } from './screenshots/changes.mjs'
 import { compareWithFile, percent } from './screenshots/compare.mjs'
 
 const FRONTEND = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const BACKEND = resolve(FRONTEND, '../backend')
 const RENDERED = resolve(BACKEND, 'build/emails')
 const OUT = resolve(FRONTEND, '../docs/design/emails')
-const TABLE = resolve(OUT, 'before-after.md')
 
 const SIZES = {
   desktop: { viewport: { width: 800, height: 600 }, deviceScaleFactor: 2 },
@@ -40,7 +37,6 @@ const args = Object.fromEntries(
   }),
 )
 if (args.only && !SIZES[args.only]) fail(`--only must be one of: ${Object.keys(SIZES).join(', ')}`)
-const base = args.base ?? 'origin/main'
 const sizes = args.only ? [args.only] : Object.keys(SIZES)
 
 function fail(message) {
@@ -78,7 +74,6 @@ async function main() {
     `\n${results.length} screenshots: ${count('changed', 'resized')} changed, ${count('new')} new, ` +
       `${count('unchanged')} unchanged`,
   )
-  await writeBeforeAfter()
 }
 
 /** Deletes the images of samples that are no longer rendered. */
@@ -117,23 +112,6 @@ function describe(result) {
     default:
       return 'unchanged'
   }
-}
-
-async function writeBeforeAfter() {
-  let images = []
-  try {
-    images = imagesChangedFrom(OUT, base)
-  } catch (e) {
-    console.log(`Can't compare with ${base}: ${e instanceof Error ? e.message : e}`)
-  }
-  if (!images.length) {
-    await rm(TABLE, { force: true })
-    console.log(`No images differ from ${base}, so there is no before-after.md.`)
-    return
-  }
-  await writeFile(TABLE, beforeAfterTable(OUT, images, base))
-  console.log(`Wrote docs/design/emails/before-after.md: ${images.length} image(s) that differ from ${base}.`)
-  console.log('Commit and push them, then paste the table into the PR description.')
 }
 
 await main().catch((e) => {

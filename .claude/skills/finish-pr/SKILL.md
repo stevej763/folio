@@ -1,6 +1,6 @@
 ---
 name: finish-pr
-description: Finish the current branch as a pull request against main. Runs only the checks that cover the changed files (scripts/check.sh), takes screenshots when pages or emails changed, pushes, and opens the PR with gh pr create from the template. Stops and reports if a check fails, and never merges. Use when the work on a branch is done and committed. "/finish-pr dry-run" does everything except commit, push and open the PR, and prints the description it would use.
+description: Finish the current branch as a pull request against main. Runs only the checks that cover the changed files (scripts/check.sh), checks screenshots when pages or emails changed, pushes, and opens the PR with gh pr create from the template. Stops and reports if a check fails, and never merges. Use when the work on a branch is done and committed. "/finish-pr dry-run" does everything except commit, push and open the PR, and prints the description it would use.
 ---
 
 # Finish the branch as a PR
@@ -50,14 +50,13 @@ Only when `changes.sh` said so:
   changes touch, or prints that none are affected and does nothing.
 - `emails yes`: `cd frontend && npm run screenshots:emails`.
 
-Then `git status --short docs/design/`. If images changed, show the user which ones, and commit them
-(staged by path) as "Update the screenshots of <pages>" or "Update the email screenshots". In a dry
-run, list them instead of committing. A run that printed `changed` for an image the branch didn't
-mean to change is a regression: stop and report it.
+The images in `docs/design/screens/` and `docs/design/emails/` are gitignored, so don't commit them.
+Look at the ones the change affects; if one is broken or changed in a way the branch didn't mean,
+stop and report it.
 
-The tables to paste are `docs/design/screens/before-after.md` and `docs/design/emails/before-after.md`.
-They are gitignored and may be left over from an earlier branch, so only use a table that a run
-in this step wrote, or that lists images from `git diff --name-only origin/main...HEAD -- docs/design/`.
+Only when an image helps a reviewer (a visible change worth seeing), copy just those into
+`docs/pr-images/<branch-topic>/`, commit them, and embed them by commit SHA (see
+`docs/pr-images/README.md`). In a dry run, list them instead.
 
 ## 4. Write the description
 
@@ -76,7 +75,7 @@ the commits (`git log --reverse origin/main..HEAD`), the diff and this session:
   - Migrations: new files under `backend/src/main/resources/db/migration/`, and what they do to
     existing data.
   - Env vars: new keys in `.env.example` or new `${...}` in `application.yaml`.
-  - Screenshots: paste the before-after table(s) from step 3.
+  - Screenshots: the images from step 3, if any are worth showing.
   - Follow-ups: things left out on purpose, or found along the way.
 
 The title is a short sentence-case summary in the commit style, no prefix.

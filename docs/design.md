@@ -3,7 +3,7 @@
 Folio is a personal share tracker: the shares I own and the ones I'm watching, with prices,
 holdings and gains alongside the news and RNS announcements that move them. This document records the visual
 design and the conventions new features should follow. Screenshots of every page, at 1440 px and 375 px, in
-both themes, are in [design/screens/](design/screens/). The options this was chosen from, and the name
+both themes, are generated into `design/screens/` (gitignored; see the README). The options this was chosen from, and the name
 shortlist, are in [design/options/](design/options/).
 
 ## Direction: Terminal
@@ -152,7 +152,7 @@ so there is no flash of the wrong theme, including on the sign-in screen.
 
 `npm run dev:mock` in `frontend/` runs the app with mock data and no backend. The README lists the
 scenarios (signed out, first run, empty, error, partial totals, slow, stream down).
-`npm run screenshots` regenerates the screenshots in [design/screens/](design/screens/)
+`npm run screenshots` generates the screenshots in `docs/design/screens/` (gitignored)
 (`frontend/scripts/screenshots.mjs`, which starts the mock app itself); `--changed` shoots only the pages
 a branch touches, and `docs/design/screens/index.html` shows them all in one page. See the README's
 Screenshots section.

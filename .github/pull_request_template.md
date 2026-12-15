@@ -20,5 +20,5 @@
 
 - Migrations:
 - Env vars:
-- Screenshots: <!-- paste before-after.md here -->
+- Screenshots: <!-- only if useful: images committed under docs/pr-images/ -->
 - Follow-ups:

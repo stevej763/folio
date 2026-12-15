@@ -37,6 +37,7 @@ Anything an AI wrote must be flagged wherever a user sees it. In the frontend, r
   opens the PR against `main` from `.github/pull_request_template.md`.
 - Screenshots are only for UI or CSS changes, and only of the pages touched:
   `npm run screenshots -- --changed`. Email screenshots (`npm run screenshots:emails`) only when an
-  email's rendering changes. Commit the images that changed and paste the `before-after.md` into the PR.
+  email's rendering changes. They're gitignored; commit an image to `docs/pr-images/<topic>/` only when
+  the PR is clearer for showing it.
 - Never merge a PR yourself. Push review fixes to the same branch as new commits. After the merge,
   `scripts/remove-worktree.sh <topic>`.

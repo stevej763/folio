@@ -18,8 +18,6 @@ backend/src/main/resources/static/
 # Claude Code personal settings
 .claude/settings.local.json
 
-# Screenshot report, before images and PR table (npm run screenshots)
-docs/design/screens/before-after.md
-docs/design/emails/before-after.md
-docs/design/screens/index.html
-docs/design/screens/.before/
+# Generated screenshots; images a PR needs to show go in docs/pr-images/
+docs/design/screens/
+docs/design/emails/
