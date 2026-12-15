@@ -691,6 +691,12 @@
   cursor: pointer;
 }
 
+@media (hover: none) {
+  .feed-also button {
+    min-height: 36px;
+  }
+}
+
 .feed-also ul {
   margin: 2px 0 0;
   padding: 0 0 0 var(--space-3);
