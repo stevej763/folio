@@ -152,6 +152,19 @@ class WhatHappenedServiceTest extends IntegrationTest {
         assertThat(paragraph()).isEmpty();
     }
 
+    @Test
+    void tellsClaudeThePeriodAndKeepsALineForEachCompany() {
+        article(vod, "News", "MAIN", 0.9, null, NOON);
+        reply("A quiet week.\n\nVodafone:  Reported.\n", ClaudeClient.Stop.COMPLETE);
+
+        assertThat(service.paragraph(EmailKind.WEEKLY, MONDAY, TUESDAY))
+                .contains("A quiet week.\nVodafone: Reported.");
+
+        ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
+        verify(claude).complete(system.capture(), anyString());
+        assertThat(system.getValue()).contains("the weekly email, covering 14 December 2026 to 15 December 2026");
+    }
+
     private Optional<String> paragraph() {
         return service.paragraph(EmailKind.DAILY, MONDAY, TUESDAY);
     }

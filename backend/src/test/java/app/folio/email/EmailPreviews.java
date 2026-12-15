@@ -106,14 +106,21 @@ public final class EmailPreviews {
         return html.append("</table></body></html>\n").toString();
     }
 
-    private static final String DAY_NEWS = "Rolls-Royce said full-year profit would be at the top of its guidance "
-            + "after strong demand for engine servicing. BP confirmed a delay to the start-up of a Gulf of Mexico "
-            + "project, and Unilever completed the sale of a food brand.";
-    private static final String WEEK_NEWS = "National Grid's half-year results showed higher investment and an "
-            + "unchanged dividend policy. Rolls-Royce won a long-term engine maintenance contract, and BP appointed "
-            + "a new finance director.";
-    private static final String MONTH_NEWS = "Results dominated November. Scottish Mortgage reported a fall in its "
-            + "private company valuations, BP cut its quarterly buyback and National Grid completed a disposal.";
+    private static final String DAY_NEWS = """
+            Guidance and disposals led today.
+            Rolls-Royce: Full-year profit is expected at the top of guidance after strong demand for engine servicing.
+            BP: The start-up of a Gulf of Mexico project has been delayed.
+            Unilever: The sale of a food brand has completed.""";
+    private static final String WEEK_NEWS = """
+            This week brought half-year results and a large contract.
+            National Grid: Half-year results showed higher investment and an unchanged dividend policy.
+            Rolls-Royce: A long-term engine maintenance contract has been won.
+            BP: A new finance director has been appointed.""";
+    private static final String MONTH_NEWS = """
+            Results dominated this month.
+            Scottish Mortgage: The valuations of its private companies fell.
+            BP: The quarterly buyback has been cut.
+            National Grid: A disposal has completed.""";
 
     private static Sample daily(String name, String about, DailySummary s, String whatHappened) {
         return new Sample(name, EmailKind.DAILY, about,

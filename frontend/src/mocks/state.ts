@@ -90,13 +90,16 @@ function buildEmailSettings(): EmailSettings {
   }
 }
 
-/** The AI paragraph as the real emails lay it out; nothing when it's switched off. */
-function whatHappenedRow(email: EmailSettings, text: string): string {
+/** The AI section as the real emails lay it out, from an overview and a line per company; nothing when off. */
+function whatHappenedRow(email: EmailSettings, overview: string, companies: [string, string][]): string {
   if (!email.whatHappened) return ''
+  const block = '<div style="font-size:14px;line-height:1.5;padding-top:8px">'
   return (
-    `<tr><td><div style="font-size:13px;font-weight:600;padding-top:24px;padding-bottom:4px">What happened ` +
+    `<tr><td><div style="font-size:13px;font-weight:600;padding-top:24px">What happened ` +
     `<span style="font-weight:400;color:#6b7280">AI generated</span></div>` +
-    `<div style="font-size:14px;line-height:1.5">${text}</div></td></tr>`
+    `${block}${overview}</div>` +
+    companies.map(([name, news]) => `${block}<strong>${name}</strong><br>${news}</div>`).join('') +
+    `</td></tr>`
   )
 }
 
@@ -199,11 +202,11 @@ function buildRoundupPreview(now: Date, email: EmailSettings, kind: RoundupKind)
     ) +
     (kind === 'YEARLY'
       ? ''
-      : whatHappenedRow(
-          email,
-          `Results led the ${word}: Lloyds Banking Group reported higher income and Games Workshop said trading ` +
-            'was ahead of its expectations. Rolls-Royce won a long-term engine maintenance contract.',
-        )) +
+      : whatHappenedRow(email, `Results led the ${word}.`, [
+          ['Lloyds Banking Group', 'Income was higher.'],
+          ['Games Workshop', 'Trading was ahead of its expectations.'],
+          ['Rolls-Royce', 'A long-term engine maintenance contract has been won.'],
+        ])) +
     sections +
     '</table></body></html>'
   return { subject, from: email.from, to: email.recipient, html, text: '' }
@@ -242,11 +245,11 @@ function buildEmailPreview(now: Date, email: EmailSettings): EmailPreview {
     `<tr><td><div style="font-size:32px;font-weight:600;padding-top:20px">£48,213.07</div></td></tr>` +
     `<tr><td><div style="font-size:16px;font-weight:600;color:${green}">+£402.18 (+0.84%) <span style="font-weight:400;color:${muted}">since the day before</span></div></td></tr>` +
     `<tr><td><div style="font-size:13px;color:${muted};padding-top:8px">Total gain <span style="color:${green}">+£6,213.07 (+14.79%)</span> on £42,000.00 paid in &middot; Cash £312.40</div></td></tr>` +
-    whatHappenedRow(
-      email,
-      'Rolls-Royce said full-year profit would be at the top of its guidance. Games Workshop declared a dividend, ' +
-        'and Lloyds Banking Group confirmed a change of finance director.',
-    ) +
+    whatHappenedRow(email, 'Guidance and dividends led today.', [
+      ['Rolls-Royce', 'Full-year profit is expected at the top of guidance.'],
+      ['Games Workshop', 'A dividend has been declared.'],
+      ['Lloyds Banking Group', 'A change of finance director is confirmed.'],
+    ]) +
     table(
       `Against the market <span style="font-weight:400;color:${muted}">You beat 2 of 3.</span>`,
       rows([
