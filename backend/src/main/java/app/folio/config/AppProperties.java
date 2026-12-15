@@ -5,7 +5,8 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("app")
-public record AppProperties(Providers providers, Ingest ingest, MarketData market, List<FeedDef> feeds) {
+public record AppProperties(Providers providers, Ingest ingest, MarketData market, List<FeedDef> feeds,
+                            Claude claude) {
 
     public record Providers(Finnhub finnhub, Sec sec, Yahoo yahoo, Gleif gleif, Frankfurter frankfurter, Rss rss,
                             Fca fca, CompaniesHouse companiesHouse, Marketaux marketaux, Guardian guardian,
@@ -85,6 +86,18 @@ public record AppProperties(Providers providers, Ingest ingest, MarketData marke
 
         public boolean configured() {
             return id != null && apiKey != null && !apiKey.isBlank() && apiSecret != null && !apiSecret.isBlank();
+        }
+    }
+
+    /**
+     * Claude summaries of RNS filings. Off unless {@code enabled} and an API key is set. {@code backfillDays} is
+     * how old a filing can be and still be summarised; the daily caps bound what a day can cost.
+     */
+    public record Claude(boolean enabled, String apiKey, String baseUrl, String model, int maxInputChars,
+                         int maxOutputTokens, int dailyItemCap, long dailyTokenCap, int backfillDays) {
+
+        public boolean configured() {
+            return apiKey != null && !apiKey.isBlank();
         }
     }
 

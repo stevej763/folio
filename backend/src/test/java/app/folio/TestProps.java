@@ -30,6 +30,8 @@ public final class TestProps {
                                 java.time.Duration.ofHours(1), java.time.Duration.ofHours(6))),
                 new AppProperties.Ingest(false, 7, 30, java.time.Duration.ofMinutes(15), java.util.Map.of(), java.util.Map.of()),
                 new AppProperties.MarketData(List.of()),
-                List.of());
+                List.of(),
+                new AppProperties.Claude(true, "claude-key", "https://claude.test", "claude-haiku-5-5", 12000, 300,
+                        100, 500_000, 7));
     }
 }

@@ -12,6 +12,10 @@ app:
       api-key: test-key
   ingest:
     enabled: false
+  claude:
+    # ClaudeClient is a mock (IntegrationTest) that reports no key unless a test says otherwise.
+    enabled: true
+    scheduler-enabled: false
   email:
     from: folio@example.test
     scheduler-enabled: false
