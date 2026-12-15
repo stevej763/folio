@@ -48,7 +48,8 @@ class ClaudeClientTest {
     private ClaudeClient client(String key) {
         String url = "http://127.0.0.1:" + server.getAddress().getPort();
         return new ClaudeClient(new AppProperties(null, null, null, List.of(),
-                new AppProperties.Claude(true, key, url, "claude-haiku-5-5", 12000, 300, 100, 500_000, 7)));
+                new AppProperties.Claude(true, key, url, "claude-haiku-5-5", 12000, 300, 100, 500_000, 7,
+                        new AppProperties.Triage(true, 600_000, 2))));
     }
 
     @Test
@@ -67,6 +68,23 @@ class ClaudeClientTest {
         assertThat(request.get("thinking").get("type").asString()).isEqualTo("disabled");
         assertThat(request.get("max_tokens").asInt()).isEqualTo(300);
         assertThat(request.has("temperature") || request.has("top_p") || request.has("top_k")).isFalse();
+    }
+
+    @Test
+    void asksForJsonMatchingASchema() {
+        reply = """
+                {"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-5-5",
+                 "content":[{"type":"text","text":"{}"}],"stop_reason":"end_turn","stop_sequence":null,
+                 "usage":{"input_tokens":10,"output_tokens":2}}
+                """;
+
+        client("test-key").completeJson("s", "u", 900, java.util.Map.of("type", "object"));
+
+        JsonNode request = JsonMapper.shared().readTree(sent);
+        assertThat(request.get("max_tokens").asInt()).isEqualTo(900);
+        JsonNode format = request.get("output_config").get("format");
+        assertThat(format.get("type").asString()).isEqualTo("json_schema");
+        assertThat(format.get("schema").get("type").asString()).isEqualTo("object");
     }
 
     @Test
