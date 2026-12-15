@@ -31,7 +31,8 @@ final class EmailWriter {
                 .append("font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;")
                 .append("color:").append(TEXT).append("\">")
                 .append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" ")
-                .append("style=\"max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px\">");
+                .append("style=\"max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px\">")
+                .append(EmailLogo.ROW);
     }
 
     static Span plain(String text) {

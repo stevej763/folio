@@ -159,7 +159,8 @@ public final class DailySummaryRenderer {
                 .append("font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;")
                 .append("color:#1c1917\">")
                 .append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" ")
-                .append("style=\"max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px\">");
+                .append("style=\"max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px\">")
+                .append(EmailLogo.ROW);
         row(out, "<div style=\"font-size:15px\">" + esc(greeting(s, name)) + "</div>");
         String quip = DailyQuips.pick(s.asOf(), s.dayChangePercent());
         if (quip != null) {

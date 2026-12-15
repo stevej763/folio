@@ -151,7 +151,8 @@ public class EmailService {
         } catch (NoSnapshots e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         }
-        return new Preview(email.subject(), mail.from(), settings.get().getRecipient(), email.html(), email.text());
+        return new Preview(email.subject(), mail.from(), settings.get().getRecipient(),
+                EmailLogo.embed(email.html()), email.text());
     }
 
     private LocalDate today() {
@@ -212,6 +213,8 @@ public class EmailService {
             helper.setTo(recipient);
             helper.setSubject(email.subject());
             helper.setText(email.text(), email.html());
+            // After setText: some clients show an inline part that comes first as an attachment.
+            helper.addInline(EmailLogo.CONTENT_ID, EmailLogo.IMAGE, EmailLogo.CONTENT_TYPE);
             sender.send(message);
         } catch (MessagingException | java.io.UnsupportedEncodingException e) {
             throw new IllegalStateException(e.getMessage(), e);

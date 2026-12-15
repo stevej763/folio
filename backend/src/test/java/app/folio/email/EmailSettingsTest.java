@@ -200,6 +200,10 @@ class EmailSettingsTest extends IntegrationTest {
         assertThat(sent.getValue().getAllRecipients()[0].toString()).isEqualTo("me@example.com");
         assertThat(sent.getValue().getFrom()[0].toString()).contains("folio@example.test");
         assertThat(sent.getValue().getSubject()).startsWith("Daily Portfolio Update for ");
+        // The logo travels with the message, under the content id the HTML points at.
+        var raw = new java.io.ByteArrayOutputStream();
+        sent.getValue().writeTo(raw);
+        assertThat(raw.toString()).contains("Content-ID: <folio-logo>").contains("cid:folio-logo");
         // A test send isn't the day's email.
         mvc.perform(get("/api/settings/email")).andExpect(jsonPath("$.lastSentOn").isEmpty());
     }
@@ -221,6 +225,7 @@ class EmailSettingsTest extends IntegrationTest {
                 .andExpect(jsonPath("$.from").value("folio@example.test"))
                 .andExpect(jsonPath("$.to").value("me@example.com"))
                 .andExpect(jsonPath("$.html").value(org.hamcrest.Matchers.containsString("£1,234.56")))
+                .andExpect(jsonPath("$.html").value(org.hamcrest.Matchers.containsString("data:image/png;base64,")))
                 .andExpect(jsonPath("$.text").value(org.hamcrest.Matchers.startsWith("Hi Me, ")));
         verify(mailSender, never()).send(any(MimeMessage.class));
     }
