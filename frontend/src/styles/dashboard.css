@@ -672,18 +672,26 @@
 }
 
 /* Never clamped: the whole point is to be read in place of the announcement. */
-.feed-ai-summary {
+.ai-text {
   overflow-wrap: anywhere;
   color: var(--text-muted);
   font-size: var(--fs-sm);
   line-height: 1.45;
 }
 
-.ai-label {
+.ai-badge {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text);
   font-family: var(--font-num);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-2xs);
   font-weight: 600;
-  color: var(--filing);
+  letter-spacing: 0.04em;
+  line-height: 15px;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .feed-item.noisy .feed-title {
