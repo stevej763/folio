@@ -44,11 +44,12 @@ public class EmailSettingsService {
 
     /**
      * Saves the settings; a blank recipient clears it, and no email can be switched on without one.
-     * {@code roundupsEnabled} switches round-ups on or off; kinds it leaves out keep their setting.
+     * {@code roundupsEnabled} switches round-ups on or off; kinds it leaves out keep their setting, as does
+     * {@code whatHappened} when null.
      */
     @Transactional
     public EmailSettings update(boolean enabled, String recipient, LocalTime sendTime,
-                                Map<EmailKind, Boolean> roundupsEnabled) {
+                                Map<EmailKind, Boolean> roundupsEnabled, Boolean whatHappened) {
         String address = recipient == null || recipient.isBlank() ? null : recipient.trim();
         if (address != null && (address.length() > 320 || !address.matches(ADDRESS))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That doesn't look like an email address.");
@@ -67,6 +68,9 @@ public class EmailSettingsService {
         }
         EmailSettings settings = load();
         settings.update(enabled, address, sendTime.withSecond(0).withNano(0));
+        if (whatHappened != null) {
+            settings.setWhatHappened(whatHappened);
+        }
         changes.forEach((kind, on) -> {
             if (on != null) {
                 loadRoundup(kind).setEnabled(on);

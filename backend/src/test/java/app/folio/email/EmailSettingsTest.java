@@ -42,7 +42,8 @@ class EmailSettingsTest extends IntegrationTest {
     void reset() {
         jdbc.update("""
                 update email_settings set enabled = false, recipient = null, send_time = '07:30',
-                    last_sent_on = null, last_attempt_at = null, last_error = null""");
+                    last_sent_on = null, last_attempt_at = null, last_error = null,
+                    what_happened = false""");
         jdbc.update("""
                 update email_roundup set enabled = false, last_sent_on = null, last_attempt_at = null,
                     last_error = null""");
@@ -117,6 +118,23 @@ class EmailSettingsTest extends IntegrationTest {
                         .content("""
                                 {"enabled": true, "recipient": "", "sendTime": "07:30"}"""))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theWhatHappenedParagraphStartsOffAndKeepsItsSettingWhenLeftOut() throws Exception {
+        when(claude.configured()).thenReturn(true);
+        mvc.perform(get("/api/settings/email"))
+                .andExpect(jsonPath("$.whatHappened").value(false))
+                .andExpect(jsonPath("$.aiAvailable").value(true));
+
+        mvc.perform(put("/api/settings/email").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"enabled": false, "recipient": null, "sendTime": "07:30", "whatHappened": true}"""))
+                .andExpect(jsonPath("$.whatHappened").value(true));
+        mvc.perform(put("/api/settings/email").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"enabled": false, "recipient": null, "sendTime": "07:30"}"""))
+                .andExpect(jsonPath("$.whatHappened").value(true));
     }
 
     @Test
