@@ -71,8 +71,9 @@ public class WhatHappenedService {
     }
 
     /**
-     * The paragraph for the London dates {@code first} to {@code last}, up to now; empty when there's no API
-     * key, nothing happened or Claude couldn't say.
+     * The paragraph for the London dates {@code first} to {@code last}, up to now;
+     * {@link EmailFormat#NOTHING_HAPPENED} when there's no news or Claude finds none worth telling. Empty when
+     * there's no API key or the request fails.
      */
     Optional<String> paragraph(EmailKind kind, LocalDate first, LocalDate last) {
         if (!claude.configured()) {
@@ -81,7 +82,9 @@ public class WhatHappenedService {
         try {
             List<String> items = items(first, last);
             if (items.isEmpty()) {
-                return Optional.empty();
+                log.info("No filings or headlines for the {} email's \"What happened\" ({} to {})", kind.label(),
+                        first, last);
+                return Optional.of(EmailFormat.NOTHING_HAPPENED);
             }
             String system = WhatHappenedPrompt.system(kind, first, last);
             String user = WhatHappenedPrompt.user(items);
@@ -92,7 +95,7 @@ public class WhatHappenedService {
             ClaudeClient.Reply reply = claude.complete(system, user);
             tokens(reply.model(), "input", reply.inputTokens());
             tokens(reply.model(), "output", reply.outputTokens());
-            Optional<String> paragraph = usable(reply);
+            Optional<String> paragraph = usable(kind, reply);
             answers.put(kind, new Answer(system + user, paragraph));
             return paragraph;
         } catch (RuntimeException e) {
@@ -101,10 +104,14 @@ public class WhatHappenedService {
         }
     }
 
-    private static Optional<String> usable(ClaudeClient.Reply reply) {
-        if (reply.stop() != ClaudeClient.Stop.COMPLETE || reply.text().isBlank()
-                || reply.text().startsWith(WhatHappenedPrompt.INSUFFICIENT)) {
+    private static Optional<String> usable(EmailKind kind, ClaudeClient.Reply reply) {
+        if (reply.stop() != ClaudeClient.Stop.COMPLETE || reply.text().isBlank()) {
+            log.warn("The {} email goes without \"What happened\": unusable reply ({})", kind.label(), reply.stop());
             return Optional.empty();
+        }
+        if (reply.text().startsWith(WhatHappenedPrompt.INSUFFICIENT)) {
+            log.info("Claude found nothing worth telling in the {} email's \"What happened\"", kind.label());
+            return Optional.of(EmailFormat.NOTHING_HAPPENED);
         }
         // One line for the overview and each company, however the model spaced them.
         return Optional.of(reply.text().lines().map(WhatHappenedService::oneLine).filter(l -> !l.isEmpty())
