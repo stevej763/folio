@@ -1,6 +1,8 @@
 # Folio
 
-Personal dashboard for news on companies I own or am watching.
+Personal share tracker for the shares I own and the ones I'm watching: holdings and prices synced
+from Trading 212, portfolio history and projections, dividends, and the news and filings (RNS,
+Companies House, SEC) that move them, plus daily and periodic summary emails.
 
 <p align="center">
   <picture>
