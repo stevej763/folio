@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,17 +83,17 @@ public class WhatHappenedService {
             if (items.isEmpty()) {
                 return Optional.empty();
             }
-            String system = WhatHappenedPrompt.system(kind);
+            String system = WhatHappenedPrompt.system(kind, first, last);
             String user = WhatHappenedPrompt.user(items);
             Answer known = answers.get(kind);
-            if (known != null && known.prompt().equals(user)) {
+            if (known != null && known.prompt().equals(system + user)) {
                 return known.paragraph();
             }
             ClaudeClient.Reply reply = claude.complete(system, user);
             tokens(reply.model(), "input", reply.inputTokens());
             tokens(reply.model(), "output", reply.outputTokens());
             Optional<String> paragraph = usable(reply);
-            answers.put(kind, new Answer(user, paragraph));
+            answers.put(kind, new Answer(system + user, paragraph));
             return paragraph;
         } catch (RuntimeException e) {
             log.warn("The {} email goes without \"What happened\": {}", kind.label(), e.getClass().getSimpleName());
@@ -105,7 +106,9 @@ public class WhatHappenedService {
                 || reply.text().startsWith(WhatHappenedPrompt.INSUFFICIENT)) {
             return Optional.empty();
         }
-        return Optional.of(oneLine(reply.text()));
+        // One line for the overview and each company, however the model spaced them.
+        return Optional.of(reply.text().lines().map(WhatHappenedService::oneLine).filter(l -> !l.isEmpty())
+                .collect(Collectors.joining("\n")));
     }
 
     /** Filings first, then headlines about a company, then the rest, newest first within each, to the limits. */

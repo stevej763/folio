@@ -7,6 +7,8 @@ import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.web.util.HtmlUtils;
 
@@ -77,15 +79,30 @@ final class EmailFormat {
         return HtmlUtils.htmlEscape(s, "UTF-8");
     }
 
-    /** The AI paragraph in the text part, under its heading and label. */
-    static String whatHappenedText(String paragraph) {
-        return "What happened (AI generated)\n" + paragraph + "\n";
+    /** A company's line in the AI section: its name, then what happened. */
+    private static final Pattern COMPANY_LINE = Pattern.compile("([^:]{1,60}): (.+)");
+
+    /** The AI section in the text part, under its heading and label, with a blank line between its lines. */
+    static String whatHappenedText(String section) {
+        return "What happened (AI generated)\n" + String.join("\n\n", section.split("\n")) + "\n";
     }
 
-    /** The AI paragraph as HTML. The "AI generated" label beside the heading is required for AI-written text. */
-    static String whatHappenedHtml(String paragraph) {
-        return "<div style=\"font-size:13px;font-weight:600;padding-top:24px;padding-bottom:4px\">What happened "
-                + "<span style=\"font-weight:400;color:" + MUTED + "\">AI generated</span></div>"
-                + "<div style=\"font-size:14px;line-height:1.5\">" + esc(paragraph) + "</div>";
+    /**
+     * The AI section as HTML: a block for each line, with company names in bold. The "AI generated" label beside
+     * the heading is required for AI-written text.
+     */
+    static String whatHappenedHtml(String section) {
+        StringBuilder html = new StringBuilder(
+                "<div style=\"font-size:13px;font-weight:600;padding-top:24px\">What happened "
+                        + "<span style=\"font-weight:400;color:" + MUTED + "\">AI generated</span></div>");
+        for (String line : section.split("\n")) {
+            Matcher company = COMPANY_LINE.matcher(line);
+            html.append("<div style=\"font-size:14px;line-height:1.5;padding-top:8px\">")
+                    .append(company.matches()
+                            ? "<strong>" + esc(company.group(1)) + "</strong><br>" + esc(company.group(2))
+                            : esc(line))
+                    .append("</div>");
+        }
+        return html.toString();
     }
 }

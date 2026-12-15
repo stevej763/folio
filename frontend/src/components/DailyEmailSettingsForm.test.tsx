@@ -101,20 +101,20 @@ describe('DailyEmailSettingsForm', () => {
     const fetch = serve(base, () => new Response(JSON.stringify({ ...base, whatHappened: true })))
     renderForm()
 
-    fireEvent.click(await screen.findByLabelText('Add an AI “What happened” paragraph'))
+    fireEvent.click(await screen.findByLabelText('AI Summary'))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
     const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(put![1]!.body as string)).toMatchObject({ whatHappened: true })
-    expect(screen.getByLabelText('Add an AI “What happened” paragraph')).toBeChecked()
+    expect(screen.getByLabelText('AI Summary')).toBeChecked()
   })
 
   it('cannot switch the AI paragraph on without a Claude key', async () => {
     serve({ ...base, aiAvailable: false })
     renderForm()
 
-    expect(await screen.findByLabelText('Add an AI “What happened” paragraph')).toBeDisabled()
+    expect(await screen.findByLabelText('AI Summary')).toBeDisabled()
     expect(screen.getByText('ANTHROPIC_API_KEY')).toBeInTheDocument()
   })
 
