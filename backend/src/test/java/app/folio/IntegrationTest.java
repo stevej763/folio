@@ -1,5 +1,6 @@
 package app.folio;
 
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -27,6 +28,8 @@ import app.folio.yahoo.YahooClient;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+// Tests leave metrics export off by default; this keeps the Prometheus endpoint in the shared context.
+@AutoConfigureMetrics
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTest {

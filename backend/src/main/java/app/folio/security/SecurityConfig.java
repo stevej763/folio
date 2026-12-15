@@ -2,6 +2,7 @@ package app.folio.security;
 
 import java.io.IOException;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +18,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import jakarta.servlet.FilterChain;
@@ -35,6 +37,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SecurityConfig {
 
     static final String LOGIN_URL = "/api/auth/login";
+    static final String METRICS_URL = "/actuator/prometheus";
 
     /**
      * Scripts, styles, fonts and API calls come only from this app. Images may also be https (company logos
@@ -54,11 +57,14 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthProperties auth, LoginAttemptGuard guard,
-                                            SessionRegistry sessions) throws Exception {
+                                            SessionRegistry sessions,
+                                            @Value("${management.server.port:-1}") int managementPort,
+                                            @Value("${server.port:8080}") int serverPort) throws Exception {
         return http
                 .headers(h -> h.frameOptions(f -> f.deny())
                         .contentSecurityPolicy(c -> c.policyDirectives(CONTENT_SECURITY_POLICY)))
                 .authorizeHttpRequests(a -> a
+                        .requestMatchers(metricsScrape(managementPort, serverPort)).permitAll()
                         .requestMatchers("/api/auth/password").authenticated()
                         .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/**", "/actuator/**").hasAuthority(AccountService.USER)
@@ -85,6 +91,16 @@ public class SecurityConfig {
                 .logout(l -> l.logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 .build();
+    }
+
+    /**
+     * Prometheus can't sign in, so the metrics are open on a separate management port (which the proxy
+     * never forwards to). When actuator shares the app's port they need a session like everything else.
+     */
+    static RequestMatcher metricsScrape(int managementPort, int serverPort) {
+        boolean separate = managementPort > 0 && managementPort != serverPort;
+        return request -> separate && request.getLocalPort() == managementPort
+                && METRICS_URL.equals(request.getRequestURI());
     }
 
     @Bean
