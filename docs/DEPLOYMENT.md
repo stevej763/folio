@@ -272,8 +272,9 @@ and unrated headlines.
 
 Sent to Anthropic: the names of the companies you hold, with their filing summaries or titles and
 their headlines (at most 40 items). No values, share counts or prices from your portfolio. If there is
-no news, or the request fails, the email goes without the section. It can be wrong, so check before
-acting on it.
+no news, or Claude finds none worth telling, the section is a fixed joke saying so. If the request
+fails, the email goes without the section. The app log says which happened. It can be wrong, so check
+before acting on it.
 
 ### Metrics
 

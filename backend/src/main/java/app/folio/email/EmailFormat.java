@@ -82,8 +82,15 @@ final class EmailFormat {
     /** A company's line in the AI section: its name, then what happened. */
     private static final Pattern COMPANY_LINE = Pattern.compile("([^:]{1,60}): (.+)");
 
+    /** Stands in for the AI section when there's no news. A fixed line, so it isn't labelled as AI-written. */
+    static final String NOTHING_HAPPENED = "Claude found nothing interesting to tell you. "
+            + "Your companies are keeping suspiciously quiet.";
+
     /** The AI section in the text part, under its heading and label, with a blank line between its lines. */
     static String whatHappenedText(String section) {
+        if (NOTHING_HAPPENED.equals(section)) {
+            return "What happened\n" + section + "\n";
+        }
         return "What happened (AI generated)\n" + String.join("\n\n", section.split("\n")) + "\n";
     }
 
@@ -93,8 +100,11 @@ final class EmailFormat {
      */
     static String whatHappenedHtml(String section) {
         StringBuilder html = new StringBuilder(
-                "<div style=\"font-size:13px;font-weight:600;padding-top:24px\">What happened "
-                        + "<span style=\"font-weight:400;color:" + MUTED + "\">AI generated</span></div>");
+                "<div style=\"font-size:13px;font-weight:600;padding-top:24px\">What happened");
+        if (!NOTHING_HAPPENED.equals(section)) {
+            html.append(" <span style=\"font-weight:400;color:").append(MUTED).append("\">AI generated</span>");
+        }
+        html.append("</div>");
         for (String line : section.split("\n")) {
             Matcher company = COMPANY_LINE.matcher(line);
             html.append("<div style=\"font-size:14px;line-height:1.5;padding-top:8px\">")

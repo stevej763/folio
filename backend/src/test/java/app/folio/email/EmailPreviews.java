@@ -63,7 +63,8 @@ public final class EmailPreviews {
                         weekly(), WEEK_NEWS),
                 roundup("weekly-so-far", "Previewed mid-week: \"so far\", nothing paid or traded, none expected",
                         weeklySoFar(), null),
-                roundup("weekly-first", "Tracking began mid-week: the change is since tracking began", weeklyFirst(), null),
+                roundup("weekly-first", "Tracking began mid-week: the change is since tracking began; no news", weeklyFirst(),
+                        EmailFormat.NOTHING_HAPPENED),
                 roundup("monthly", "A down month, compared with the month before and a year earlier", monthly(), MONTH_NEWS),
                 roundup("yearly", "The end-of-year review: year on year, month by month, top payers", yearly(), null));
     }

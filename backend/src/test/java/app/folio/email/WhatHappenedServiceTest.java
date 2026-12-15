@@ -116,7 +116,7 @@ class WhatHappenedServiceTest extends IntegrationTest {
 
     @Test
     void asksNothingWithoutNewsOrAKey() {
-        assertThat(paragraph()).isEmpty();
+        assertThat(paragraph()).contains(EmailFormat.NOTHING_HAPPENED);
         article(vod, "News", "MAIN", 0.9, null, NOON);
         when(claude.configured()).thenReturn(false);
         assertThat(paragraph()).isEmpty();
@@ -149,7 +149,7 @@ class WhatHappenedServiceTest extends IntegrationTest {
 
         service.use(Clock.fixed(Instant.parse("2026-12-15T07:30:00Z"), ZoneOffset.UTC));
         reply("INSUFFICIENT", ClaudeClient.Stop.COMPLETE);
-        assertThat(paragraph()).isEmpty();
+        assertThat(paragraph()).contains(EmailFormat.NOTHING_HAPPENED);
     }
 
     @Test
