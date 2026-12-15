@@ -18,6 +18,8 @@ const base: EmailSettings = {
     { kind: 'MONTHLY', enabled: true, lastSentOn: '2026-12-01', lastAttemptAt: null, lastError: null },
     { kind: 'YEARLY', enabled: false, lastSentOn: null, lastAttemptAt: null, lastError: null },
   ],
+  whatHappened: false,
+  aiAvailable: true,
 }
 
 const preview: EmailPreview = {
@@ -90,8 +92,30 @@ describe('DailyEmailSettingsForm', () => {
       recipient: 'me@example.com',
       sendTime: '06:45',
       roundups: { WEEKLY: false, MONTHLY: true, YEARLY: false },
+      whatHappened: false,
     })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send test email' })).toBeEnabled())
+  })
+
+  it('switches the AI paragraph on, when there is a Claude key', async () => {
+    const fetch = serve(base, () => new Response(JSON.stringify({ ...base, whatHappened: true })))
+    renderForm()
+
+    fireEvent.click(await screen.findByLabelText('Add an AI “What happened” paragraph'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved.')
+    const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(put![1]!.body as string)).toMatchObject({ whatHappened: true })
+    expect(screen.getByLabelText('Add an AI “What happened” paragraph')).toBeChecked()
+  })
+
+  it('cannot switch the AI paragraph on without a Claude key', async () => {
+    serve({ ...base, aiAvailable: false })
+    renderForm()
+
+    expect(await screen.findByLabelText('Add an AI “What happened” paragraph')).toBeDisabled()
+    expect(screen.getByText('ANTHROPIC_API_KEY')).toBeInTheDocument()
   })
 
   it('shows why a test send failed, and the last scheduled failure', async () => {

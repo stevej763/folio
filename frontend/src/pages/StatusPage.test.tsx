@@ -99,6 +99,8 @@ const email: EmailSettings = {
   lastSentOn: '2026-12-11',
   lastAttemptAt: '2026-12-14T07:45:00Z',
   lastError: '535 Authentication failed',
+  whatHappened: false,
+  aiAvailable: true,
   roundups: [
     { kind: 'WEEKLY', enabled: true, lastSentOn: '2026-12-12', lastAttemptAt: null, lastError: null },
     {

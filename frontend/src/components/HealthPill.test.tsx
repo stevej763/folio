@@ -29,6 +29,8 @@ const email: EmailSettings = {
   lastAttemptAt: '2026-12-14T07:30:00Z',
   lastError: null,
   roundups: [],
+  whatHappened: false,
+  aiAvailable: true,
 }
 
 function serve(ingest: IngestStatus | null, emailSettings: EmailSettings = email) {

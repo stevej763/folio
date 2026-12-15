@@ -426,11 +426,16 @@ export interface EmailSettings {
   lastError: string | null
   /** Weekly, monthly and yearly, in that order. */
   roundups: EmailRoundup[]
+  /** Whether the daily, weekly and monthly emails carry an AI "What happened" paragraph. */
+  whatHappened: boolean
+  /** False without a Claude API key, which the paragraph needs. */
+  aiAvailable: boolean
 }
 
 export type EmailSettingsInput = Pick<EmailSettings, 'enabled' | 'recipient' | 'sendTime'> & {
   /** Round-ups to switch on or off; kinds left out keep their setting. */
   roundups?: Partial<Record<RoundupKind, boolean>>
+  whatHappened?: boolean
 }
 
 /** Today's email of one kind as it would be sent (GET /api/settings/email/preview?kind=). */

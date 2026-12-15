@@ -85,7 +85,19 @@ function buildEmailSettings(): EmailSettings {
       { kind: 'MONTHLY', enabled: true, lastSentOn: null, lastAttemptAt: null, lastError: null },
       { kind: 'YEARLY', enabled: false, lastSentOn: null, lastAttemptAt: null, lastError: null },
     ],
+    whatHappened: true,
+    aiAvailable: true,
   }
+}
+
+/** The AI paragraph as the real emails lay it out; nothing when it's switched off. */
+function whatHappenedRow(email: EmailSettings, text: string): string {
+  if (!email.whatHappened) return ''
+  return (
+    `<tr><td><div style="font-size:13px;font-weight:600;padding-top:24px;padding-bottom:4px">What happened ` +
+    `<span style="font-weight:400;color:#6b7280">AI generated</span></div>` +
+    `<div style="font-size:14px;line-height:1.5">${text}</div></td></tr>`
+  )
 }
 
 /** A round-up with made-up figures in the real layout, for the Account page's preview. */
@@ -185,6 +197,13 @@ function buildRoundupPreview(now: Date, email: EmailSettings, kind: RoundupKind)
       `font-size:13px;color:${muted};padding-top:8px`,
       `Total gain <span style="color:${green}">+£6,213.07 (+14.79%)</span> on £42,000.00 paid in · Cash £312.40`,
     ) +
+    (kind === 'YEARLY'
+      ? ''
+      : whatHappenedRow(
+          email,
+          `Results led the ${word}: Lloyds Banking Group reported higher income and Games Workshop said trading ` +
+            'was ahead of its expectations. Rolls-Royce won a long-term engine maintenance contract.',
+        )) +
     sections +
     '</table></body></html>'
   return { subject, from: email.from, to: email.recipient, html, text: '' }
@@ -223,6 +242,11 @@ function buildEmailPreview(now: Date, email: EmailSettings): EmailPreview {
     `<tr><td><div style="font-size:32px;font-weight:600;padding-top:20px">£48,213.07</div></td></tr>` +
     `<tr><td><div style="font-size:16px;font-weight:600;color:${green}">+£402.18 (+0.84%) <span style="font-weight:400;color:${muted}">since the day before</span></div></td></tr>` +
     `<tr><td><div style="font-size:13px;color:${muted};padding-top:8px">Total gain <span style="color:${green}">+£6,213.07 (+14.79%)</span> on £42,000.00 paid in &middot; Cash £312.40</div></td></tr>` +
+    whatHappenedRow(
+      email,
+      'Rolls-Royce said full-year profit would be at the top of its guidance. Games Workshop declared a dividend, ' +
+        'and Lloyds Banking Group confirmed a change of finance director.',
+    ) +
     table(
       `Against the market <span style="font-weight:400;color:${muted}">You beat 2 of 3.</span>`,
       rows([
@@ -361,7 +385,9 @@ export class MockApi {
     let m: RegExpMatchArray | null
 
     if (route === 'GET /api/settings/email') {
-      if (empty) return json({ ...this.email, mailConfigured: false, from: null, lastSentOn: null })
+      if (empty) {
+        return json({ ...this.email, mailConfigured: false, from: null, lastSentOn: null, aiAvailable: false })
+      }
       if (scenario.data === 'partial') {
         return json({
           ...this.email,
@@ -508,7 +534,8 @@ export class MockApi {
     if ((input.enabled || roundups.some((r) => r.enabled)) && !recipient) {
       return problem(400, 'Add a recipient to turn the emails on.')
     }
-    this.email = { ...this.email, enabled: input.enabled, recipient, sendTime: input.sendTime, roundups }
+    const whatHappened = input.whatHappened ?? this.email.whatHappened
+    this.email = { ...this.email, enabled: input.enabled, recipient, sendTime: input.sendTime, roundups, whatHappened }
     return json(this.email)
   }
 
