@@ -19,6 +19,8 @@ import app.folio.calendar.TradingCalendar;
 import app.folio.email.DailySummaryRenderer.Email;
 import app.folio.history.PortfolioSnapshotService;
 import app.folio.security.AuthProperties;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -44,16 +46,28 @@ public class EmailService {
     private final MailConfiguration mail;
     private final AuthProperties auth;
     private final TradingCalendar calendar;
+    private final MeterRegistry registry;
     private final Clock clock = Clock.systemUTC();
 
     public EmailService(EmailSettingsService settings, DailySummaryService daily, PeriodSummaryService periods,
-                        MailConfiguration mail, AuthProperties auth, TradingCalendar calendar) {
+                        MailConfiguration mail, AuthProperties auth, TradingCalendar calendar,
+                        MeterRegistry registry) {
         this.settings = settings;
         this.daily = daily;
         this.periods = periods;
         this.mail = mail;
         this.auth = auth;
         this.calendar = calendar;
+        this.registry = registry;
+        for (EmailKind kind : EmailKind.values()) {
+            sends(kind, "sent");
+            sends(kind, "failed");
+        }
+    }
+
+    /** Scheduled sends by outcome; test sends aren't counted. */
+    private Counter sends(EmailKind kind, String outcome) {
+        return registry.counter("folio.email.sends", "kind", kind.label(), "outcome", outcome);
     }
 
     /**
@@ -79,14 +93,16 @@ public class EmailService {
         }
     }
 
-    private void attempt(EmailKind kind, LocalDate today, String recipient, Instant now) {
+    void attempt(EmailKind kind, LocalDate today, String recipient, Instant now) {
         try {
             send(kind, today, recipient);
             settings.recordSent(kind, today, now);
+            sends(kind, "sent").increment();
             log.info("Sent the {} email for {}", kind.label(), today);
         } catch (RuntimeException e) {
             log.warn("The {} email failed: {}", kind.label(), e.getMessage());
             settings.recordFailure(kind, now, message(e));
+            sends(kind, "failed").increment();
         }
     }
 

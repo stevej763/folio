@@ -118,6 +118,12 @@ that look different (stale, first snapshot, a round-up "so far" or since trackin
 byte-identically every run. Like `npm run screenshots`, the script rewrites only images whose pixels
 changed and writes `docs/design/emails/before-after.md` for the PR description.
 
+### Metrics
+
+The backend serves Prometheus metrics at `/actuator/prometheus`; locally, open it on the backend's
+port in a browser you're signed in with. In production they're on their own port (see
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#metrics)).
+
 ### Mock-data mode (frontend only, for design work)
 
 ```sh

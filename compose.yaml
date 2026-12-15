@@ -21,13 +21,17 @@ services:
       APP_DEFAULT_PASSWORD: ${APP_DEFAULT_PASSWORD:?APP_DEFAULT_PASSWORD must be set in .env}
       # Behind the TLS reverse proxy, so the session cookie is HTTPS-only.
       SESSION_COOKIE_SECURE: "true"
+      # Actuator (health and the Prometheus metrics) on its own port, which the proxy never forwards to.
+      MANAGEMENT_SERVER_PORT: "9091"
     ports:
       # Published on all interfaces so the reverse proxy on another machine can reach it.
       # Firewall this port so only the proxy can (see docs/DEPLOYMENT.md).
       - "${APP_PORT:-8080}:8080"
+      # Metrics for Prometheus. No login: firewall it so only the Prometheus host can reach it.
+      - "${METRICS_PORT:-9091}:9091"
     healthcheck:
       # The runtime image has no curl/wget; bash can make the HTTP request itself.
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9091 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
       interval: 30s
       timeout: 5s
       start_period: 60s

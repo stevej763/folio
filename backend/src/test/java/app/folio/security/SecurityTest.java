@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -51,7 +52,24 @@ class SecurityTest extends IntegrationTest {
         mvc.perform(get("/api/feed/stream")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        mvc.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
         mvc.perform(get("/company/VOD.L")).andExpect(status().isOk());
+    }
+
+    @Test
+    void metricsAreOpenOnlyOnASeparateManagementPort() {
+        var separate = SecurityConfig.metricsScrape(9091, 8080);
+        assertThat(separate.matches(request(9091, "/actuator/prometheus"))).isTrue();
+        assertThat(separate.matches(request(8080, "/actuator/prometheus"))).isFalse();
+        assertThat(separate.matches(request(9091, "/actuator/info"))).isFalse();
+        assertThat(SecurityConfig.metricsScrape(-1, 8080).matches(request(8080, "/actuator/prometheus"))).isFalse();
+        assertThat(SecurityConfig.metricsScrape(8080, 8080).matches(request(8080, "/actuator/prometheus"))).isFalse();
+    }
+
+    private static MockHttpServletRequest request(int localPort, String uri) {
+        var request = new MockHttpServletRequest("GET", uri);
+        request.setLocalPort(localPort);
+        return request;
     }
 
     @Test

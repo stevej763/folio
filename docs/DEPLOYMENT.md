@@ -245,6 +245,69 @@ future dividend dates, so these are estimated from the same dates a year earlier
 held now, and the email says so. Round-ups still go out on bank holidays. Previewed early, a round-up
 covers its period so far.
 
+### Metrics
+
+The app serves Prometheus metrics at `http://<this-server-LAN-IP>:<METRICS_PORT>/actuator/prometheus`
+(port 9091 by default). Add a scrape job to your Prometheus:
+
+```yaml
+scrape_configs:
+  - job_name: folio
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["192.168.1.20:9091"]
+```
+
+The metrics port has **no login**, so allow only the Prometheus host, in the same way as the app port
+(see *Firewall*, including the note about Docker bypassing ufw):
+
+```sh
+sudo ufw allow from <prometheus-LAN-IP> to any port 9091 proto tcp
+sudo ufw deny 9091/tcp
+```
+
+Don't forward this port through nginx. Everything under `/actuator` is on it, including the health
+check, so `/actuator/health` is no longer served on `APP_PORT`: point any uptime monitor at the
+metrics port.
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `folio_ingest_fetch_seconds` | `provider`, `outcome` (`success`, `error`, `rate_limited`) | Count and time of fetches: one per company, or one per feed run. |
+| `folio_ingest_articles_total` | `provider`, `outcome` (`created`, `duplicate`, `irrelevant`, `blocked`) | Articles retrieved; the outcomes add up to everything fetched. Duplicates are expected, as each fetch overlaps the last. |
+| `folio_ingest_filings_total` | `provider`, `outcome` (`created`, `duplicate`) | Filings retrieved. |
+| `folio_ingest_feed_fetches_total` | `feed`, `outcome` | Each UK RSS feed: one failing doesn't fail the run. |
+| `folio_ingest_last_success_seconds` | `provider` | When it last fetched successfully (epoch seconds). |
+| `folio_ingest_provider_enabled`, `_paused` | `provider` | Configured to run; paused after being rate limited. |
+| `folio_summary_jobs_total` | `outcome` (`done`, `skipped`, `failed`) | Filing summaries. |
+| `folio_summary_queue` | `status` (`pending`, `failed`) | Filings waiting or failed. |
+| `folio_summary_paused` | | 1 while the Claude account is out of credit. |
+| `folio_claude_request_seconds` | `outcome` | Count and time of Claude API requests. |
+| `folio_claude_tokens_total` | `model`, `direction` (`input`, `output`) | Tokens used. |
+| `folio_claude_tokens_today`, `_daily_cap` | | Today's use against the daily cap. |
+| `folio_email_sends_total` | `kind`, `outcome` (`sent`, `failed`) | Scheduled emails (not test sends). |
+| `folio_trading212_sync_total` | `type` (`holdings`, `orders`, `dividends`, `transactions`), `outcome` | Trading 212 syncs. |
+| `folio_trading212_sync_last_success_seconds` | `type` | Since the last restart. |
+| `http_client_requests_seconds` | `client_name` (the API's host), `status`, `uri`, `method` | Every outbound API call except Claude's. |
+
+The usual JVM, process, database pool, incoming request (`http_server_requests_seconds`), scheduled
+task and log level metrics are there too. Counters start again from zero when the app restarts.
+
+Some queries to start with:
+
+```promql
+# New articles per provider over the last day
+sum by (provider) (increase(folio_ingest_articles_total{outcome="created"}[1d]))
+
+# Failing fetches per provider
+sum by (provider) (rate(folio_ingest_fetch_seconds_count{outcome!="success"}[15m]))
+
+# Enabled providers with no successful fetch for 12 hours
+(time() - folio_ingest_last_success_seconds > 12 * 3600) and on (provider) folio_ingest_provider_enabled == 1
+
+# Outbound API errors by host and status
+sum by (client_name, status) (increase(http_client_requests_seconds_count{status!~"2.."}[1h]))
+```
+
 ## 7. Backups
 
 Everything (watchlist, holdings, stored news) is in Postgres. For example, nightly:
@@ -261,6 +324,7 @@ pg_dump -Fc -h db-host -U folio folio > /backups/folio-$(date +%F).dump
 | `APP_DEFAULT_PASSWORD` | – | Required. Gets past the login screen on first start to set your permanent password; unusable once one is stored. |
 | `SESSION_TIMEOUT` | `14d` | How long a login lasts. Sessions are in memory: a restart signs you out. |
 | `APP_PORT` | `8080` | Port published on this server's network interfaces. |
+| `METRICS_PORT` | `9091` | Port published for Prometheus metrics and the health check. No login: firewall it. |
 | `INGEST_ENABLED` | `true` | On unless set to `false`, so leave it unset in normal use. Turns all the background jobs on or off: fetching news and filings, the Trading 212 sync, the nightly portfolio and index snapshot (00:05 London), the weekly bank holiday sync and the start-up company type lookup. With it off the app only serves what is already stored. Emails and article retention still run. |
 | `ARTICLE_RETENTION_MONTHS` | `6` | Articles older than this are deleted nightly (03:30 London) unless marked *Keep*. Filings are kept. |
 | `SMTP_HOST` | – | Optional. SMTP server for the emails; unset turns email off. |

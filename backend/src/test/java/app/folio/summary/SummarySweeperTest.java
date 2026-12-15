@@ -36,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import app.folio.IntegrationTest;
 import app.folio.filing.Filing;
 import app.folio.ingest.FilingStore;
+import io.micrometer.core.instrument.MeterRegistry;
 
 @WithMockUser
 class SummarySweeperTest extends IntegrationTest {
@@ -53,6 +54,9 @@ class SummarySweeperTest extends IntegrationTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MeterRegistry registry;
 
     @Autowired
     @Qualifier("applicationTaskExecutor")
@@ -151,6 +155,34 @@ class SummarySweeperTest extends IntegrationTest {
                 .andExpect(jsonPath("$.done").value(1))
                 .andExpect(jsonPath("$.today.filings").value(1))
                 .andExpect(jsonPath("$.today.estimatedCostUsd").value(0.000125));
+    }
+
+    /** The registry is shared by every test, so these compare before and after. */
+    @Test
+    void countsJobsRequestsAndTokens() {
+        double done = jobs("done");
+        double input = tokens("input");
+        long requests = registry.find("folio.claude.request").tag("outcome", "success").timers().stream()
+                .mapToLong(t -> t.count()).sum();
+        ingest(results("a"));
+
+        sweeper.sweep();
+
+        assertThat(jobs("done") - done).isEqualTo(1);
+        assertThat(tokens("input") - input).isEqualTo(1000);
+        assertThat(registry.get("folio.claude.request").tag("outcome", "success").timer().count() - requests)
+                .isEqualTo(1);
+        assertThat(registry.get("folio.claude.tokens.today").gauge().value()).isEqualTo(1050);
+        assertThat(registry.get("folio.summary.queue").tag("status", "pending").gauge().value()).isZero();
+    }
+
+    private double jobs(String outcome) {
+        return registry.get("folio.summary.jobs").tag("outcome", outcome).counter().count();
+    }
+
+    private double tokens(String direction) {
+        return registry.get("folio.claude.tokens").tags("model", "claude-haiku-5-5", "direction", direction)
+                .counter().count();
     }
 
     @Test

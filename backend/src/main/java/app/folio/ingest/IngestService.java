@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
@@ -25,6 +26,7 @@ import app.folio.company.Company;
 import app.folio.company.CompanyRepository;
 import app.folio.config.AppProperties;
 import app.folio.watchlist.WatchlistService;
+import io.micrometer.core.instrument.Timer;
 
 /**
  * Runs providers over the watchlist. Company providers keep a cursor per company, feed providers one
@@ -57,6 +59,7 @@ public class IngestService {
     private final CompanyRepository companies;
     private final ProviderCursorRepository cursors;
     private final TransactionTemplate tx;
+    private final IngestMetrics metrics;
     private final Duration backfill;
     private final Duration filingBackfill;
     private final Map<String, Instant> pausedUntil = new ConcurrentHashMap<>();
@@ -67,7 +70,7 @@ public class IngestService {
     public IngestService(List<CompanyNewsProvider> companyNewsProviders, List<FeedNewsProvider> feedNewsProviders,
                          List<FilingProvider> filingProviders, ArticleStore articleStore, FilingStore filingStore,
                          WatchlistService watchlist, CompanyRepository companies, ProviderCursorRepository cursors,
-                         TransactionTemplate tx, AppProperties props) {
+                         TransactionTemplate tx, IngestMetrics metrics, AppProperties props) {
         companyNewsProviders.forEach(p -> register(companyNews, p.name(), p));
         feedNewsProviders.forEach(p -> register(feedNews, p.name(), p));
         filingProviders.forEach(p -> register(filings, p.name(), p));
@@ -77,8 +80,17 @@ public class IngestService {
         this.companies = companies;
         this.cursors = cursors;
         this.tx = tx;
+        this.metrics = metrics;
         this.backfill = Duration.ofDays(props.ingest().backfillDays());
         this.filingBackfill = Duration.ofDays(Math.max(props.ingest().backfillDays(), props.ingest().filingBackfillDays()));
+        for (ProviderInfo p : providers()) {
+            BooleanSupplier enabled = switch (p.kind()) {
+                case COMPANY_NEWS -> this.companyNews.get(p.name())::isEnabled;
+                case FEED_NEWS -> this.feedNews.get(p.name())::isEnabled;
+                case FILINGS -> this.filings.get(p.name())::isEnabled;
+            };
+            metrics.register(p.name(), p.kind(), enabled, () -> isPaused(p.name()));
+        }
     }
 
     public record RunSummary(String provider, Instant startedAt, Instant finishedAt, int targets,
@@ -182,17 +194,22 @@ public class IngestService {
                          Consumer<Instant> work) {
         Instant since = since(provider, companyId, firstBackfill);
         Instant attemptAt = Instant.now();
+        Timer.Sample sample = metrics.start();
         try {
             work.accept(since);
+            metrics.fetch(provider, IngestMetrics.Outcome.SUCCESS, sample);
             updateCursor(provider, companyId, c -> c.recordSuccess(attemptAt));
         } catch (RuntimeException e) {
             counter.failures++;
             String message = describe(e);
+            IngestMetrics.Outcome outcome = IngestMetrics.Outcome.ERROR;
             if (e instanceof HttpClientErrorException.TooManyRequests tooMany) {
                 Instant until = Instant.now().plus(retryAfter(tooMany));
                 pausedUntil.put(provider, until);
+                outcome = IngestMetrics.Outcome.RATE_LIMITED;
                 message = "Rate limited; paused until " + until;
             }
+            metrics.fetch(provider, outcome, sample);
             log.warn("{} ingest failed for {}: {}", provider, label, message);
             String recorded = message;
             updateCursor(provider, companyId, c -> c.recordFailure(attemptAt, recorded));
@@ -262,6 +279,7 @@ public class IngestService {
             Optional<RunSummary> summary = work.get();
             summary.ifPresent(s -> {
                 lastRuns.put(provider, s);
+                metrics.run(kindOf(provider), s);
                 log.info("Ingest {}: {} new of {} fetched ({} duplicate, {} irrelevant, {} blocked, {} failed) across {} target(s)",
                         provider, s.created(), s.fetched(), s.duplicates(), s.irrelevant(), s.blocked(), s.failures(),
                         s.targets());
@@ -270,6 +288,13 @@ public class IngestService {
         } finally {
             lock.unlock();
         }
+    }
+
+    private Kind kindOf(String provider) {
+        if (filings.containsKey(provider)) {
+            return Kind.FILINGS;
+        }
+        return feedNews.containsKey(provider) ? Kind.FEED_NEWS : Kind.COMPANY_NEWS;
     }
 
     private ProviderInfo info(String name, Kind kind, boolean enabled) {

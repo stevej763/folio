@@ -42,6 +42,7 @@ public class SummarySweeper {
     private final SummaryJobs jobs;
     private final ClaudeClient claude;
     private final AppProperties.Claude config;
+    private final SummaryMetrics metrics;
     private final Map<Filing.Source, FilingTextSource> sources;
     private final AtomicBoolean running = new AtomicBoolean();
     private final AtomicBoolean requested = new AtomicBoolean();
@@ -52,13 +53,16 @@ public class SummarySweeper {
     private LocalDate capLogged;
 
     public SummarySweeper(SummaryJobs jobs, ClaudeClient claude, AppProperties props,
-                          List<FilingTextSource> sources,
+                          SummaryMetrics metrics, List<FilingTextSource> sources,
                           @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
         this.jobs = jobs;
         this.claude = claude;
         this.config = props.claude();
         this.sources = sources.stream().collect(Collectors.toMap(FilingTextSource::source, Function.identity()));
         this.executor = executor;
+        this.metrics = metrics;
+        metrics.register(config.model(), config.dailyTokenCap(), () -> jobs.usageSince(startOfToday()),
+                () -> pausedUntil() != null);
     }
 
     /** For tests: where {@link #nudge} runs, and what time it is. Also forgets any pause. */
@@ -166,16 +170,18 @@ public class SummarySweeper {
             var text = source.text(job.url());
             if (text.isEmpty()) {
                 jobs.skipped(job.filingId(), "No text to summarise", 0, 0, clock.instant());
+                metrics.job("skipped");
                 return;
             }
             String body = text.get().substring(0, Math.min(text.get().length(), config.maxInputChars()));
-            ClaudeClient.Reply reply = claude.complete(SummaryPrompt.SYSTEM,
-                    SummaryPrompt.user(job.company(), job.type(), job.title(), body));
+            ClaudeClient.Reply reply = ask(SummaryPrompt.user(job.company(), job.type(), job.title(), body));
             String why = unusable(reply);
             if (why != null) {
                 jobs.skipped(job.filingId(), why, reply.inputTokens(), reply.outputTokens(), clock.instant());
+                metrics.job("skipped");
             } else {
                 jobs.done(job.filingId(), reply, SummaryPrompt.VERSION, clock.instant());
+                metrics.job("done");
             }
         } catch (ClaudeClient.NoCreditException e) {
             // Not this filing's fault: leave its job as it is and try again tomorrow.
@@ -186,6 +192,20 @@ public class SummarySweeper {
             log.warn("Could not summarise filing {}: {}", job.filingId(), e.getClass().getSimpleName());
             jobs.failed(job.filingId(), error.substring(0, Math.min(error.length(), MAX_ERROR_CHARS)),
                     clock.instant());
+            metrics.job("failed");
+        }
+    }
+
+    private ClaudeClient.Reply ask(String user) {
+        var sample = metrics.start();
+        boolean succeeded = false;
+        try {
+            ClaudeClient.Reply reply = claude.complete(SummaryPrompt.SYSTEM, user);
+            succeeded = true;
+            metrics.tokens(reply);
+            return reply;
+        } finally {
+            metrics.request(sample, succeeded);
         }
     }
 

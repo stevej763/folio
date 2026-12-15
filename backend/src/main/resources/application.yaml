@@ -67,7 +67,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   health:
     mail:
       # An SMTP outage shouldn't mark the whole app as down; a failed send shows on the Account page.

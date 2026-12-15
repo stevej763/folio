@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.client.HttpClientErrorException;
 
 import app.folio.IntegrationTest;
+import io.micrometer.core.instrument.MeterRegistry;
 import app.folio.company.CompanyRepository;
 import app.folio.ingest.ProviderCursorRepository;
 import app.folio.sec.SecClient.TickerEntry;
@@ -74,6 +75,9 @@ class Trading212SyncTest extends IntegrationTest {
 
     @Autowired
     BrokerDividendRepository dividendRepository;
+
+    @Autowired
+    MeterRegistry registry;
 
     @BeforeEach
     void stubProviders() {
@@ -143,6 +147,8 @@ class Trading212SyncTest extends IntegrationTest {
     @Test
     void apiErrorLeavesHoldingsAlone() {
         when(trading212.positions(BrokerAccount.ISA)).thenReturn(List.of(position("VODl_EQ", "GBX", "100", "70")));
+        double succeeded = syncs("success");
+        double failed = syncs("failed");
         sync.sync(false);
 
         when(trading212.positions(BrokerAccount.ISA)).thenThrow(HttpClientErrorException.create(
@@ -151,8 +157,14 @@ class Trading212SyncTest extends IntegrationTest {
 
         assertThat(result.result()).isEqualTo(Result.FAILED);
         assertThat(result.errors()).singleElement().asString().contains("401");
+        assertThat(syncs("success") - succeeded).isEqualTo(1);
+        assertThat(syncs("failed") - failed).isEqualTo(1);
         assertThat(item("VOD.L").getStatus()).isEqualTo(WatchlistStatus.OWNED);
         assertThat(item("VOD.L").getShares()).isEqualByComparingTo("100");
+    }
+
+    private double syncs(String outcome) {
+        return registry.get("folio.trading212.sync").tags("type", "holdings", "outcome", outcome).counter().count();
     }
 
     @Test

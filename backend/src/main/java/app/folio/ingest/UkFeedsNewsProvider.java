@@ -14,6 +14,8 @@ import app.folio.config.AppProperties;
 import app.folio.config.AppProperties.FeedDef;
 import app.folio.rss.RssClient;
 import app.folio.rss.RssParser;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 
 /** General UK business feeds (BBC, City A.M., Motley Fool UK) configured under app.feeds. */
 @Component
@@ -24,9 +26,21 @@ public class UkFeedsNewsProvider implements FeedNewsProvider {
     private final RssClient rss;
     private final List<FeedDef> feeds;
 
-    public UkFeedsNewsProvider(RssClient rss, AppProperties props) {
+    private final MeterRegistry registry;
+
+    public UkFeedsNewsProvider(RssClient rss, AppProperties props, MeterRegistry registry) {
         this.rss = rss;
         this.feeds = props.feeds() == null ? List.of() : props.feeds();
+        this.registry = registry;
+        for (FeedDef feed : feeds) {
+            fetches(feed, "success");
+            fetches(feed, "error");
+        }
+    }
+
+    /** Per feed, because one failing feed doesn't fail the run. */
+    private Counter fetches(FeedDef feed, String outcome) {
+        return registry.counter("folio.ingest.feed.fetches", "feed", feed.id(), "outcome", outcome);
     }
 
     @Override
@@ -51,8 +65,10 @@ public class UkFeedsNewsProvider implements FeedNewsProvider {
                                 RssParser.plainText(item.description()), feed.publisher(), null,
                                 item.publishedAt(), List.of(), null))
                         .forEach(articles::add);
+                fetches(feed, "success").increment();
             } catch (RuntimeException e) {
                 failures++;
+                fetches(feed, "error").increment();
                 log.warn("Feed {} failed: {}", feed.id(), e.getMessage());
             }
         }

@@ -47,6 +47,7 @@ public class HistorySyncService {
     private final BrokerAccountSnapshotRepository snapshots;
     private final CompanyRepository companies;
     private final ProviderCursorRepository cursors;
+    private final Trading212Metrics metrics;
     private final Clock clock = Clock.systemUTC();
     private final ReentrantLock lock = new ReentrantLock();
 
@@ -54,7 +55,7 @@ public class HistorySyncService {
                               BrokerDividendRepository dividends, BrokerTransactionRepository transactions,
                               BrokerInstrumentRepository instruments,
                               BrokerAccountSnapshotRepository snapshots, CompanyRepository companies,
-                              ProviderCursorRepository cursors) {
+                              ProviderCursorRepository cursors, Trading212Metrics metrics) {
         this.client = client;
         this.orders = orders;
         this.dividends = dividends;
@@ -63,6 +64,7 @@ public class HistorySyncService {
         this.snapshots = snapshots;
         this.companies = companies;
         this.cursors = cursors;
+        this.metrics = metrics;
     }
 
     public enum Kind {
@@ -305,6 +307,7 @@ public class HistorySyncService {
         ProviderCursor cursor = cursor(account, kind);
         cursor.recordSuccess(clock.instant());
         cursors.save(cursor);
+        metrics.sync(kind.name().toLowerCase(java.util.Locale.ROOT), Trading212Metrics.Outcome.SUCCESS);
     }
 
     private String fail(BrokerAccount account, Kind kind, RuntimeException e) {
@@ -313,6 +316,7 @@ public class HistorySyncService {
         ProviderCursor cursor = cursor(account, kind);
         cursor.recordFailure(clock.instant(), error);
         cursors.save(cursor);
+        metrics.sync(kind.name().toLowerCase(java.util.Locale.ROOT), Trading212Metrics.Outcome.FAILED);
         return account + " " + kind.name().toLowerCase(java.util.Locale.ROOT) + ": " + error;
     }
 
