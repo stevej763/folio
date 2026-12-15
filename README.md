@@ -6,8 +6,8 @@ Companies House, SEC) that move them, plus daily and periodic summary emails.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/design/screens/dashboard-desktop-dark.png">
-    <img alt="The Folio dashboard: holdings with prices and gains on the left, the news and filings feed on the right" src="docs/design/screens/dashboard-desktop-light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+    <img alt="The Folio dashboard: holdings with prices and gains on the left, the news and filings feed on the right" src="docs/images/dashboard-light.png">
   </picture>
 </p>
 
@@ -76,7 +76,7 @@ with `gh`), unless you pass `--force`, and always refuses if the worktree has un
 
 Each worktree's work ends as a PR against `main`, described with `.github/pull_request_template.md`
 (What, Why, Impact, Testing, then a checklist). In Claude Code, `/finish-pr` (`.claude/skills/finish-pr/`) does the whole
-finish: it runs the checks that cover the changed files, takes screenshots when UI or email rendering
+finish: it runs the checks that cover the changed files, checks screenshots when UI or email rendering
 changed, pushes, and opens the PR with `gh pr create --base main`. It stops before pushing if a check
 fails, and never merges. By hand, pick the checks the same way:
 
@@ -89,8 +89,9 @@ fails, and never merges. By hand, pick the checks the same way:
 | How an email looks (`app/folio/email/`: the `*Renderer`s, `EmailFormat`, `EmailWriter`, the quips, `EmailPreviews`) | `npm run screenshots:emails` (see Emails locally) |
 | Only docs, `.claude/`, `.github/` or scripts | none of the suites; `shellcheck` any shell script |
 
-Commit the screenshots that changed and paste each `before-after.md` the runs wrote into the PR
-description. PRs aren't merged by their author: review fixes go to the same branch as new commits.
+Screenshots are gitignored. When a PR is clearer for showing one, commit it under
+[docs/pr-images/](docs/pr-images/README.md). PRs aren't merged by their author: review fixes go to the
+same branch as new commits.
 
 ### Emails locally
 
@@ -115,8 +116,7 @@ npm run screenshots:emails            # from frontend/: renders them, then updat
 
 The samples (`backend/src/test/java/app/folio/email/EmailPreviews.java`) cover each kind plus the states
 that look different (stale, first snapshot, a round-up "so far" or since tracking began), and render
-byte-identically every run. Like `npm run screenshots`, the script rewrites only images whose pixels
-changed and writes `docs/design/emails/before-after.md` for the PR description.
+byte-identically every run. The images are gitignored.
 
 ### Metrics
 
@@ -165,7 +165,7 @@ The script starts the mock app on a free port and stops it afterwards, so it nee
 (set `BASE_URL` to use one that's already running). The clock is fixed, in the mock data and the
 browser, so the pictures don't change with the time they're taken. Each new screenshot is compared
 with the PNG in `docs/design/screens/` pixel by pixel, and the file is rewritten only when it really
-differs: git shows just the images that changed. It prints `unchanged`, `changed (N% of pixels)` or `new`
+differs. It prints `unchanged`, `changed (N% of pixels)` or `new`
 for each image, then the totals.
 
 - `--changed` picks pages from the files changed since `origin/main`, committed or not: a page's own
@@ -173,13 +173,10 @@ for each image, then the totals.
   shared CSS (`src/styles/`, `src/index.css`), assets and mock data. It prints what it picked and why,
   and does nothing if no page is affected. The mapping is at the top of `frontend/scripts/screenshots.mjs`.
 - `--pages=dashboard,status` and `--only=phone|desktop` narrow the run, also together with `--changed`.
-  `--base=<branch>` compares with another branch than `origin/main`.
-- When any images differ from `origin/main`, the run writes `docs/design/screens/before-after.md`
-  (gitignored): a table with the before image from `main` and the after image from your branch. Commit
-  and push the images, then paste it into the PR description.
-- Every run also writes `docs/design/screens/index.html` (gitignored): a report to open in a browser with
-  every screenshot grouped by page, filters for size and theme, and the images that differ from
-  `origin/main` marked, each with an After/Before switch (the before copies go in `.before/` next to it).
+  `--base=<branch>` makes `--changed` compare with another branch than `origin/main`.
+- The images are gitignored. To show one in a PR, copy it to [docs/pr-images/](docs/pr-images/README.md).
+- Every run also writes `docs/design/screens/index.html`: a report to open in a browser with every
+  screenshot grouped by page, filters for size and theme, and what the last run changed marked.
   `npm run screenshots -- --report` rebuilds it without taking any screenshots.
 
 ### Production (home server)

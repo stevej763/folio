@@ -1,9 +1,8 @@
 /**
- * Git helpers for the screenshot script: which screenshot pages the branch's changes touch (--changed),
- * and the before/after table of changed images for the PR description.
+ * Git helpers for the screenshot script: which screenshot pages the branch's changes touch (--changed).
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix, relative } from 'node:path'
 
 function git(args, cwd) {
@@ -16,7 +15,7 @@ function repoRoot(dir) {
   return git(['rev-parse', '--show-toplevel'], dir).trim()
 }
 
-/** The commit this branch left `base` (e.g. origin/main) at: the "before" for the screenshots. */
+/** The commit this branch left `base` (e.g. origin/main) at: where the changes start. */
 function baseCommit(root, base) {
   try {
     return git(['merge-base', base, 'HEAD'], root).trim()
@@ -120,78 +119,4 @@ export function pagesForFiles(files, { frontendDir, pages, allPages, shell }) {
     }
   }
   return { all, byPage, ignored }
-}
-
-// ---- Before/after table for the PR description ----
-
-/** The current branch, or the commit when HEAD is detached. */
-export function currentBranch(dir) {
-  const abbrev = git(['rev-parse', '--abbrev-ref', 'HEAD'], dir).trim()
-  return abbrev === 'HEAD' ? git(['rev-parse', 'HEAD'], dir).trim() : abbrev
-}
-
-/**
- * Copies the base version of each changed (not new) image into `destDir`, emptied first, so the
- * report can show before and after side by side without a network. Returns file name -> path.
- */
-export function extractBefores(screensDir, images, base, destDir) {
-  const root = repoRoot(screensDir)
-  const commit = baseCommit(root, base)
-  rmSync(destDir, { recursive: true, force: true })
-  const paths = new Map()
-  for (const { file, path, isNew } of images) {
-    if (isNew) continue
-    mkdirSync(destDir, { recursive: true })
-    const png = execFileSync('git', ['show', `${commit}:${path}`], { cwd: root, maxBuffer: 64 * 1024 * 1024 })
-    writeFileSync(join(destDir, file), png)
-    paths.set(file, join(destDir, file))
-  }
-  return paths
-}
-
-function githubRepo(root) {
-  const url = git(['remote', 'get-url', 'origin'], root).trim()
-  const match = url.match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)
-  if (!match) throw new Error(`origin isn't a GitHub repository: ${url}`)
-  return match[1]
-}
-
-/**
- * The PNGs in `screensDir` that differ from `base` (committed on this branch or not), as
- * [{ file, path, isNew }], in name order.
- */
-export function imagesChangedFrom(screensDir, base) {
-  const root = repoRoot(screensDir)
-  const dir = relative(root, screensDir)
-  const commit = baseCommit(root, base)
-  const changed = lines(git(['diff', '--name-only', '--diff-filter=AM', commit, '--', `${dir}/*.png`], root))
-  const untracked = lines(git(['ls-files', '--others', '--exclude-standard', '--', `${dir}/*.png`], root))
-  const existed = new Set(lines(git(['ls-tree', '--name-only', commit, '--', `${dir}/`], root)))
-  return [...new Set([...changed, ...untracked])]
-    .sort()
-    .map((path) => ({ file: posix.basename(path), path, isNew: !existed.has(path) }))
-}
-
-/**
- * Markdown for the PR description: one row per changed image, with the before image from `base`
- * (pinned to the commit the branch started from) and the after image from this branch.
- */
-export function beforeAfterTable(screensDir, images, base) {
-  const root = repoRoot(screensDir)
-  const repo = githubRepo(root)
-  const commit = baseCommit(root, base)
-  const branch = currentBranch(root)
-  const raw = (ref, path) => `https://raw.githubusercontent.com/${repo}/${ref}/${path}`
-  const img = (url, file) => `<img src="${url}" width="${file.includes('-phone-') ? 180 : 400}">`
-  const rows = images.map(({ file, path, isNew }) => {
-    const before = isNew ? 'new' : img(raw(commit, path), file)
-    return `| \`${file.replace(/\.png$/, '')}\` | ${before} | ${img(raw(branch, path), file)} |`
-  })
-  return [
-    `<!-- Screenshots that differ from ${base}. The After column shows the images pushed to ${branch}. -->`,
-    '| Screen | Before | After |',
-    '| --- | --- | --- |',
-    ...rows,
-    '',
-  ].join('\n')
 }

@@ -1,7 +1,6 @@
 /**
- * Writes docs/design/screens/index.html: every current screenshot, grouped by page, with what differs
- * from the base branch (and its before image) and what the last run found. Open it in a browser
- * straight from the checkout; it needs no server. Gitignored, like before-after.md.
+ * Writes docs/design/screens/index.html: every current screenshot, grouped by page, with what the last
+ * run changed. Open it in a browser straight from the checkout; it needs no server.
  */
 import { writeFile } from 'node:fs/promises'
 
@@ -19,36 +18,23 @@ function lastRunLabel(result) {
   return 'unchanged'
 }
 
-function card({ page, size, theme, file, exists, vsBase, before, lastRun }) {
+function card({ page, size, theme, file, exists, lastRun }) {
+  const changed = lastRun && lastRun.status !== 'unchanged'
   const label = `${size} · ${theme}`
-  const badges = [
-    vsBase === 'changed' ? '<span class="badge changed" title="Differs from the base branch">changed</span>' : '',
-    vsBase === 'new' ? '<span class="badge new">new</span>' : '',
-    lastRun
-      ? `<span class="badge run" title="What the last run of the script found">run: ${esc(lastRunLabel(lastRun))}</span>`
-      : '',
-  ].join('')
-  const toggle = before
-    ? `<div class="seg" role="group" aria-label="Version">
-         <button type="button" aria-pressed="true" data-src="${esc(file)}">After</button>
-         <button type="button" aria-pressed="false" data-src="${esc(before)}">Before</button>
-       </div>`
+  const badge = lastRun
+    ? `<span class="badge${changed ? ' changed' : ''}" title="What the last run of the script found">run: ${esc(lastRunLabel(lastRun))}</span>`
     : ''
   const body = exists
     ? `<a class="shot" href="${esc(file)}" target="_blank"><img src="${esc(file)}" alt="${esc(`${page} ${label}`)}" loading="lazy"></a>`
     : '<p class="missing">Not generated yet</p>'
-  return `<figure class="card ${size}" data-size="${size}" data-theme="${theme}" data-diff="${vsBase ? 'yes' : 'no'}">
-    <figcaption><div class="cap-top"><span class="label">${esc(label)}</span>${badges}</div><div class="cap-tools">${toggle}</div></figcaption>
+  return `<figure class="card ${size}" data-size="${size}" data-theme="${theme}" data-diff="${changed ? 'yes' : 'no'}">
+    <figcaption><div class="cap-top"><span class="label">${esc(label)}</span>${badge}</div></figcaption>
     ${body}
   </figure>`
 }
 
-/**
- * `pages` and `sizes` are the script's definitions; `diffs` maps file name -> 'changed' | 'new' for
- * images that differ from `base`; `befores` maps file name -> the before image's path relative to the
- * report; `lastRun` maps file name -> this run's comparison result (with `percent` for changes).
- */
-export async function writeReport(file, { pages, sizes, base, branch, diffs, befores, lastRun, existing }) {
+/** `pages` and `sizes` are the script's definitions; `lastRun` maps file name -> this run's comparison result. */
+export async function writeReport(file, { pages, sizes, lastRun, existing }) {
   const cards = pages.map((p) => {
     const shots = sizes.flatMap((size) =>
       THEMES.map((theme) => {
@@ -59,13 +45,13 @@ export async function writeReport(file, { pages, sizes, base, branch, diffs, bef
           theme,
           file: name,
           exists: existing.has(name),
-          vsBase: diffs.get(name),
-          before: befores.get(name),
           lastRun: lastRun.get(name),
         })
       }),
     )
-    const differs = sizes.some((s) => THEMES.some((t) => diffs.has(`${p.name}-${s}-${t}.png`)))
+    const differs = sizes.some((s) =>
+      THEMES.some((t) => (lastRun.get(`${p.name}-${s}-${t}.png`)?.status ?? 'unchanged') !== 'unchanged'),
+    )
     return `<section class="page" data-has-diff="${differs ? 'yes' : 'no'}">
       <h2>${esc(p.name)} <span class="path">${esc(p.path)}${p.auth ? ` · ${esc(p.auth)}` : ''}</span>
         <span class="source">${esc(p.source)}</span></h2>
@@ -137,11 +123,9 @@ export async function writeReport(file, { pages, sizes, base, branch, diffs, bef
   .card.desktop { grid-column: span 2; }
   figcaption { margin-bottom: 6px; }
   .cap-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 22px; }
-  .cap-tools { display: flex; justify-content: flex-end; min-height: 26px; margin-top: 4px; }
   .label { font: 500 11px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
   .badge { font: 11px var(--mono); padding: 1px 6px; border-radius: 2px; border: 1px solid var(--border-strong); color: var(--muted); white-space: nowrap; }
   .badge.changed { color: var(--warn-text); background: var(--warn-bg); border-color: var(--warn-border); }
-  .badge.new { color: var(--up); border-color: currentColor; }
   .shot { display: block; border: 1px solid var(--border); background: var(--surface-2); }
   .card.phone .shot { max-height: 70vh; overflow-y: auto; }
   .card[data-diff='yes'] .shot { border-color: var(--warn-border); box-shadow: 0 0 0 1px var(--warn-border); }
@@ -160,8 +144,6 @@ export async function writeReport(file, { pages, sizes, base, branch, diffs, bef
   <div class="bar">
     <span class="brand">FOLIO <b>·</b> SCREENSHOTS</span>
     <span class="meta">
-      <span>branch <strong>${esc(branch)}</strong></span>
-      <span>base <strong>${esc(base)}</strong></span>
       <span>generated <strong>${esc(generated)}</strong></span>
     </span>
   </div>
@@ -172,10 +154,9 @@ export async function writeReport(file, { pages, sizes, base, branch, diffs, bef
     <div class="group"><span class="caps">Theme</span>
       <div class="seg" data-filter="theme"><button type="button" aria-pressed="true" data-value="all">Both</button><button type="button" aria-pressed="false" data-value="light">Light</button><button type="button" aria-pressed="false" data-value="dark">Dark</button></div>
     </div>
-    <label class="group"><input type="checkbox" id="only-diff"${diffs.size ? '' : ' disabled'}> Only what differs from ${esc(base)}</label>
+    <label class="group"><input type="checkbox" id="only-diff"${runChanged ? '' : ' disabled'}> Only what the last run changed</label>
     <div class="summary">
       <span class="badge">${existing.size} of ${total} images</span>
-      <span class="badge${diffs.size ? ' changed' : ''}">${diffs.size} differ from ${esc(base)}</span>
       ${ran.length ? `<span class="badge run">last run: ${ran.length} shot, ${runChanged} rewritten</span>` : ''}
     </div>
   </div>
@@ -194,16 +175,6 @@ ${cards.join('\n')}
   document.getElementById('only-diff').addEventListener('change', (e) => {
     document.body.dataset.onlyDiff = e.target.checked ? 'yes' : 'no'
   })
-  // Before/After on images that differ from the base branch.
-  for (const seg of document.querySelectorAll('.card .seg')) {
-    seg.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return
-      for (const x of seg.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b))
-      const card = seg.closest('.card')
-      card.querySelector('img').src = b.dataset.src
-      card.querySelector('.shot').href = b.dataset.src
-    })
-  }
 </script>
 </body>
 </html>
