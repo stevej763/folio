@@ -345,16 +345,16 @@ export function buildWatchlist(now: Date): WatchlistItem[] {
     company: findCompany(symbol)!,
   })
   return [
-    item(1, 'VOD.L', 'OWNED', 4200, 71.2, 'GBX', 'Dividend rebased; watch H1 cash flow', 410),
-    item(2, 'LLOY.L', 'OWNED', 12000, 52.4, 'GBX', null, 380),
-    item(3, 'RR.L', 'OWNED', 650, 3.85, 'GBP', 'Bought on the 2023 turnaround', 640),
-    item(4, 'AZN.L', 'OWNED', 40, 104.2, 'GBP', null, 210),
-    item(5, 'AAPL', 'OWNED', 25, 182.5, 'USD', 'ISA', 520),
+    item(1, 'VOD.L', 'OWNED', 5000, 71.2, 'GBX', 'Dividend rebased; watch H1 cash flow', 410),
+    item(2, 'LLOY.L', 'OWNED', 13010, 52.4, 'GBX', null, 380),
+    item(3, 'RR.L', 'OWNED', 800, 3.85, 'GBP', 'Bought on the 2023 turnaround', 640),
+    item(4, 'AZN.L', 'OWNED', 45, 104.2, 'GBP', null, 210),
+    item(5, 'AAPL', 'OWNED', 35, 182.5, 'USD', 'ISA', 520),
     item(6, 'BT-A.L', 'WATCHING', null, null, null, 'Openreach fibre build: wait for FY results', 60),
     item(7, 'BOO.L', 'WATCHING', null, null, null, null, 30),
     item(8, 'MSFT', 'WATCHING', null, null, null, null, 12),
-    item(9, 'ISF.L', 'OWNED', 400, 812, 'GBX', null, 300),
-    item(10, 'SMT.L', 'OWNED', 300, 980, 'GBX', null, 450),
+    item(9, 'ISF.L', 'OWNED', 450, 812, 'GBX', null, 300),
+    item(10, 'SMT.L', 'OWNED', 350, 980, 'GBX', null, 450),
   ]
 }
 

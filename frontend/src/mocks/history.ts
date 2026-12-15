@@ -5,7 +5,7 @@ import { seededRandom } from '../lib/projection.ts'
 const DAY = 86_400_000
 const HISTORY_DAYS = 120
 /** Matches the mock Trading 212 total value, so the last point agrees with the dashboard. */
-const LATEST_VALUE = 31_842.17
+const LATEST_VALUE = 43_739.45
 
 const ymd = (at: Date) => at.toISOString().slice(0, 10)
 
@@ -13,7 +13,7 @@ const ymd = (at: Date) => at.toISOString().slice(0, 10)
 export function buildMovements(now: Date): CashMovement[] {
   const raw: { date: string; type: string; amount: number }[] = []
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 14, 3))
-  raw.push({ date: ymd(start), type: 'DEPOSIT', amount: 20_000 })
+  raw.push({ date: ymd(start), type: 'DEPOSIT', amount: 27_000 })
   for (let m = 13; m >= 0; m--) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - m, 1))
     if (d.getTime() < now.getTime() - DAY) raw.push({ date: ymd(d), type: 'DEPOSIT', amount: 500 })
