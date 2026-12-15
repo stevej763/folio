@@ -269,7 +269,7 @@ describe('FeedList AI summaries', () => {
     renderFeed()
 
     const row = (await screen.findByText('Half-year results')).closest('li')!
-    expect(row).toHaveTextContent('AI summary Revenue rose 2%.')
-    expect(screen.getAllByText('AI summary')).toHaveLength(1)
+    expect(row).toHaveTextContent('AI generated Revenue rose 2%.')
+    expect(screen.getAllByText('AI generated')).toHaveLength(1)
   })
 })

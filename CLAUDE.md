@@ -5,6 +5,11 @@ React + TypeScript frontend in `frontend/`. See [README.md](README.md) for runni
 tests, screenshots and the scripts below, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the
 home-server setup.
 
+## AI-generated content
+
+Anything an AI wrote must be flagged wherever a user sees it. In the frontend, render it through
+`components/AiText.tsx`; anywhere else (emails, for example) label it "AI generated" beside the text.
+
 ## Backend tests
 
 - Integration tests extend `IntegrationTest`, which holds every `@MockitoBean`, so all of them share

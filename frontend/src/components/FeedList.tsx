@@ -7,6 +7,7 @@ import { useDisclosure } from '../hooks/useDisclosure'
 import { NO_HOVER, PHONE, useMediaQuery } from '../hooks/useMediaQuery'
 import { formatLondonClock, formatLondonDay, formatLondonTime, londonDayKey } from '../lib/format'
 import { httpsUrl } from '../lib/links'
+import { AiText } from './AiText'
 import { MoreIcon, SearchIcon } from './icons'
 
 interface Props {
@@ -193,14 +194,7 @@ function FeedRow({ item }: { item: FeedItem }) {
         {item.title}
       </a>
       {item.summary && <p className="feed-summary">{truncate(item.summary, 280)}</p>}
-      {item.aiSummary && (
-        <p className="feed-ai-summary">
-          <span className="ai-label" title="Written by AI from the announcement. Check the original.">
-            AI summary
-          </span>{' '}
-          {item.aiSummary}
-        </p>
-      )}
+      {item.aiSummary && <AiText>{item.aiSummary}</AiText>}
       {isNews && touch && (
         <ActionsMenu
           title={item.title}
