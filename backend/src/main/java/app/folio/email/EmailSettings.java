@@ -34,6 +34,10 @@ public class EmailSettings {
 
     private String lastError;
 
+    /** Whether the emails (not the yearly one) carry an AI "What happened" paragraph. */
+    @Column(nullable = false)
+    private boolean whatHappened;
+
     protected EmailSettings() {
     }
 
@@ -69,6 +73,14 @@ public class EmailSettings {
 
     public String getLastError() {
         return lastError;
+    }
+
+    public boolean isWhatHappened() {
+        return whatHappened;
+    }
+
+    void setWhatHappened(boolean whatHappened) {
+        this.whatHappened = whatHappened;
     }
 
     void update(boolean enabled, String recipient, LocalTime sendTime) {

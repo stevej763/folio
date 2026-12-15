@@ -53,19 +53,19 @@ public final class EmailPreviews {
     /** Every sample, in the order the index lists them. Each {@link EmailKind} appears at least once. */
     public static List<Sample> samples() {
         return List.of(
-                daily("daily", "An up day: beats 2 of 3 indices, gainers and fallers, one faller with no £ value",
-                        daily()),
+                daily("daily", "An up day: beats 2 of 3 indices, gainers and fallers, one faller with no £ value, AI paragraph",
+                        daily(), DAY_NEWS),
                 daily("daily-stale", "A down day from an old snapshot, before deposits were synced (no total gain)",
-                        dailyStale()),
+                        dailyStale(), null),
                 daily("daily-first", "The first snapshot: nothing to compare, so no change, quip or tables",
-                        dailyFirst()),
+                        dailyFirst(), null),
                 roundup("weekly", "A finished week with every section: dividends, trades (capped), upcoming dividends",
-                        weekly()),
+                        weekly(), WEEK_NEWS),
                 roundup("weekly-so-far", "Previewed mid-week: \"so far\", nothing paid or traded, none expected",
-                        weeklySoFar()),
-                roundup("weekly-first", "Tracking began mid-week: the change is since tracking began", weeklyFirst()),
-                roundup("monthly", "A down month, compared with the month before and a year earlier", monthly()),
-                roundup("yearly", "The end-of-year review: year on year, month by month, top payers", yearly()));
+                        weeklySoFar(), null),
+                roundup("weekly-first", "Tracking began mid-week: the change is since tracking began", weeklyFirst(), null),
+                roundup("monthly", "A down month, compared with the month before and a year earlier", monthly(), MONTH_NEWS),
+                roundup("yearly", "The end-of-year review: year on year, month by month, top payers", yearly(), null));
     }
 
     /** Writes every sample into {@code args[0]} (default build/emails), replacing what was there. */
@@ -106,12 +106,22 @@ public final class EmailPreviews {
         return html.append("</table></body></html>\n").toString();
     }
 
-    private static Sample daily(String name, String about, DailySummary s) {
-        return new Sample(name, EmailKind.DAILY, about, DailySummaryRenderer.render(s, NAME, APP_URL));
+    private static final String DAY_NEWS = "Rolls-Royce said full-year profit would be at the top of its guidance "
+            + "after strong demand for engine servicing. BP confirmed a delay to the start-up of a Gulf of Mexico "
+            + "project, and Unilever completed the sale of a food brand.";
+    private static final String WEEK_NEWS = "National Grid's half-year results showed higher investment and an "
+            + "unchanged dividend policy. Rolls-Royce won a long-term engine maintenance contract, and BP appointed "
+            + "a new finance director.";
+    private static final String MONTH_NEWS = "Results dominated November. Scottish Mortgage reported a fall in its "
+            + "private company valuations, BP cut its quarterly buyback and National Grid completed a disposal.";
+
+    private static Sample daily(String name, String about, DailySummary s, String whatHappened) {
+        return new Sample(name, EmailKind.DAILY, about,
+                DailySummaryRenderer.render(s, NAME, APP_URL, whatHappened));
     }
 
-    private static Sample roundup(String name, String about, PeriodSummary s) {
-        return new Sample(name, s.kind(), about, RoundupRenderer.render(s, NAME, APP_URL));
+    private static Sample roundup(String name, String about, PeriodSummary s, String whatHappened) {
+        return new Sample(name, s.kind(), about, RoundupRenderer.render(s, NAME, APP_URL, whatHappened));
     }
 
     // Dates: the daily is Monday 14 Dec 2026's close; the weekly covers 7–11 Dec, the monthly November.

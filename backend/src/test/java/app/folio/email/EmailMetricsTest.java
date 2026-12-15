@@ -30,9 +30,10 @@ class EmailMetricsTest {
         when(sender.createMimeMessage()).thenReturn(new JavaMailSenderImpl().createMimeMessage());
         when(mail.sender()).thenReturn(Optional.of(sender));
         when(mail.from()).thenReturn("folio@example.test");
-        EmailService email = new EmailService(mock(EmailSettingsService.class), daily,
-                mock(PeriodSummaryService.class), mail, mock(AuthProperties.class), mock(TradingCalendar.class),
-                registry);
+        EmailSettingsService settings = mock(EmailSettingsService.class);
+        when(settings.get()).thenReturn(mock(EmailSettings.class));
+        EmailService email = new EmailService(settings, daily, mock(PeriodSummaryService.class), mail,
+                mock(AuthProperties.class), mock(TradingCalendar.class), registry, mock(WhatHappenedService.class));
 
         for (int i = 0; i < 2; i++) {
             email.attempt(EmailKind.DAILY, LocalDate.of(2026, 12, 15), "me@example.test", Instant.now());

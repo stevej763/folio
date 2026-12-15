@@ -38,7 +38,7 @@ export function DailyEmailSettingsForm() {
   return (
     <>
       <EmailForm
-        key={`${s.enabled}|${s.recipient}|${s.sendTime}|${JSON.stringify(roundupFlags(s))}`}
+        key={`${s.enabled}|${s.recipient}|${s.sendTime}|${JSON.stringify(roundupFlags(s))}|${s.whatHappened}`}
         settings={s}
         save={save}
         test={test}
@@ -62,6 +62,7 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
   const [sendTime, setSendTime] = useState(s.sendTime)
   const saved = roundupFlags(s)
   const [roundups, setRoundups] = useState<RoundupFlags>(saved)
+  const [whatHappened, setWhatHappened] = useState(s.whatHappened)
   const [kind, setKind] = useState<EmailKind>('DAILY')
 
   const configured = s.mailConfigured
@@ -70,13 +71,14 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
     enabled !== s.enabled ||
     recipient.trim() !== (s.recipient ?? '') ||
     sendTime !== s.sendTime ||
+    whatHappened !== s.whatHappened ||
     ROUNDUPS.some((r) => roundups[r.kind] !== saved[r.kind])
   const failures = (s.roundups ?? []).filter((r) => r.lastError)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     test.reset()
-    await save.mutateAsync({ enabled, recipient: recipient.trim() || null, sendTime, roundups })
+    await save.mutateAsync({ enabled, recipient: recipient.trim() || null, sendTime, roundups, whatHappened })
   }
 
   return (
@@ -115,6 +117,26 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
           </li>
         ))}
       </ul>
+      <fieldset className="setting-fields">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={whatHappened}
+            disabled={!s.aiAvailable}
+            onChange={(e) => setWhatHappened(e.target.checked)}
+          />
+          Add an AI “What happened” paragraph
+        </label>
+      </fieldset>
+      <p className="setting-hint">
+        {s.aiAvailable ? (
+          'A few sentences in the daily, weekly and monthly emails, written by Claude from the filings and headlines for your holdings.'
+        ) : (
+          <>
+            Needs a Claude API key: add <code>ANTHROPIC_API_KEY</code> to <code>.env</code> and restart the app.
+          </>
+        )}
+      </p>
       <fieldset className="setting-fields" disabled={!configured}>
         <label className="field">
           Send to
@@ -132,7 +154,7 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
         </label>
       </fieldset>
       <div className="email-actions">
-        <button type="submit" className="button-primary" disabled={!configured || !dirty || save.isPending}>
+        <button type="submit" className="button-primary" disabled={!dirty || save.isPending}>
           {save.isPending ? 'Saving…' : 'Save'}
         </button>
         <button

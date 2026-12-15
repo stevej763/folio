@@ -100,6 +100,8 @@ function email(overrides: Partial<EmailSettings> = {}): EmailSettings {
     lastAttemptAt: null,
     lastError: null,
     roundups: [],
+    whatHappened: false,
+    aiAvailable: true,
     ...overrides,
   }
 }

@@ -36,7 +36,12 @@ public final class DailySummaryRenderer {
 
     /** {@code name} is who the greeting is for (the login name); null or blank leaves it as plain "Hi". */
     public static Email render(DailySummary s, String name, String appUrl) {
-        return new Email(subject(s), text(s, name, appUrl), html(s, name, appUrl));
+        return render(s, name, appUrl, null);
+    }
+
+    /** {@code whatHappened} is the AI paragraph; null leaves it out. */
+    public static Email render(DailySummary s, String name, String appUrl, String whatHappened) {
+        return new Email(subject(s), text(s, name, appUrl, whatHappened), html(s, name, appUrl, whatHappened));
     }
 
     /** "Hi Steve, here's your daily portfolio update for Friday 11 Dec." */
@@ -49,7 +54,7 @@ public final class DailySummaryRenderer {
         return "Daily Portfolio Update for " + SUBJECT_DAY.format(s.asOf());
     }
 
-    private static String text(DailySummary s, String name, String appUrl) {
+    private static String text(DailySummary s, String name, String appUrl, String whatHappened) {
         StringBuilder out = new StringBuilder();
         out.append(greeting(s, name)).append("\n\n");
         String quip = DailyQuips.pick(s.asOf(), s.dayChangePercent());
@@ -76,6 +81,9 @@ public final class DailySummaryRenderer {
         }
         if (s.cash() != null) {
             out.append("Cash: ").append(pounds(s.cash(), 2)).append('\n');
+        }
+        if (whatHappened != null) {
+            out.append('\n').append(EmailFormat.whatHappenedText(whatHappened));
         }
         textMarkets(out, s);
         textMovers(out, "Top gainers", s.gainers());
@@ -145,7 +153,7 @@ public final class DailySummaryRenderer {
         }
     }
 
-    private static String html(DailySummary s, String name, String appUrl) {
+    private static String html(DailySummary s, String name, String appUrl, String whatHappened) {
         StringBuilder out = new StringBuilder();
         out.append("<!DOCTYPE html><html><body style=\"margin:0;padding:24px;background:#f5f5f4;")
                 .append("font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;")
@@ -182,6 +190,9 @@ public final class DailySummaryRenderer {
         }
         if (!facts.isEmpty()) {
             row(out, "<div style=\"font-size:13px;color:" + MUTED + ";padding-top:8px\">" + facts + "</div>");
+        }
+        if (whatHappened != null) {
+            row(out, EmailFormat.whatHappenedHtml(whatHappened));
         }
         htmlMarkets(out, s);
         htmlMovers(out, "Top gainers", s.gainers());

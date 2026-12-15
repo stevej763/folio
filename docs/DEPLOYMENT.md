@@ -260,6 +260,20 @@ future dividend dates, so these are estimated from the same dates a year earlier
 held now, and the email says so. Round-ups still go out on bank holidays. Previewed early, a round-up
 covers its period so far.
 
+#### "What happened"
+
+The daily, weekly and monthly emails can carry a short paragraph, labelled *AI generated*, on what
+happened to your holdings: written by Claude (one request per email) from their filings and headlines.
+It says nothing about price moves. To switch it on, set `ANTHROPIC_API_KEY` in `.env`, restart, then
+tick *Add an AI "What happened" paragraph* on the Account page and save. It doesn't need filing
+summaries or news triage, though it reads better with both: without them it works from filing titles
+and unrated headlines.
+
+Sent to Anthropic: the names of the companies you hold, with their filing summaries or titles and
+their headlines (at most 40 items). No values, share counts or prices from your portfolio. If there is
+no news, or the request fails, the email goes without the paragraph. It can be wrong, so check before
+acting on it.
+
 ### Metrics
 
 The app serves Prometheus metrics at `http://<this-server-LAN-IP>:<METRICS_PORT>/actuator/prometheus`
@@ -355,7 +369,7 @@ pg_dump -Fc -h db-host -U folio folio > /backups/folio-$(date +%F).dump
 | `COMPANIES_HOUSE_API_KEY` | – | Companies House filings for UK companies. Must be a key for the **Live** environment (a sandbox key gets 401). |
 | `MARKETAUX_API_KEY` | – | Optional. Marketaux news with per-company sentiment. Free plan: 25 requests/day, 3 articles each, so it polls hourly with all companies in one request. |
 | `GUARDIAN_API_KEY` | – | Optional. Guardian articles searched by company name (free developer key, non-commercial use: 500 calls/day). |
-| `ANTHROPIC_API_KEY` | – | Optional. Claude API key for filing summaries and news triage. |
+| `ANTHROPIC_API_KEY` | – | Optional. Claude API key for filing summaries, news triage and the emails' "What happened" paragraph. |
 | `CLAUDE_SUMMARIES_ENABLED` | `false` | Summarise RNS filings (needs the key). See *Filing summaries*. |
 | `CLAUDE_TRIAGE_ENABLED` | `false` | AI relevance and story grouping for news (needs the key). See *News triage*. |
 | `T212_ISA_API_KEY`, `T212_ISA_API_SECRET` | – | Optional. Trading 212 Stocks ISA key pair (Settings → API in the T212 app). Owned holdings then sync from T212 every 15 minutes in UK business hours and every 2 hours outside them, and can't be edited by hand; orders and dividends sync hourly (every 6 hours outside business hours). Give the key only the read scopes `account`, `portfolio`, `metadata`, `history:orders` and `history:dividends`, and restrict it to the server's public IP. A missing history scope shows as an error on the Status page; holdings still sync. |
