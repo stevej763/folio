@@ -14,6 +14,8 @@ public record FeedItem(String key,
                        String url,
                        String source,
                        String summary,
+                       /* An AI-written summary of a filing; null if it has none. */
+                       String aiSummary,
                        Instant publishedAt,
                        List<CompanyRef> companies,
                        String filingType,

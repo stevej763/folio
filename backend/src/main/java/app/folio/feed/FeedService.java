@@ -111,7 +111,7 @@ public class FeedService {
                 limit :limit
                 """.formatted(where);
         return jdbc.query(sql, p, (rs, i) -> new FeedItem("news-" + rs.getLong("id"), Kind.NEWS, rs.getLong("id"),
-                rs.getString("title"), rs.getString("url"), rs.getString("publisher"), rs.getString("summary"),
+                rs.getString("title"), rs.getString("url"), rs.getString("publisher"), rs.getString("summary"), null,
                 rs.getTimestamp("published_at").toInstant(), companies(rs), null, null, false, rs.getBoolean("kept")));
     }
 
@@ -135,7 +135,7 @@ public class FeedService {
                     : " and f.filed_at <= :cursorAt");
         }
         String sql = """
-                select f.id, f.source, f.type, f.category, f.title, f.url, f.filed_at, f.noisy, c.symbol, c.name
+                select f.id, f.source, f.type, f.category, f.title, f.url, f.filed_at, f.noisy, f.summary, c.symbol, c.name
                 from filing f
                 join company c on c.id = f.company_id
                 join watchlist_item w on w.company_id = c.id
@@ -145,6 +145,7 @@ public class FeedService {
                 """.formatted(where);
         return jdbc.query(sql, p, (rs, i) -> new FeedItem("filing-" + rs.getLong("id"), Kind.FILING, rs.getLong("id"),
                 rs.getString("title"), rs.getString("url"), sourceLabel(rs.getString("source")), null,
+                rs.getString("summary"),
                 rs.getTimestamp("filed_at").toInstant(),
                 List.of(new CompanyRef(rs.getString("symbol"), rs.getString("name"), null)),
                 rs.getString("type"), rs.getString("category"), rs.getBoolean("noisy"), false));
