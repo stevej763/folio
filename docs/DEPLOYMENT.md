@@ -266,7 +266,7 @@ The daily, weekly and monthly emails can carry a short section, labelled *AI gen
 happened to your holdings: a sentence on the day, week or month, then a line or two for each company with
 news. It is written by Claude (one request per email) from their filings and headlines.
 It says nothing about price moves. To switch it on, set `ANTHROPIC_API_KEY` in `.env`, restart, then
-tick *Add an AI "What happened" paragraph* on the Account page and save. It doesn't need filing
+tick *AI Summary* on the Account page and save. It doesn't need filing
 summaries or news triage, though it reads better with both: without them it works from filing titles
 and unrated headlines.
 

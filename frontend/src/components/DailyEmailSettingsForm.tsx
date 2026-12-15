@@ -125,7 +125,7 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
             disabled={!s.aiAvailable}
             onChange={(e) => setWhatHappened(e.target.checked)}
           />
-          Add an AI “What happened” paragraph
+          AI Summary
         </label>
       </fieldset>
       <p className="setting-hint">
