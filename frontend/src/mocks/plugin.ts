@@ -170,7 +170,7 @@ class LiveStream {
 function sendLogo(url: URL, res: ServerResponse) {
   const symbol = decodeURIComponent(url.pathname.split('/').pop() ?? '').replace(/\.svg$/, '')
   const company = COMPANIES.find((c) => c.symbol === symbol)
-  const colours: Record<string, string> = { 'VOD.L': '#c8102e', 'AZN.L': '#830051', AAPL: '#1d1d1f', MSFT: '#2f6fdb' }
+  const colours: Record<string, string> = { 'HSBA.L': '#db0011', 'AZN.L': '#830051', AAPL: '#1d1d1f', MSFT: '#2f6fdb' }
   const letter = (company?.name ?? symbol).charAt(0).toUpperCase()
   res.setHeader('Content-Type', 'image/svg+xml')
   res.end(
