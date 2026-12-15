@@ -204,7 +204,8 @@ public class TriageSweeper {
             String ref = answer.path("story").asString("").strip().toUpperCase(Locale.ROOT);
             Long known = storyOf.get(ref);
             boolean joins = known != null && near(startOf.get(ref), article.publishedAt());
-            long storyId = joins ? known : article.articleId();
+            // A story it already has stands, so its twins must join that one.
+            long storyId = article.storyId() != null ? article.storyId() : joins ? known : article.articleId();
             storyOf.put(id, storyId);
             startOf.put(id, joins ? startOf.get(ref) : article.publishedAt());
             if (!joins) {

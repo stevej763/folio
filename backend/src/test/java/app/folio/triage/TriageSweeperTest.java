@@ -130,6 +130,20 @@ class TriageSweeperTest extends IntegrationTest {
     }
 
     @Test
+    void keepsTheStoryAnArticleAlreadyHasForAnotherCompany() {
+        article(1, SALE, 5);
+        article(2, "Vodafone agrees sale of its Italian business to Swisscom", 4);
+        jdbc.update("update article set story_id = 99 where id = 1");
+        reply("""
+                {"articles":[{"id":"A1","relevance":"MAIN","story":"A1"}]}""");
+
+        sweeper.sweep();
+
+        assertThat(judgement(1)).containsEntry("story_id", 99L);
+        assertThat(judgement(2)).containsEntry("story_id", 99L);
+    }
+
+    @Test
     void retriesBadRepliesThreeTimesThenGivesUp() {
         article(1, SALE, 1);
         reply("not json");

@@ -39,7 +39,9 @@ class TriageStore {
     record Company(long id, String symbol, String name, String industry) {
     }
 
-    record Pending(long articleId, String title, String summary, String publisher, Instant publishedAt) {
+    /** {@code storyId} is set when another company's triage has already grouped the article. */
+    record Pending(long articleId, String title, String summary, String publisher, Instant publishedAt,
+                   Long storyId) {
     }
 
     /** A story already known for a company: its earliest report. */
@@ -55,11 +57,13 @@ class TriageStore {
 
     /** Oldest first, so the earliest report of a story is the one that starts it. */
     List<Pending> pending(long companyId, Instant since) {
-        return jdbc.query("select a.id, a.title, a.summary, a.publisher, a.published_at " + PENDING
+        return jdbc.query("select a.id, a.title, a.summary, a.publisher, a.published_at, a.story_id "
+                        + PENDING
                         + " and ac.company_id = :company order by a.published_at, a.id limit 500",
                 pending(since).addValue("company", companyId),
                 (rs, i) -> new Pending(rs.getLong("id"), rs.getString("title"), rs.getString("summary"),
-                        rs.getString("publisher"), rs.getTimestamp("published_at").toInstant()));
+                        rs.getString("publisher"), rs.getTimestamp("published_at").toInstant(),
+                        rs.getObject("story_id", Long.class)));
     }
 
     int pendingCount(Instant since) {
