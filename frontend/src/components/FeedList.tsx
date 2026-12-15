@@ -1,7 +1,7 @@
 import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useBlockPublisher, useFeed, useKeepArticle } from '../api/hooks'
-import type { FeedFilters, FeedItem } from '../api/types'
+import type { AiRelevance, FeedFilters, FeedItem } from '../api/types'
 import { useDebounced } from '../hooks/useDebounced'
 import { useDisclosure } from '../hooks/useDisclosure'
 import { NO_HOVER, PHONE, useMediaQuery } from '../hooks/useMediaQuery'
@@ -168,14 +168,14 @@ function FeedRow({ item }: { item: FeedItem }) {
       block.mutate(item.source!)
     }
   }
-  const aside = isNews ? lowRelevance(item) : null
+  const rating = isNews ? aiRating(item) : null
   const [showAlso, setShowAlso] = useState(false)
   const classes = [
     'feed-item',
     item.kind.toLowerCase(),
     item.noisy && 'noisy',
     item.kept && 'kept',
-    aside && 'low-relevance',
+    isNews && lowRelevance(item) && 'low-relevance',
   ]
   return (
     <li className={classes.filter(Boolean).join(' ')}>
@@ -204,7 +204,7 @@ function FeedRow({ item }: { item: FeedItem }) {
       </a>
       {item.summary && <p className="feed-summary">{truncate(item.summary, 280)}</p>}
       {item.aiSummary && <AiText>{item.aiSummary}</AiText>}
-      {aside && <AiText>{aside}</AiText>}
+      {rating && <AiText>{rating}</AiText>}
       {item.also.length > 0 && (
         <div className="feed-also">
           <button type="button" aria-expanded={showAlso} onClick={() => setShowAlso(!showAlso)}>
@@ -454,19 +454,26 @@ function PhoneFeedFilters({ selects, typeSelect, typeOn, options, search, search
   )
 }
 
-/** What to say when the AI thinks an item isn't really news about any company shown on it; else null. */
-function lowRelevance({ companies }: FeedItem): string | null {
-  if (!companies.every((c) => c.aiRelevance === 'MENTION' || c.aiRelevance === 'UNRELATED')) return null
-  const named = (level: string) =>
-    companies
-      .filter((c) => c.aiRelevance === level)
-      .map((c) => c.name)
-      .join(' and ')
-  const mentioned = named('MENTION')
-  const unrelated = named('UNRELATED')
-  return [mentioned && `Only a passing mention of ${mentioned}.`, unrelated && `Not about ${unrelated}.`]
-    .filter(Boolean)
-    .join(' ')
+/** How each of the AI's levels reads, in the order they are listed. */
+const AI_RATINGS: [AiRelevance, (names: string) => string][] = [
+  ['MAIN', (names) => `Mainly about ${names}.`],
+  ['AFFECTS', (names) => `Affects ${names}.`],
+  ['MENTION', (names) => `Only a passing mention of ${names}.`],
+  ['UNRELATED', (names) => `Not about ${names}.`],
+]
+
+/** The AI's rating of an item against the companies shown on it; null if it hasn't judged any. */
+function aiRating({ companies }: FeedItem): string | null {
+  const lines = AI_RATINGS.flatMap(([level, text]) => {
+    const names = companies.filter((c) => c.aiRelevance === level).map((c) => c.name)
+    return names.length > 0 ? [text(names.join(' and '))] : []
+  })
+  return lines.length > 0 ? lines.join(' ') : null
+}
+
+/** Whether the AI thinks an item isn't really news about any company shown on it. */
+function lowRelevance({ companies }: FeedItem): boolean {
+  return companies.every((c) => c.aiRelevance === 'MENTION' || c.aiRelevance === 'UNRELATED')
 }
 
 function truncate(text: string, max: number): string {

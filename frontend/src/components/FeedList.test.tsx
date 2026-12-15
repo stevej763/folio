@@ -302,4 +302,23 @@ describe('FeedList AI triage', () => {
     fireEvent.click(within(row).getByRole('button', { name: '+1 more report' }))
     expect(screen.getByRole('link', { name: 'London shares rise' })).toBeInTheDocument()
   })
+
+  it('shows the rating of relevant news without dimming it, company by company', async () => {
+    const item = feedItem('news-44', new Date().toISOString(), {
+      title: 'Grocers cut prices',
+      companies: [
+        { symbol: 'TSCO.L', name: 'Tesco', relevance: 0.9, aiRelevance: 'MAIN' },
+        { symbol: 'ULVR.L', name: 'Unilever', relevance: 0.6, aiRelevance: 'AFFECTS' },
+      ],
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items: [item], nextCursor: null }))),
+    )
+    renderFeed()
+
+    const row = (await screen.findByText('Grocers cut prices')).closest('.feed-item') as HTMLElement
+    expect(row).toHaveTextContent('AI generated Mainly about Tesco. Affects Unilever.')
+    expect(row).not.toHaveClass('low-relevance')
+  })
 })

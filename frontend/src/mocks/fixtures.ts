@@ -974,6 +974,7 @@ export function buildFeed(now: Date): FeedItem[] {
       title: 'Lloyds keeps guidance as motor finance provision weighs on third quarter',
       summary:
         'The lender held its 2026 targets for net interest income and return on tangible equity, while setting aside a further sum for potential redress over historical car loan commissions.',
+      aiRelevance: 'MAIN',
     },
     { at: ago(47), symbols: [['RR.L', 0.9]], source: 'Proactive Investors', title: 'Rolls-Royce upgraded' },
     {
@@ -1024,6 +1025,7 @@ export function buildFeed(now: Date): FeedItem[] {
       title: 'National Grid weighs sale of stake in US transmission arm, sources say',
       summary:
         'National Grid has held early talks with infrastructure investors about selling a minority stake, according to people familiar with the discussions.',
+      aiRelevance: 'MAIN',
     },
     { at: ago(170), symbols: [['AAPL', 0.9]], source: 'Bloomberg', title: 'Apple unveils new chip' },
     {
@@ -1040,6 +1042,7 @@ export function buildFeed(now: Date): FeedItem[] {
       title: 'UK manufacturing output rises for third month as aerospace orders pick up',
       summary:
         'Official figures showed factory output growing again, helped by civil aerospace; Rolls-Royce was cited among firms hiring.',
+      aiRelevance: 'AFFECTS',
     },
     {
       at: ago(320),
