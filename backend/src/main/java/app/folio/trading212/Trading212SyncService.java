@@ -32,13 +32,16 @@ public class Trading212SyncService {
     private final Trading212Client client;
     private final InstrumentResolver resolver;
     private final HoldingsWriter writer;
+    private final Trading212Metrics metrics;
     private final Clock clock;
     private final ReentrantLock lock = new ReentrantLock();
 
-    public Trading212SyncService(Trading212Client client, InstrumentResolver resolver, HoldingsWriter writer) {
+    public Trading212SyncService(Trading212Client client, InstrumentResolver resolver, HoldingsWriter writer,
+                                 Trading212Metrics metrics) {
         this.client = client;
         this.resolver = resolver;
         this.writer = writer;
+        this.metrics = metrics;
         this.clock = Clock.systemUTC();
     }
 
@@ -100,12 +103,14 @@ public class Trading212SyncService {
             }
         }
         if (fetched.isEmpty()) {
+            metrics.sync("holdings", Trading212Metrics.Outcome.FAILED);
             return new SyncResult(Result.FAILED, 0, 0, 0, errors);
         }
         boolean complete = errors.isEmpty();
         var outcome = writer.apply(fetched, EnumSet.copyOf(client.accounts()), complete, now);
         log.info("Trading 212 sync: {} holdings, {} new, {} sold{}", outcome.holdings(), outcome.added(),
                 outcome.sold(), complete ? "" : " (incomplete: sold check skipped)");
+        metrics.sync("holdings", complete ? Trading212Metrics.Outcome.SUCCESS : Trading212Metrics.Outcome.PARTIAL);
         return new SyncResult(complete ? Result.SYNCED : Result.PARTIAL, outcome.holdings(), outcome.added(),
                 outcome.sold(), errors);
     }

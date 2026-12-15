@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.client.HttpClientErrorException;
 
 import app.folio.IntegrationTest;
+import io.micrometer.core.instrument.MeterRegistry;
 import app.folio.ingest.ProviderCursorRepository;
 import app.folio.trading212.Trading212Models.Dividend;
 import app.folio.trading212.Trading212Models.Fill;
@@ -54,6 +55,9 @@ class HistorySyncTest extends IntegrationTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    MeterRegistry registry;
 
     @BeforeEach
     void configure() {
@@ -140,13 +144,22 @@ class HistorySyncTest extends IntegrationTest {
                 HttpStatus.FORBIDDEN, "Forbidden", null, "Scope( history:orders ) missing for API key".getBytes(), null));
         when(trading212.dividends(BrokerAccount.ISA, null)).thenReturn(new Page<>(List.of(
                 dividend("d1", "VODl_EQ", "5.00", "2026-08-01T00:00:00Z")), null));
+        double ordersFailed = syncs("orders", "failed");
+        double dividendsSynced = syncs("dividends", "success");
 
         var result = history.sync();
+
+        assertThat(syncs("orders", "failed") - ordersFailed).isEqualTo(1);
+        assertThat(syncs("dividends", "success") - dividendsSynced).isEqualTo(1);
 
         assertThat(result.dividends()).isEqualTo(1);
         assertThat(result.errors()).singleElement().asString().contains("history:orders");
         assertThat(history.status(BrokerAccount.ISA, HistorySyncService.Kind.ORDERS).lastError()).contains("403");
         assertThat(history.status(BrokerAccount.ISA, HistorySyncService.Kind.DIVIDENDS).count()).isEqualTo(1);
+    }
+
+    private double syncs(String type, String outcome) {
+        return registry.get("folio.trading212.sync").tags("type", type, "outcome", outcome).counter().count();
     }
 
     private static HistoricalOrder order(long id, String ticker, String side, String quantity, String price,
