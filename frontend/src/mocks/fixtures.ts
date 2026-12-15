@@ -6,6 +6,7 @@
 import type {
   BlockedPublisher,
   Company,
+  AiRelevance,
   FeedItem,
   IndexQuote,
   ProviderCursor,
@@ -358,9 +359,9 @@ export function buildWatchlist(now: Date): WatchlistItem[] {
   ]
 }
 
-const co = (symbol: string, relevance: number | null = 0.9) => {
+const co = (symbol: string, relevance: number | null = 0.9, aiRelevance: AiRelevance | null = null) => {
   const c = findCompany(symbol)!
-  return { symbol: c.symbol, name: c.name, relevance }
+  return { symbol: c.symbol, name: c.name, relevance, aiRelevance }
 }
 
 interface NewsSeed {
@@ -371,6 +372,10 @@ interface NewsSeed {
   summary?: string
   kept?: boolean
   url?: string
+  /** The AI's judgement, for every company on the item. */
+  aiRelevance?: AiRelevance
+  /** Other reports of the same story. */
+  also?: { at: Date; source: string; title: string }[]
 }
 
 interface FilingSeed {
@@ -399,11 +404,21 @@ export function newsItem(seed: NewsSeed): FeedItem {
     summary: seed.summary ?? null,
     aiSummary: null,
     publishedAt: iso(seed.at),
-    companies: seed.symbols.map(([s, r]) => co(s, r)),
+    companies: seed.symbols.map(([s, r]) => co(s, r, seed.aiRelevance ?? null)),
     filingType: null,
     category: null,
     noisy: false,
     kept: seed.kept ?? false,
+    also: (seed.also ?? []).map((other) => {
+      const otherId = nextNewsId++
+      return {
+        id: otherId,
+        title: other.title,
+        url: `https://example.com/news/${otherId}`,
+        source: other.source,
+        publishedAt: iso(other.at),
+      }
+    }),
   }
 }
 
@@ -424,6 +439,7 @@ export function filingItem(seed: FilingSeed): FeedItem {
     category: seed.category,
     noisy: seed.noisy ?? false,
     kept: false,
+    also: [],
   }
 }
 
@@ -585,6 +601,11 @@ export function buildFeed(now: Date): FeedItem[] {
       title: 'Vodafone first-half profit beats forecasts as Germany stabilises',
       summary:
         'Vodafone reported adjusted EBITDAaL ahead of analyst consensus for the six months to September, saying service revenue in Germany, its largest market, returned to growth for the first time in two years.',
+      aiRelevance: 'MAIN',
+      also: [
+        { at: ago(3), source: 'City A.M.', title: 'Vodafone tops forecasts as German business returns to growth' },
+        { at: ago(2), source: 'Sky News', title: 'Vodafone says Germany is growing again' },
+      ],
     },
     {
       at: ago(18),
@@ -601,6 +622,20 @@ export function buildFeed(now: Date): FeedItem[] {
         'The lender held its 2026 targets for net interest income and return on tangible equity, while setting aside a further sum for potential redress over historical car loan commissions.',
     },
     { at: ago(47), symbols: [['RR.L', 0.9]], source: 'Proactive Investors', title: 'Rolls-Royce upgraded' },
+    {
+      at: ago(52),
+      symbols: [['LLOY.L', 0.6]],
+      source: 'City A.M.',
+      title: 'FTSE 100 closes higher as Lloyds, miners and housebuilders rally',
+      aiRelevance: 'MENTION',
+    },
+    {
+      at: ago(58),
+      symbols: [['BOO.L', 0.6]],
+      source: 'Wisevoter',
+      title: 'Boohoo Mountain trail reopens to walkers after winter repairs',
+      aiRelevance: 'UNRELATED',
+    },
     {
       at: ago(66),
       symbols: [['AZN.L', 0.9]],

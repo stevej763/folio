@@ -111,6 +111,18 @@ export interface Portfolio {
 
 export type FeedKind = 'NEWS' | 'FILING'
 
+/** The AI's judgement of a news item against one company. */
+export type AiRelevance = 'MAIN' | 'AFFECTS' | 'MENTION' | 'UNRELATED'
+
+/** Another report of the same story as a feed item. */
+export interface FeedMember {
+  id: number
+  title: string
+  url: string
+  source: string | null
+  publishedAt: string
+}
+
 export interface FeedItem {
   key: string
   kind: FeedKind
@@ -122,12 +134,14 @@ export interface FeedItem {
   /** An AI-written summary of a filing. */
   aiSummary: string | null
   publishedAt: string
-  companies: { symbol: string; name: string; relevance: number | null }[]
+  companies: { symbol: string; name: string; relevance: number | null; aiRelevance: AiRelevance | null }[]
   filingType: string | null
   category: string | null
   noisy: boolean
   /** Kept articles are never removed by the 6-month retention clean-up. */
   kept: boolean
+  /** Later reports of the same story, oldest first. */
+  also: FeedMember[]
 }
 
 export interface FeedPage {
@@ -197,6 +211,26 @@ export interface SummaryStatus {
   today: {
     filings: number
     filingCap: number
+    inputTokens: number
+    outputTokens: number
+    tokenCap: number
+    estimatedCostUsd: number
+  }
+}
+
+export interface TriageStatus {
+  enabled: boolean
+  /** An API key is set. */
+  configured: boolean
+  model: string
+  /** Article and company links waiting to be judged. */
+  pending: number
+  lastError: string | null
+  /** Set while the API account is out of credit. */
+  pausedUntil: string | null
+  today: {
+    calls: number
+    articles: number
     inputTokens: number
     outputTokens: number
     tokenCap: number

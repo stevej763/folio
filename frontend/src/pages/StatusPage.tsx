@@ -9,6 +9,7 @@ import {
   useRunProvider,
   useStorage,
   useSummaryStatus,
+  useTriageStatus,
   useSnapshotStatus,
   useSyncBankHolidays,
   useTrading212Status,
@@ -40,6 +41,7 @@ export function StatusPage() {
       <Providers />
       <Problems />
       <Summaries />
+      <Triage />
       <div className="status-columns">
         <StorageSection />
         <Blocklist />
@@ -481,6 +483,53 @@ function Summaries() {
             <dt>Today</dt>
             <dd>
               {s.today.filings} of {s.today.filingCap} filings,{' '}
+              {(s.today.inputTokens + s.today.outputTokens).toLocaleString('en-GB')} of{' '}
+              {s.today.tokenCap.toLocaleString('en-GB')} tokens
+            </dd>
+            <dt>Cost today</dt>
+            <dd>About ${s.today.estimatedCostUsd.toFixed(4)}</dd>
+            <dt>Model</dt>
+            <dd>{s.model}</dd>
+            {s.lastError && (
+              <>
+                <dt>Last error</dt>
+                <dd className="state-error">{s.lastError}</dd>
+              </>
+            )}
+          </dl>
+        </>
+      )}
+    </section>
+  )
+}
+
+/** AI relevance and story grouping of news: the queue, today's use against its cap, and anything wrong. */
+function Triage() {
+  const { data: s } = useTriageStatus()
+  if (!s) return null
+  return (
+    <section className="panel" aria-labelledby="triage-heading">
+      <h2 id="triage-heading" className="panel-title">
+        News triage
+      </h2>
+      {!s.enabled || !s.configured ? (
+        <p className="muted">
+          Off. Set <code>ANTHROPIC_API_KEY</code> and <code>CLAUDE_TRIAGE_ENABLED=true</code> in <code>.env</code> and
+          restart to have AI rate and group news.
+        </p>
+      ) : (
+        <>
+          {s.pausedUntil && (
+            <p className="state-error">
+              Paused until {formatLondonTime(s.pausedUntil)}: the Claude API account is out of credit.
+            </p>
+          )}
+          <dl className="storage">
+            <dt>Waiting</dt>
+            <dd>{s.pending.toLocaleString('en-GB')}</dd>
+            <dt>Today</dt>
+            <dd>
+              {s.today.articles.toLocaleString('en-GB')} articles in {s.today.calls.toLocaleString('en-GB')} requests,{' '}
               {(s.today.inputTokens + s.today.outputTokens).toLocaleString('en-GB')} of{' '}
               {s.today.tokenCap.toLocaleString('en-GB')} tokens
             </dd>

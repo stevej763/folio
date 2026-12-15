@@ -11,6 +11,7 @@ import type {
   ProviderInfo,
   Storage,
   SummaryStatus,
+  TriageStatus,
   Trading212Status,
   BrokerDividend,
   BrokerOrder,
@@ -479,6 +480,7 @@ export class MockApi {
     if (route === 'POST /api/admin/ingest/run') return this.runProvider(params.get('provider') ?? '')
     if (route === 'GET /api/admin/storage') return json(this.storage())
     if (route === 'GET /api/admin/summaries') return json(this.summaries())
+    if (route === 'GET /api/admin/triage') return json(this.triage())
     if (route === 'GET /api/admin/blocked-publishers') return json(this.blocked)
     if (route === 'POST /api/admin/blocked-publishers') {
       const name = String((body as { name?: string })?.name ?? '').trim()
@@ -817,6 +819,25 @@ export class MockApi {
         outputTokens: 1_150,
         tokenCap: 500_000,
         estimatedCostUsd: 0.0037,
+      },
+    }
+  }
+
+  private triage(): TriageStatus {
+    return {
+      enabled: true,
+      configured: true,
+      model: 'claude-haiku-5-5',
+      pending: 7,
+      lastError: null,
+      pausedUntil: null,
+      today: {
+        calls: 58,
+        articles: 412,
+        inputTokens: 96_300,
+        outputTokens: 11_800,
+        tokenCap: 600_000,
+        estimatedCostUsd: 0.0155,
       },
     }
   }

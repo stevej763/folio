@@ -671,6 +671,39 @@
   padding: 3px 0;
 }
 
+/* News the AI thinks isn't really about the company: still readable, and its note stays at full strength. */
+.feed-item.low-relevance .feed-title,
+.feed-item.low-relevance .feed-summary {
+  opacity: 0.6;
+}
+
+.feed-also {
+  font-size: var(--fs-xs);
+}
+
+.feed-also button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.feed-also ul {
+  margin: 2px 0 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 1px solid var(--border);
+  list-style: none;
+}
+
+.feed-also li {
+  padding: 2px 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 /* Never clamped: the whole point is to be read in place of the announcement. */
 .ai-text {
   overflow-wrap: anywhere;

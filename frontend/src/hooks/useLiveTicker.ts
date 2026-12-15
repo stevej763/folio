@@ -20,13 +20,22 @@ export function useLiveTicker() {
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
+    const refreshSoon = () => {
+      clearTimeout(refreshTimer.current)
+      refreshTimer.current = setTimeout(() => client.invalidateQueries({ queryKey: ['feed'] }), REFRESH_DELAY_MS)
+    }
     const source = new EventSource('/api/feed/stream')
     source.addEventListener('ready', () => setConnected(true))
     source.addEventListener('item', (event) => {
       const item = JSON.parse((event as MessageEvent<string>).data) as FeedItem
       setLive((current) => mergeTickerItems(current, [item], TICKER_SIZE))
-      clearTimeout(refreshTimer.current)
-      refreshTimer.current = setTimeout(() => client.invalidateQueries({ queryKey: ['feed'] }), REFRESH_DELAY_MS)
+      refreshSoon()
+    })
+    // Items now grouped under an earlier report drop out; the refresh brings the grouping and any AI notes.
+    source.addEventListener('triaged', (event) => {
+      const grouped = new Set(JSON.parse((event as MessageEvent<string>).data) as string[])
+      setLive((current) => current.filter((item) => !grouped.has(item.key)))
+      refreshSoon()
     })
     source.onerror = () => setConnected(false)
     return () => {

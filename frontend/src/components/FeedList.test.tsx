@@ -273,3 +273,33 @@ describe('FeedList AI summaries', () => {
     expect(screen.getAllByText('AI generated')).toHaveLength(1)
   })
 })
+
+describe('FeedList AI triage', () => {
+  it('flags and dims news that is only a passing mention, and folds other reports away', async () => {
+    const item = feedItem('news-42', new Date().toISOString(), {
+      title: 'FTSE closes higher',
+      companies: [{ symbol: 'VOD.L', name: 'Vodafone', relevance: 0.6, aiRelevance: 'MENTION' }],
+      also: [
+        {
+          id: 43,
+          title: 'London shares rise',
+          url: 'https://example.com/43',
+          source: 'Reuters',
+          publishedAt: new Date().toISOString(),
+        },
+      ],
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items: [item], nextCursor: null }))),
+    )
+    renderFeed()
+
+    const row = (await screen.findByText('FTSE closes higher')).closest('.feed-item') as HTMLElement
+    expect(row).toHaveClass('low-relevance')
+    expect(row).toHaveTextContent('AI generated Only a passing mention of Vodafone.')
+    expect(screen.queryByText('London shares rise')).not.toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: '+1 more report' }))
+    expect(screen.getByRole('link', { name: 'London shares rise' })).toBeInTheDocument()
+  })
+})

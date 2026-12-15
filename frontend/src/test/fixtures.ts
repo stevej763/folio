@@ -11,11 +11,12 @@ export function feedItem(key: string, publishedAt: string, overrides: Partial<Fe
     summary: null,
     aiSummary: null,
     publishedAt,
-    companies: [{ symbol: 'VOD.L', name: 'Vodafone', relevance: 0.9 }],
+    companies: [{ symbol: 'VOD.L', name: 'Vodafone', relevance: 0.9, aiRelevance: null }],
     filingType: null,
     category: null,
     noisy: false,
     kept: false,
+    also: [],
     ...overrides,
   }
 }
