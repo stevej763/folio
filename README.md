@@ -77,8 +77,8 @@ with `gh`), unless you pass `--force`, and always refuses if the worktree has un
 Each worktree's work ends as a PR against `main`, described with `.github/pull_request_template.md`
 (What, Why, Impact, Testing, then a checklist). In Claude Code, `/finish-pr` (`.claude/skills/finish-pr/`) does the whole
 finish: it runs the checks that cover the changed files, checks screenshots when UI or email rendering
-changed, pushes, and opens the PR with `gh pr create --base main`. It stops before pushing if a check
-fails, and never merges. By hand, pick the checks the same way:
+changed, then summarises the work and asks before it pushes and opens the PR with
+`gh pr create --base main`. It stops if a check fails, and never merges. By hand, pick the checks the same way:
 
 | Changed | Run |
 | --- | --- |
