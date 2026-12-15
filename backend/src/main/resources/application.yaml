@@ -134,6 +134,18 @@ app:
         - id: ISA
           api-key: ${T212_ISA_API_KEY:}
           api-secret: ${T212_ISA_API_SECRET:}
+  claude:
+    # AI summaries of FCA RNS filings. Needs both the switch and a key.
+    enabled: ${CLAUDE_SUMMARIES_ENABLED:false}
+    api-key: ${ANTHROPIC_API_KEY:}
+    base-url: https://api.anthropic.com
+    model: claude-haiku-5-5
+    max-input-chars: 12000      # about 4K tokens; the headline figures come first in an RNS
+    max-output-tokens: 300
+    daily-item-cap: 100
+    daily-token-cap: 500000
+    backfill-days: 7
+    scheduler-enabled: true
   history:
     # The nightly portfolio snapshot (London time). It is dated the previous day.
     snapshot-cron: "0 5 0 * * *"

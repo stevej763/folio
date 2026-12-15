@@ -10,6 +10,7 @@ import type {
   Portfolio,
   ProviderInfo,
   Storage,
+  SummaryStatus,
   Trading212Status,
   BrokerDividend,
   BrokerOrder,
@@ -477,6 +478,7 @@ export class MockApi {
     if (route === 'GET /api/admin/ingest/status') return json({ providers: this.providers, cursors: this.cursors })
     if (route === 'POST /api/admin/ingest/run') return this.runProvider(params.get('provider') ?? '')
     if (route === 'GET /api/admin/storage') return json(this.storage())
+    if (route === 'GET /api/admin/summaries') return json(this.summaries())
     if (route === 'GET /api/admin/blocked-publishers') return json(this.blocked)
     if (route === 'POST /api/admin/blocked-publishers') {
       const name = String((body as { name?: string })?.name ?? '').trim()
@@ -795,6 +797,28 @@ export class MockApi {
         : c,
     )
     return json({ provider: name, status: 'started' }, 202)
+  }
+
+  private summaries(): SummaryStatus {
+    return {
+      enabled: true,
+      configured: true,
+      model: 'claude-haiku-5-5',
+      pending: 1,
+      done: 42,
+      skipped: 6,
+      failed: 0,
+      lastError: null,
+      pausedUntil: null,
+      today: {
+        filings: 9,
+        filingCap: 100,
+        inputTokens: 31_400,
+        outputTokens: 1_150,
+        tokenCap: 500_000,
+        estimatedCostUsd: 0.0037,
+      },
+    }
   }
 
   private storage(): Storage {

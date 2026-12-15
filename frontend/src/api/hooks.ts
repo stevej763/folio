@@ -10,6 +10,7 @@ import type {
   FeedPage,
   IndexQuote,
   IngestStatus,
+  SummaryStatus,
   Portfolio,
   Quote,
   SearchResult,
@@ -43,6 +44,7 @@ export const keys = {
   search: (q: string) => ['search', q] as const,
   ingestStatus: ['admin', 'ingest'] as const,
   storage: ['admin', 'storage'] as const,
+  summaries: ['admin', 'summaries'] as const,
   blocked: ['admin', 'blocked'] as const,
   trading212: ['trading212'] as const,
   broker: ['broker'] as const,
@@ -183,6 +185,14 @@ export function useIngestStatus() {
   return useQuery({
     queryKey: keys.ingestStatus,
     queryFn: () => apiGet<IngestStatus>('/api/admin/ingest/status'),
+    refetchInterval: 15_000,
+  })
+}
+
+export function useSummaryStatus() {
+  return useQuery({
+    queryKey: keys.summaries,
+    queryFn: () => apiGet<SummaryStatus>('/api/admin/summaries'),
     refetchInterval: 15_000,
   })
 }

@@ -47,7 +47,7 @@ class QuoteServiceTest {
         }
     };
     private final QuoteService service = new QuoteService(List.of(provider), mock(YahooQuoteProvider.class),
-            new AppProperties(null, null, null, null));
+            new AppProperties(null, null, null, null, null));
 
     @AfterEach
     void stop() {

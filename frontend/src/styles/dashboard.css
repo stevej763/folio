@@ -671,6 +671,21 @@
   padding: 3px 0;
 }
 
+/* Never clamped: the whole point is to be read in place of the announcement. */
+.feed-ai-summary {
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.ai-label {
+  font-family: var(--font-num);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--filing);
+}
+
 .feed-item.noisy .feed-title {
   color: var(--text-muted);
   font-size: var(--fs-sm);

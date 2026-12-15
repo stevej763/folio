@@ -18,6 +18,7 @@ import app.folio.gleif.GleifClient;
 import app.folio.market.FxService;
 import app.folio.rss.RssClient;
 import app.folio.sec.SecClient;
+import app.folio.summary.ClaudeClient;
 import app.folio.yahoo.YahooClient;
 
 /**
@@ -68,4 +69,7 @@ public abstract class IntegrationTest {
 
     @MockitoBean
     protected BankHolidayClient bankHolidays;
+
+    @MockitoBean
+    protected ClaudeClient claude;
 }

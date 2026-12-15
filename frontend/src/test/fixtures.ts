@@ -9,6 +9,7 @@ export function feedItem(key: string, publishedAt: string, overrides: Partial<Fe
     url: `https://example.com/${key}`,
     source: 'Test',
     summary: null,
+    aiSummary: null,
     publishedAt,
     companies: [{ symbol: 'VOD.L', name: 'Vodafone', relevance: 0.9 }],
     filingType: null,

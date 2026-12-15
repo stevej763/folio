@@ -381,6 +381,7 @@ interface FilingSeed {
   category: string
   title: string
   noisy?: boolean
+  aiSummary?: string
 }
 
 let nextNewsId = 1
@@ -396,6 +397,7 @@ export function newsItem(seed: NewsSeed): FeedItem {
     url: seed.url ?? `https://example.com/news/${id}`,
     source: seed.source,
     summary: seed.summary ?? null,
+    aiSummary: null,
     publishedAt: iso(seed.at),
     companies: seed.symbols.map(([s, r]) => co(s, r)),
     filingType: null,
@@ -415,6 +417,7 @@ export function filingItem(seed: FilingSeed): FeedItem {
     url: `https://example.com/filings/${id}`,
     source: seed.source,
     summary: null,
+    aiSummary: seed.aiSummary ?? null,
     publishedAt: iso(seed.at),
     companies: [co(seed.symbol, null)],
     filingType: seed.filingType,
@@ -442,6 +445,8 @@ export function buildFeed(now: Date): FeedItem[] {
       filingType: 'Half-year Report',
       category: 'Financial Results',
       title: 'Half-year results for the six months ended 30 September 2026',
+      aiSummary:
+        'Group revenue rose 2.0% to €19.4bn and adjusted EBITDAaL grew 6.8% to €5.7bn, with Germany returning to service revenue growth in the second quarter while the UK and Africa stayed ahead of plan. Full-year guidance is now at the upper end of the previous ranges, the interim dividend is 2.25 eurocents a share, payable on 5 February 2027, and the €500m buyback continues.',
     },
     {
       at: am(7),
@@ -450,6 +455,8 @@ export function buildFeed(now: Date): FeedItem[] {
       filingType: 'Trading Statement',
       category: 'Financial Results',
       title: 'Q3 2026 Interim Management Statement',
+      aiSummary:
+        'Underlying profit was £1.9bn in the third quarter and net interest income rose 7%. Guidance for 2026 is reaffirmed.',
     },
     {
       at: am(7),

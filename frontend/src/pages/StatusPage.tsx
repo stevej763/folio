@@ -8,6 +8,7 @@ import {
   useIngestStatus,
   useRunProvider,
   useStorage,
+  useSummaryStatus,
   useSnapshotStatus,
   useSyncBankHolidays,
   useTrading212Status,
@@ -38,6 +39,7 @@ export function StatusPage() {
       <Emails />
       <Providers />
       <Problems />
+      <Summaries />
       <div className="status-columns">
         <StorageSection />
         <Blocklist />
@@ -445,6 +447,55 @@ function Problems() {
             </table>
           </div>
         </div>
+      )}
+    </section>
+  )
+}
+
+/** AI summaries of RNS filings: the queue, today's use against its caps, and anything wrong. */
+function Summaries() {
+  const { data: s } = useSummaryStatus()
+  if (!s) return null
+  return (
+    <section className="panel" aria-labelledby="summaries-heading">
+      <h2 id="summaries-heading" className="panel-title">
+        Summaries
+      </h2>
+      {!s.enabled || !s.configured ? (
+        <p className="muted">
+          Off. Set <code>ANTHROPIC_API_KEY</code> and <code>CLAUDE_SUMMARIES_ENABLED=true</code> in <code>.env</code>{' '}
+          and restart to summarise RNS filings.
+        </p>
+      ) : (
+        <>
+          {s.pausedUntil && (
+            <p className="state-error">
+              Paused until {formatLondonTime(s.pausedUntil)}: the Claude API account is out of credit.
+            </p>
+          )}
+          <dl className="storage">
+            <dt>Filings</dt>
+            <dd>
+              {s.done} summarised, {s.pending} waiting, {s.skipped} skipped, {s.failed} failed
+            </dd>
+            <dt>Today</dt>
+            <dd>
+              {s.today.filings} of {s.today.filingCap} filings,{' '}
+              {(s.today.inputTokens + s.today.outputTokens).toLocaleString('en-GB')} of{' '}
+              {s.today.tokenCap.toLocaleString('en-GB')} tokens
+            </dd>
+            <dt>Cost today</dt>
+            <dd>About ${s.today.estimatedCostUsd.toFixed(4)}</dd>
+            <dt>Model</dt>
+            <dd>{s.model}</dd>
+            {s.lastError && (
+              <>
+                <dt>Last error</dt>
+                <dd className="state-error">{s.lastError}</dd>
+              </>
+            )}
+          </dl>
+        </>
       )}
     </section>
   )

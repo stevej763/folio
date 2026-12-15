@@ -50,6 +50,13 @@ public class FcaNsmClient {
         return response.hits().hits().stream().map(Hit::source).toList();
     }
 
+    /** The announcement's document as served (HTML or PDF), from its full artefact URL. */
+    public byte[] artefact(String url) {
+        limiter.acquire();
+        byte[] body = http.get().uri(java.net.URI.create(url)).retrieve().body(byte[].class);
+        return body == null ? new byte[0] : body;
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Response(Hits hits) {
     }

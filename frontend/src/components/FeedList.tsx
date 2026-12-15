@@ -193,6 +193,14 @@ function FeedRow({ item }: { item: FeedItem }) {
         {item.title}
       </a>
       {item.summary && <p className="feed-summary">{truncate(item.summary, 280)}</p>}
+      {item.aiSummary && (
+        <p className="feed-ai-summary">
+          <span className="ai-label" title="Written by AI from the announcement. Check the original.">
+            AI summary
+          </span>{' '}
+          {item.aiSummary}
+        </p>
+      )}
       {isNews && touch && (
         <ActionsMenu
           title={item.title}
