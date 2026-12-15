@@ -94,11 +94,19 @@ public record AppProperties(Providers providers, Ingest ingest, MarketData marke
      * how old a filing can be and still be summarised; the daily caps bound what a day can cost.
      */
     public record Claude(boolean enabled, String apiKey, String baseUrl, String model, int maxInputChars,
-                         int maxOutputTokens, int dailyItemCap, long dailyTokenCap, int backfillDays) {
+                         int maxOutputTokens, int dailyItemCap, long dailyTokenCap, int backfillDays,
+                         Triage triage) {
 
         public boolean configured() {
             return apiKey != null && !apiKey.isBlank();
         }
+    }
+
+    /**
+     * Claude's relevance judgement and story grouping of news. Off unless {@code enabled} and an API key is set.
+     * {@code backfillDays} is how old an article can be and still be judged.
+     */
+    public record Triage(boolean enabled, long dailyTokenCap, int backfillDays) {
     }
 
     /** How often each provider polls, keyed by provider name; providers not listed use the default. */

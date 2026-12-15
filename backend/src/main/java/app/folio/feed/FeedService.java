@@ -6,7 +6,9 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import app.folio.feed.FeedItem.CompanyRef;
 import app.folio.feed.FeedItem.Kind;
+import app.folio.feed.FeedItem.Member;
 import app.folio.feed.FeedQuery.Cursor;
 import app.folio.feed.FeedQuery.Include;
 import app.folio.filing.Filing;
@@ -72,18 +75,28 @@ public class FeedService {
         return filings(new FeedQuery(null, null, null, Include.FILINGS, false, false, 0, null, null, ids.size()), ids);
     }
 
+    /**
+     * News items, one per story: an article is left out when an earlier one of the same story passes the same
+     * filters, and listed under it instead. Searches and "kept only" show every match on its own.
+     */
     private List<FeedItem> news(FeedQuery q, Collection<Long> ids) {
         MapSqlParameterSource p = new MapSqlParameterSource()
                 .addValue("minRelevance", q.minRelevance())
                 .addValue("limit", q.limit() + 1);
-        // Kept articles stay visible whatever their score; blocked publishers are hidden.
-        StringBuilder where = new StringBuilder(q.keptOnly() ? "a.kept" : "ac.relevance >= :minRelevance");
-        where.append(" and not exists (select 1 from blocked_publisher b"
-                + " where b.name_key = lower(trim(a.publisher)))");
-        companyFilters(q, where, p);
-        if (q.text() != null && !q.text().isBlank()) {
+        boolean search = q.text() != null && !q.text().isBlank();
+        boolean grouped = !search && !q.keptOnly();
+        StringBuilder where = new StringBuilder(shown(q, "", p));
+        if (search) {
             where.append(" and a.search_vector @@ websearch_to_tsquery('english', :text)");
             p.addValue("text", q.text().trim());
+        }
+        if (grouped) {
+            where.append(" and (a.story_id is null or not exists (select 1 from article a2"
+                    + " join article_company ac2 on ac2.article_id = a2.id"
+                    + " join company c2 on c2.id = ac2.company_id"
+                    + " join watchlist_item w2 on w2.company_id = c2.id"
+                    + " where a2.story_id = a.story_id and (a2.published_at, a2.id) < (a.published_at, a.id)"
+                    + " and " + shown(q, "2", p) + "))");
         }
         if (ids != null) {
             where.append(" and a.id in (:ids)");
@@ -98,8 +111,9 @@ public class FeedService {
                     : " and a.published_at < :cursorAt");
         }
         String sql = """
-                select a.id, a.title, a.url, a.publisher, a.summary, a.published_at, a.kept,
-                       json_agg(json_build_object('symbol', c.symbol, 'name', c.name, 'relevance', ac.relevance)
+                select a.id, a.title, a.url, a.publisher, a.summary, a.published_at, a.kept, a.story_id,
+                       json_agg(json_build_object('symbol', c.symbol, 'name', c.name, 'relevance', ac.relevance,
+                                                  'aiRelevance', ac.ai_relevance)
                                 order by ac.relevance desc, c.symbol) as companies
                 from article a
                 join article_company ac on ac.article_id = a.id
@@ -110,9 +124,60 @@ public class FeedService {
                 order by a.published_at desc, a.id desc
                 limit :limit
                 """.formatted(where);
-        return jdbc.query(sql, p, (rs, i) -> new FeedItem("news-" + rs.getLong("id"), Kind.NEWS, rs.getLong("id"),
-                rs.getString("title"), rs.getString("url"), rs.getString("publisher"), rs.getString("summary"), null,
-                rs.getTimestamp("published_at").toInstant(), companies(rs), null, null, false, rs.getBoolean("kept")));
+        Map<Long, Long> storyOfItem = new HashMap<>();
+        List<FeedItem> items = jdbc.query(sql, p, (rs, i) -> {
+            long storyId = rs.getLong("story_id");
+            if (!rs.wasNull()) {
+                storyOfItem.put(rs.getLong("id"), storyId);
+            }
+            return new FeedItem("news-" + rs.getLong("id"), Kind.NEWS, rs.getLong("id"),
+                    rs.getString("title"), rs.getString("url"), rs.getString("publisher"), rs.getString("summary"),
+                    null, rs.getTimestamp("published_at").toInstant(), companies(rs), null, null, false,
+                    rs.getBoolean("kept"), List.of());
+        });
+        return grouped ? withAlso(q, items, storyOfItem) : items;
+    }
+
+    /** Adds to each item the other articles of its story that pass the same filters. */
+    private List<FeedItem> withAlso(FeedQuery q, List<FeedItem> items, Map<Long, Long> storyOfItem) {
+        if (storyOfItem.isEmpty()) {
+            return items;
+        }
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("minRelevance", q.minRelevance())
+                .addValue("stories", storyOfItem.values());
+        String sql = """
+                select distinct a.id, a.story_id, a.title, a.url, a.publisher, a.published_at
+                from article a
+                join article_company ac on ac.article_id = a.id
+                join company c on c.id = ac.company_id
+                join watchlist_item w on w.company_id = c.id
+                where a.story_id in (:stories) and %s
+                order by a.published_at, a.id
+                """.formatted(shown(q, "", p));
+        Map<Long, List<Member>> stories = new HashMap<>();
+        jdbc.query(sql, p, rs -> {
+            stories.computeIfAbsent(rs.getLong("story_id"), k -> new ArrayList<>())
+                    .add(new Member(rs.getLong("id"), rs.getString("title"), rs.getString("url"),
+                            rs.getString("publisher"), rs.getTimestamp("published_at").toInstant()));
+        });
+        return items.stream().map(item -> {
+            List<Member> others = stories.getOrDefault(storyOfItem.get(item.id()), List.of()).stream()
+                    .filter(m -> m.id() != item.id()).toList();
+            return others.isEmpty() ? item : item.withAlso(others);
+        }).toList();
+    }
+
+    /**
+     * What makes an article visible under these filters, over the tables aliased with {@code n}. Kept articles
+     * stay visible whatever their score; blocked publishers are hidden.
+     */
+    private static String shown(FeedQuery q, String n, MapSqlParameterSource p) {
+        StringBuilder where = new StringBuilder(q.keptOnly() ? "a.kept" : "ac.relevance >= :minRelevance");
+        where.append(" and not exists (select 1 from blocked_publisher b"
+                + " where b.name_key = lower(trim(a.publisher)))");
+        companyFilters(q, where, p);
+        return where.toString().replaceAll("\\b(a|ac|c|w)\\.", "$1" + n + ".");
     }
 
     private List<FeedItem> filings(FeedQuery q, Collection<Long> ids) {
@@ -147,8 +212,8 @@ public class FeedService {
                 rs.getString("title"), rs.getString("url"), sourceLabel(rs.getString("source")), null,
                 rs.getString("summary"),
                 rs.getTimestamp("filed_at").toInstant(),
-                List.of(new CompanyRef(rs.getString("symbol"), rs.getString("name"), null)),
-                rs.getString("type"), rs.getString("category"), rs.getBoolean("noisy"), false));
+                List.of(new CompanyRef(rs.getString("symbol"), rs.getString("name"), null, null)),
+                rs.getString("type"), rs.getString("category"), rs.getBoolean("noisy"), false, List.of()));
     }
 
     private static void companyFilters(FeedQuery q, StringBuilder where, MapSqlParameterSource p) {

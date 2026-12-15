@@ -168,8 +168,17 @@ function FeedRow({ item }: { item: FeedItem }) {
       block.mutate(item.source!)
     }
   }
+  const aside = isNews ? lowRelevance(item) : null
+  const [showAlso, setShowAlso] = useState(false)
+  const classes = [
+    'feed-item',
+    item.kind.toLowerCase(),
+    item.noisy && 'noisy',
+    item.kept && 'kept',
+    aside && 'low-relevance',
+  ]
   return (
-    <li className={`feed-item ${item.kind.toLowerCase()}${item.noisy ? ' noisy' : ''}${item.kept ? ' kept' : ''}`}>
+    <li className={classes.filter(Boolean).join(' ')}>
       <div className="feed-meta">
         <time dateTime={item.publishedAt} title={formatLondonTime(item.publishedAt)}>
           {formatLondonClock(item.publishedAt)}
@@ -195,6 +204,29 @@ function FeedRow({ item }: { item: FeedItem }) {
       </a>
       {item.summary && <p className="feed-summary">{truncate(item.summary, 280)}</p>}
       {item.aiSummary && <AiText>{item.aiSummary}</AiText>}
+      {aside && <AiText>{aside}</AiText>}
+      {item.also.length > 0 && (
+        <div className="feed-also">
+          <button type="button" aria-expanded={showAlso} onClick={() => setShowAlso(!showAlso)}>
+            +{item.also.length} more {item.also.length === 1 ? 'report' : 'reports'}
+          </button>
+          {showAlso && (
+            <ul>
+              {item.also.map((other) => (
+                <li key={other.id}>
+                  <time dateTime={other.publishedAt} title={formatLondonTime(other.publishedAt)}>
+                    {formatLondonClock(other.publishedAt)}
+                  </time>{' '}
+                  <span className="feed-source">{other.source}</span>{' '}
+                  <a href={httpsUrl(other.url)} target="_blank" rel="noopener noreferrer">
+                    {other.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       {isNews && touch && (
         <ActionsMenu
           title={item.title}
@@ -420,6 +452,21 @@ function PhoneFeedFilters({ selects, typeSelect, typeOn, options, search, search
       )}
     </div>
   )
+}
+
+/** What to say when the AI thinks an item isn't really news about any company shown on it; else null. */
+function lowRelevance({ companies }: FeedItem): string | null {
+  if (!companies.every((c) => c.aiRelevance === 'MENTION' || c.aiRelevance === 'UNRELATED')) return null
+  const named = (level: string) =>
+    companies
+      .filter((c) => c.aiRelevance === level)
+      .map((c) => c.name)
+      .join(' and ')
+  const mentioned = named('MENTION')
+  const unrelated = named('UNRELATED')
+  return [mentioned && `Only a passing mention of ${mentioned}.`, unrelated && `Not about ${unrelated}.`]
+    .filter(Boolean)
+    .join(' ')
 }
 
 function truncate(text: string, max: number): string {

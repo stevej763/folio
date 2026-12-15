@@ -108,6 +108,40 @@ class FeedApiTest extends IntegrationTest {
         assertThat(body).doesNotContain("Telecom round-up");
     }
 
+    @Test
+    void showsAStoryOnceUnderItsEarliestReport() throws Exception {
+        article(4, "Vodafone tower deal done", t0.minusSeconds(10), vod, 0.9f);
+        article(5, "Vodafone sells its towers", t0.minusSeconds(20), vod, 0.9f);
+        jdbc.update("update article set story_id = 5 where id in (1, 4, 5)");
+        jdbc.update("update article_company set ai_relevance = 'MAIN' where article_id = 5");
+
+        JsonNode page = feed("include=NEWS");
+        assertThat(keys(page)).containsExactly("news-5", "news-2");
+        JsonNode story = page.get("items").get(0);
+        assertThat(story.get("companies").get(0).get("aiRelevance").asString()).isEqualTo("MAIN");
+        assertThat(ids(story.get("also"))).containsExactly(4L, 1L);
+        // Later reports don't come back on a later page.
+        String cursor = feed("include=NEWS&limit=1").get("nextCursor").asString();
+        assertThat(keys(feed("include=NEWS&cursor=" + cursor))).containsExactly("news-2");
+
+        // With the earliest report's publisher blocked, the next one leads.
+        jdbc.update("update article set publisher = 'Spam' where id = 5");
+        jdbc.update("insert into blocked_publisher (name, name_key) values ('Spam', 'spam')");
+        JsonNode unblocked = feed("include=NEWS");
+        assertThat(keys(unblocked)).containsExactly("news-4", "news-2");
+        assertThat(ids(unblocked.get("items").get(0).get("also"))).containsExactly(1L);
+        jdbc.update("delete from blocked_publisher where name_key = 'spam'");
+
+        // A search lists every match by itself.
+        assertThat(keys(feed("q=tower"))).containsExactly("news-1", "news-4", "news-5");
+    }
+
+    private static List<Long> ids(JsonNode members) {
+        List<Long> ids = new ArrayList<>();
+        members.forEach(m -> ids.add(m.get("id").asLong()));
+        return ids;
+    }
+
     private JsonNode feed(String params) throws Exception {
         String body = mvc.perform(get("/api/feed?" + params)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items").isArray())

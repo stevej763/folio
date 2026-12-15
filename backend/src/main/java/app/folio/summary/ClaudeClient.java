@@ -1,14 +1,18 @@
 package app.folio.summary;
 
 import java.time.Duration;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.anthropic.core.JsonValue;
 import com.anthropic.errors.BadRequestException;
+import com.anthropic.models.messages.JsonOutputFormat;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.ThinkingConfigDisabled;
 
@@ -55,16 +59,33 @@ public class ClaudeClient {
 
     /** One system prompt and one user message, with thinking off. */
     public Reply complete(String system, String user) {
+        return send(params(system, user, config.maxOutputTokens()).build());
+    }
+
+    /** As {@link #complete}, but the reply is JSON that matches {@code schema} (a JSON schema object). */
+    public Reply completeJson(String system, String user, int maxTokens, Map<String, Object> schema) {
+        JsonOutputFormat.Schema.Builder format = JsonOutputFormat.Schema.builder();
+        schema.forEach((key, value) -> format.putAdditionalProperty(key, JsonValue.from(value)));
+        return send(params(system, user, maxTokens)
+                .outputConfig(OutputConfig.builder()
+                        .format(JsonOutputFormat.builder().schema(format.build()).build())
+                        .build())
+                .build());
+    }
+
+    private MessageCreateParams.Builder params(String system, String user, int maxTokens) {
+        return MessageCreateParams.builder()
+                .model(config.model())
+                .maxTokens(maxTokens)
+                .system(system)
+                .addUserMessage(user)
+                .thinking(ThinkingConfigDisabled.builder().build());
+    }
+
+    private Reply send(MessageCreateParams params) {
         if (client == null) {
             throw new IllegalStateException("No Claude API key is set");
         }
-        MessageCreateParams params = MessageCreateParams.builder()
-                .model(config.model())
-                .maxTokens(config.maxOutputTokens())
-                .system(system)
-                .addUserMessage(user)
-                .thinking(ThinkingConfigDisabled.builder().build())
-                .build();
         Message message;
         try {
             message = client.messages().create(params);

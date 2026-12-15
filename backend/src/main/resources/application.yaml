@@ -146,6 +146,13 @@ app:
     daily-token-cap: 500000
     backfill-days: 7
     scheduler-enabled: true
+    triage:
+      # AI relevance and story grouping for news. Needs the switch and the key above.
+      enabled: ${CLAUDE_TRIAGE_ENABLED:false}
+      daily-token-cap: 600000   # at most about $2.50 a month
+      backfill-days: 2
+      scheduler-enabled: true
+      interval: PT10M           # longer means bigger, cheaper batches
   history:
     # The nightly portfolio snapshot (London time). It is dated the previous day.
     snapshot-cron: "0 5 0 * * *"
