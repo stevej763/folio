@@ -245,7 +245,7 @@ pg_dump -Fc -h db-host -U folio folio > /backups/folio-$(date +%F).dump
 | `APP_DEFAULT_PASSWORD` | – | Required. Gets past the login screen on first start to set your permanent password; unusable once one is stored. |
 | `SESSION_TIMEOUT` | `14d` | How long a login lasts. Sessions are in memory: a restart signs you out. |
 | `APP_PORT` | `8080` | Port published on this server's network interfaces. |
-| `INGEST_ENABLED` | `true` | Background fetching of news and filings. |
+| `INGEST_ENABLED` | `true` | On unless set to `false`, so leave it unset in normal use. Turns all the background jobs on or off: fetching news and filings, the Trading 212 sync, the nightly portfolio and index snapshot (00:05 London), the weekly bank holiday sync and the start-up company type lookup. With it off the app only serves what is already stored. Emails and article retention still run. |
 | `ARTICLE_RETENTION_MONTHS` | `6` | Articles older than this are deleted nightly (03:30 London) unless marked *Keep*. Filings are kept. |
 | `SMTP_HOST` | – | Optional. SMTP server for the emails; unset turns email off. |
 | `SMTP_PORT` | `587` | SMTP port. |
