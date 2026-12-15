@@ -203,7 +203,7 @@ the last error. Summaries can be wrong, so check the announcement before acting 
 
 Claude can also judge each news article against the company it matched, and group reports of the same
 story. The feed shows a story once, with the other reports folded under it, and puts its rating under each
-judged item with an "AI generated" label: mainly about the company, affects it, only a passing mention, or
+judged item with a sparkle icon ("AI generated" on hover): mainly about the company, affects it, only a passing mention, or
 not about it. The last two are dimmed, and news still in the queue has a small sparkle-and-clock icon ("Waiting for AI rating" on hover). Nothing is hidden. To
 switch it on, set `ANTHROPIC_API_KEY` and `CLAUDE_TRIAGE_ENABLED=true` in `.env`, then
 `docker compose up -d`. It doesn't need filing summaries to be on.
