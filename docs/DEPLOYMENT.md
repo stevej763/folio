@@ -302,11 +302,31 @@ sum by (provider) (increase(folio_ingest_articles_total{outcome="created"}[1d]))
 sum by (provider) (rate(folio_ingest_fetch_seconds_count{outcome!="success"}[15m]))
 
 # Enabled providers with no successful fetch for 12 hours
-(time() - folio_ingest_last_success_seconds > 12 * 3600) and on (provider) folio_ingest_provider_enabled == 1
+# (ignoring ones with nothing to fetch, such as the US-only providers if you hold no US shares)
+(time() - folio_ingest_last_success_seconds > 12 * 3600)
+  and on (provider) (sum by (provider) (folio_ingest_fetch_seconds_count) > 0)
 
 # Outbound API errors by host and status
 sum by (client_name, status) (increase(http_client_requests_seconds_count{status!~"2.."}[1h]))
 ```
+
+### Grafana dashboards
+
+Three dashboards are in [`grafana/dashboards/`](../grafana/dashboards):
+
+| File | Shows |
+|---|---|
+| `folio-ingest.json` | New articles and filings by source, provider health, failed fetches. |
+| `folio-jobs.json` | AI filing summaries and their token use, emails, Trading 212 syncs. |
+| `folio-app.json` | Outbound API health, incoming requests, log errors, memory, CPU, database connections. |
+
+In Grafana, go to *Dashboards → New → Import*, upload each file, and pick your Prometheus under
+*Data source*. The *Job* menu at the top finds your scrape job by itself. To load them from disk
+instead, point a [dashboard provider](https://grafana.com/docs/grafana/latest/administration/provisioning/#dashboards)
+at the folder.
+
+Graphs and totals count from what Prometheus has scraped, so they fill in over the first hours. Edits
+made in Grafana aren't written back to these files: export the JSON and replace the file to keep them.
 
 ## 7. Backups
 
