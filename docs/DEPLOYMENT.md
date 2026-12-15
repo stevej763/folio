@@ -183,6 +183,22 @@ paused after being rate-limited, or switched off for lack of an API key, what it
 and which companies are failing and why. It also shows what is stored, the clean-up policy, and the
 list of blocked publishers (add one there, or with *Block* on any article in the feed).
 
+### Filing summaries
+
+Folio can put a two or three sentence AI summary under each RNS announcement for companies you own or
+watch (Claude Haiku 5.5, about $0.40 per 1,000 filings). SEC and Companies House filings, routine
+notices and PDF-only announcements get none. To switch it on:
+
+1. Create a Claude API key at <https://platform.claude.com> and, there, set a monthly spend limit
+   ($5 is plenty).
+2. Set `ANTHROPIC_API_KEY` and `CLAUDE_SUMMARIES_ENABLED=true` in `.env`, then
+   `docker compose up -d`.
+
+The last 7 days of announcements are summarised first. The text of each announcement (public) is sent
+to Anthropic. The app stops at 100 filings or 500,000 tokens a day, and pauses until the next day if
+the account runs out of credit. The Status page's *Summaries* block shows the queue, today's use and
+the last error. Summaries can be wrong, so check the announcement before acting on one.
+
 ### Emails
 
 On weekday mornings Folio can email a summary: the portfolio's value at the last close, the change
@@ -257,6 +273,8 @@ pg_dump -Fc -h db-host -U folio folio > /backups/folio-$(date +%F).dump
 | `COMPANIES_HOUSE_API_KEY` | – | Companies House filings for UK companies. Must be a key for the **Live** environment (a sandbox key gets 401). |
 | `MARKETAUX_API_KEY` | – | Optional. Marketaux news with per-company sentiment. Free plan: 25 requests/day, 3 articles each, so it polls hourly with all companies in one request. |
 | `GUARDIAN_API_KEY` | – | Optional. Guardian articles searched by company name (free developer key, non-commercial use: 500 calls/day). |
+| `ANTHROPIC_API_KEY` | – | Optional. Claude API key for the filing summaries. |
+| `CLAUDE_SUMMARIES_ENABLED` | `false` | Summarise RNS filings (needs the key). See *Filing summaries*. |
 | `T212_ISA_API_KEY`, `T212_ISA_API_SECRET` | – | Optional. Trading 212 Stocks ISA key pair (Settings → API in the T212 app). Owned holdings then sync from T212 every 15 minutes in UK business hours and every 2 hours outside them, and can't be edited by hand; orders and dividends sync hourly (every 6 hours outside business hours). Give the key only the read scopes `account`, `portfolio`, `metadata`, `history:orders` and `history:dividends`, and restrict it to the server's public IP. A missing history scope shows as an error on the Status page; holdings still sync. |
 | `EDGAR_USER_AGENT` | `Folio contact@example.com` | Contact string the SEC requires for US filings and the US ticker list. Set a real email: the SEC may block the placeholder. |
 
