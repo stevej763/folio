@@ -20,6 +20,7 @@ import app.folio.feed.FeedItem.Member;
 import app.folio.feed.FeedQuery.Cursor;
 import app.folio.feed.FeedQuery.Include;
 import app.folio.filing.Filing;
+import app.folio.triage.TriageSweeper;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,7 +36,10 @@ public class FeedService {
     private final NamedParameterJdbcTemplate jdbc;
     private final JsonMapper json;
 
-    public FeedService(NamedParameterJdbcTemplate jdbc, JsonMapper json) {
+    private final TriageSweeper triage;
+
+    public FeedService(NamedParameterJdbcTemplate jdbc, JsonMapper json, TriageSweeper triage) {
+        this.triage = triage;
         this.jdbc = jdbc;
         this.json = json;
     }
@@ -110,8 +114,16 @@ public class FeedService {
                     ? " and (a.published_at < :cursorAt or (a.published_at = :cursorAt and a.id < :cursorId))"
                     : " and a.published_at < :cursorAt");
         }
+        String pending = triage.waiting().map(w -> {
+            p.addValue("aiSince", Timestamp.from(w.since()))
+                    .addValue("aiMatch", w.minMatch())
+                    .addValue("aiAttempts", w.maxAttempts());
+            return "bool_or(ac.triaged_at is null and ac.triage_attempts < :aiAttempts"
+                    + " and ac.relevance >= :aiMatch and a.published_at >= :aiSince)";
+        }).orElse("false");
         String sql = """
                 select a.id, a.title, a.url, a.publisher, a.summary, a.published_at, a.kept, a.story_id,
+                       %s as ai_pending,
                        json_agg(json_build_object('symbol', c.symbol, 'name', c.name, 'relevance', ac.relevance,
                                                   'aiRelevance', ac.ai_relevance)
                                 order by ac.relevance desc, c.symbol) as companies
@@ -123,7 +135,7 @@ public class FeedService {
                 group by a.id
                 order by a.published_at desc, a.id desc
                 limit :limit
-                """.formatted(where);
+                """.formatted(pending, where);
         Map<Long, Long> storyOfItem = new HashMap<>();
         List<FeedItem> items = jdbc.query(sql, p, (rs, i) -> {
             long storyId = rs.getLong("story_id");
@@ -133,7 +145,7 @@ public class FeedService {
             return new FeedItem("news-" + rs.getLong("id"), Kind.NEWS, rs.getLong("id"),
                     rs.getString("title"), rs.getString("url"), rs.getString("publisher"), rs.getString("summary"),
                     null, rs.getTimestamp("published_at").toInstant(), companies(rs), null, null, false,
-                    rs.getBoolean("kept"), List.of());
+                    rs.getBoolean("kept"), List.of(), rs.getBoolean("ai_pending"));
         });
         return grouped ? withAlso(q, items, storyOfItem) : items;
     }
@@ -213,7 +225,7 @@ public class FeedService {
                 rs.getString("summary"),
                 rs.getTimestamp("filed_at").toInstant(),
                 List.of(new CompanyRef(rs.getString("symbol"), rs.getString("name"), null, null)),
-                rs.getString("type"), rs.getString("category"), rs.getBoolean("noisy"), false, List.of()));
+                rs.getString("type"), rs.getString("category"), rs.getBoolean("noisy"), false, List.of(), false));
     }
 
     private static void companyFilters(FeedQuery q, StringBuilder where, MapSqlParameterSource p) {

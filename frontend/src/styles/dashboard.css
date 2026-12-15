@@ -710,6 +710,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Not AI-written, so it has no badge. */
+.ai-pending {
+  display: inline-flex;
+  align-self: center;
+  color: var(--text-muted);
+  cursor: help;
+}
+
 /* Never clamped: the whole point is to be read in place of the announcement. */
 .ai-text {
   overflow-wrap: anywhere;
@@ -720,17 +728,9 @@
 
 .ai-badge {
   display: inline-block;
-  padding: 0 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
   color: var(--text);
-  font-family: var(--font-num);
-  font-size: var(--fs-2xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  line-height: 15px;
-  text-transform: uppercase;
-  white-space: nowrap;
+  vertical-align: -2px;
+  cursor: help;
 }
 
 .feed-item.noisy .feed-title {

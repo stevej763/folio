@@ -152,3 +152,45 @@ export function SearchIcon() {
     </Icon>
   )
 }
+
+/** A sparkle with a clock: the AI hasn't rated this yet. Drawn on a 20 × 20 grid to stay clear when small. */
+export function AiPendingIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M8 2.5c.6 3.9 1.6 4.9 5.5 5.5-3.9.6-4.9 1.6-5.5 5.5-.6-3.9-1.6-4.9-5.5-5.5 3.9-.6 4.9-1.6 5.5-5.5Z" />
+      <circle cx="14.5" cy="14.5" r="4" />
+      <path d="M14.5 12.5v2.2l1.4.9" />
+    </svg>
+  )
+}
+
+/** A sparkle: the flag on AI-written text. */
+export function AiIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M10 3.5c.7 4.6 1.9 5.8 6.5 6.5-4.6.7-5.8 1.9-6.5 6.5-.7-4.6-1.9-5.8-6.5-6.5 4.6-.7 5.8-1.9 6.5-6.5Z" />
+    </svg>
+  )
+}

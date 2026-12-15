@@ -730,6 +730,8 @@ interface NewsSeed {
   aiRelevance?: AiRelevance
   /** Other reports of the same story. */
   also?: { at: Date; source: string; title: string }[]
+  /** Too new for the AI to have rated it. */
+  aiPending?: boolean
 }
 
 interface FilingSeed {
@@ -773,6 +775,7 @@ export function newsItem(seed: NewsSeed): FeedItem {
         publishedAt: iso(other.at),
       }
     }),
+    aiPending: seed.aiPending ?? false,
   }
 }
 
@@ -794,6 +797,7 @@ export function filingItem(seed: FilingSeed): FeedItem {
     noisy: seed.noisy ?? false,
     kept: false,
     also: [],
+    aiPending: false,
   }
 }
 
@@ -966,6 +970,7 @@ export function buildFeed(now: Date): FeedItem[] {
       symbols: [['HSBA.L', 0.6]],
       source: 'Wisevoter',
       title: 'HSBC shares climb after broker upgrade',
+      aiPending: true,
     },
     {
       at: ago(31),

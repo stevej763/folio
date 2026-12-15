@@ -17,6 +17,7 @@ export function feedItem(key: string, publishedAt: string, overrides: Partial<Fe
     noisy: false,
     kept: false,
     also: [],
+    aiPending: false,
     ...overrides,
   }
 }

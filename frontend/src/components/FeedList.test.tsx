@@ -269,8 +269,8 @@ describe('FeedList AI summaries', () => {
     renderFeed()
 
     const row = (await screen.findByText('Half-year results')).closest('li')!
-    expect(row).toHaveTextContent('AI generated Revenue rose 2%.')
-    expect(screen.getAllByText('AI generated')).toHaveLength(1)
+    expect(row).toHaveTextContent('Revenue rose 2%.')
+    expect(screen.getAllByRole('img', { name: 'AI generated' })).toHaveLength(1)
   })
 })
 
@@ -297,7 +297,8 @@ describe('FeedList AI triage', () => {
 
     const row = (await screen.findByText('FTSE closes higher')).closest('.feed-item') as HTMLElement
     expect(row).toHaveClass('low-relevance')
-    expect(row).toHaveTextContent('AI generated Only a passing mention of Vodafone.')
+    expect(row).toHaveTextContent('Only a passing mention of Vodafone.')
+    expect(within(row).getByRole('img', { name: 'AI generated' })).toBeInTheDocument()
     expect(screen.queryByText('London shares rise')).not.toBeInTheDocument()
     fireEvent.click(within(row).getByRole('button', { name: '+1 more report' }))
     expect(screen.getByRole('link', { name: 'London shares rise' })).toBeInTheDocument()
@@ -318,7 +319,23 @@ describe('FeedList AI triage', () => {
     renderFeed()
 
     const row = (await screen.findByText('Grocers cut prices')).closest('.feed-item') as HTMLElement
-    expect(row).toHaveTextContent('AI generated Mainly about Tesco. Affects Unilever.')
+    expect(row).toHaveTextContent('Mainly about Tesco. Affects Unilever.')
     expect(row).not.toHaveClass('low-relevance')
+  })
+
+  it('says when an item is still waiting for its rating', async () => {
+    const item = feedItem('news-45', new Date().toISOString(), { title: 'Fresh news', aiPending: true })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ items: [item], nextCursor: null }))),
+    )
+    renderFeed()
+
+    const row = (await screen.findByText('Fresh news')).closest('.feed-item') as HTMLElement
+    expect(within(row).getByRole('img', { name: 'Waiting for AI rating' })).toHaveAttribute(
+      'title',
+      'Waiting for AI rating',
+    )
+    expect(within(row).queryByRole('img', { name: 'AI generated' })).not.toBeInTheDocument()
   })
 })

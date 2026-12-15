@@ -142,6 +142,8 @@ export interface FeedItem {
   kept: boolean
   /** Later reports of the same story, oldest first. */
   also: FeedMember[]
+  /** The AI has still to rate this news item. */
+  aiPending: boolean
 }
 
 export interface FeedPage {

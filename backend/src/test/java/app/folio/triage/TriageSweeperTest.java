@@ -144,6 +144,24 @@ class TriageSweeperTest extends IntegrationTest {
     }
 
     @Test
+    void marksNewsAsWaitingOnlyWhileItStillWillBeJudged() throws Exception {
+        article(1, SALE, 1);
+        article(2, "Vodafone announced something a long while ago", 24 * 3);
+        mvc.perform(get("/api/feed?include=NEWS"))
+                .andExpect(jsonPath("$.items[0].aiPending").value(true))
+                .andExpect(jsonPath("$.items[1].aiPending").value(false));
+
+        when(claude.configured()).thenReturn(false);
+        mvc.perform(get("/api/feed?include=NEWS")).andExpect(jsonPath("$.items[0].aiPending").value(false));
+
+        when(claude.configured()).thenReturn(true);
+        reply("""
+                {"articles":[{"id":"A1","relevance":"MAIN","story":"A1"}]}""");
+        sweeper.sweep();
+        mvc.perform(get("/api/feed?include=NEWS")).andExpect(jsonPath("$.items[0].aiPending").value(false));
+    }
+
+    @Test
     void retriesBadRepliesThreeTimesThenGivesUp() {
         article(1, SALE, 1);
         reply("not json");
