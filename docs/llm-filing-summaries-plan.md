@@ -1,6 +1,6 @@
 # Plan: Claude summaries for FCA RNS filings (MVP)
 
-Status on 15 December 2026: bake-off done, MVP scope approved, **no app code written yet**.
+Status on 15 December 2026: **built** on `feature/llm-summaries`. The rest of this file is the plan as written.
 
 ## Where to work
 
