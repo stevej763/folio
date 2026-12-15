@@ -2,7 +2,10 @@ package app.folio.email;
 
 import static app.folio.TestCsrf.csrf;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,6 +28,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import app.folio.IntegrationTest;
+import app.folio.summary.ClaudeClient;
 
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
@@ -48,6 +52,7 @@ class EmailSettingsTest extends IntegrationTest {
                 update email_roundup set enabled = false, last_sent_on = null, last_attempt_at = null,
                     last_error = null""");
         jdbc.update("delete from portfolio_snapshot");
+        jdbc.execute("TRUNCATE filing, watchlist_item, company CASCADE");
     }
 
     @Test
@@ -135,6 +140,37 @@ class EmailSettingsTest extends IntegrationTest {
                         .content("""
                                 {"enabled": false, "recipient": null, "sendTime": "07:30"}"""))
                 .andExpect(jsonPath("$.whatHappened").value(true));
+    }
+
+    @Test
+    void addsTheParagraphToTheEmailsOnlyWhenSwitchedOn() throws Exception {
+        when(claude.configured()).thenReturn(true);
+        when(claude.complete(anyString(), anyString())).thenReturn(new ClaudeClient.Reply("Vodafone <raised> guidance.",
+                500, 40, "claude-haiku-5-5", ClaudeClient.Stop.COMPLETE));
+        jdbc.update("""
+                insert into portfolio_snapshot (as_of, account, currency, total_value, cash, taken_at)
+                values (?, 'ISA', 'GBP', 1234.56, 0, now())""", Date.valueOf(lastWeekday()));
+        long vod = jdbc.queryForObject("""
+                insert into company (symbol, base_symbol, name, market, country, currency)
+                values ('VOD.L', 'VOD', 'Vodafone', 'UK', 'GB', 'GBX') returning id""", Long.class);
+        jdbc.update("insert into watchlist_item (company_id, status) values (?, 'OWNED')", vod);
+        jdbc.update("""
+                insert into filing (company_id, source, external_id, type, title, url, filed_at)
+                values (?, 'FCA_NSM', 'a', 'Results', 'Half year', 'https://example.test', now() - interval '1 minute')""",
+                vod);
+
+        mvc.perform(get("/api/settings/email/preview"))
+                .andExpect(jsonPath("$.text").value(not(containsString("What happened"))));
+        verify(claude, never()).complete(anyString(), anyString());
+
+        jdbc.update("update email_settings set what_happened = true");
+        mvc.perform(get("/api/settings/email/preview"))
+                .andExpect(jsonPath("$.text").value(
+                        containsString("What happened (AI generated)\nVodafone <raised> guidance.")))
+                .andExpect(jsonPath("$.html").value(containsString("AI generated</span>")))
+                .andExpect(jsonPath("$.html").value(containsString("Vodafone &lt;raised&gt; guidance.")));
+        mvc.perform(get("/api/settings/email/preview").param("kind", "yearly"))
+                .andExpect(jsonPath("$.text").value(not(containsString("What happened"))));
     }
 
     @Test

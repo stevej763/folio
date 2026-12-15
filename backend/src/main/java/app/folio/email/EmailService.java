@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,11 +48,13 @@ public class EmailService {
     private final AuthProperties auth;
     private final TradingCalendar calendar;
     private final MeterRegistry registry;
+    private final WhatHappenedService whatHappened;
+    private final AtomicBoolean sending = new AtomicBoolean();
     private final Clock clock = Clock.systemUTC();
 
     public EmailService(EmailSettingsService settings, DailySummaryService daily, PeriodSummaryService periods,
                         MailConfiguration mail, AuthProperties auth, TradingCalendar calendar,
-                        MeterRegistry registry) {
+                        MeterRegistry registry, WhatHappenedService whatHappened) {
         this.settings = settings;
         this.daily = daily;
         this.periods = periods;
@@ -59,6 +62,7 @@ public class EmailService {
         this.auth = auth;
         this.calendar = calendar;
         this.registry = registry;
+        this.whatHappened = whatHappened;
         for (EmailKind kind : EmailKind.values()) {
             sends(kind, "sent");
             sends(kind, "failed");
@@ -75,9 +79,19 @@ public class EmailService {
      * the round-ups don't, as they cover a whole period. Each kind succeeds or fails on its own.
      */
     public void sendIfDue() {
-        if (!mail.isConfigured()) {
+        // With virtual threads the next minute's tick can start while this one still waits on Claude or SMTP,
+        // and would send the same email again.
+        if (!mail.isConfigured() || !sending.compareAndSet(false, true)) {
             return;
         }
+        try {
+            sendDue();
+        } finally {
+            sending.set(false);
+        }
+    }
+
+    private void sendDue() {
         Instant now = clock.instant();
         LocalDateTime london = LocalDateTime.ofInstant(now, PortfolioSnapshotService.LONDON);
         LocalDate today = london.toLocalDate();
@@ -146,11 +160,21 @@ public class EmailService {
 
     private Email compose(EmailKind kind, LocalDate today) {
         if (kind == EmailKind.DAILY) {
-            return DailySummaryRenderer.render(daily.summary(today).orElseThrow(NoSnapshots::new), auth.username(),
-                    mail.appUrl());
+            DailySummary summary = daily.summary(today).orElseThrow(NoSnapshots::new);
+            return DailySummaryRenderer.render(summary, auth.username(), mail.appUrl(),
+                    whatHappened(kind, summary.asOf(), today));
         }
-        return RoundupRenderer.render(periods.summary(kind, today).orElseThrow(NoSnapshots::new), auth.username(),
-                mail.appUrl());
+        PeriodSummary summary = periods.summary(kind, today).orElseThrow(NoSnapshots::new);
+        return RoundupRenderer.render(summary, auth.username(), mail.appUrl(),
+                whatHappened(kind, summary.period().start(), summary.period().end()));
+    }
+
+    /** The AI paragraph, or null when it's switched off, the email is the yearly one or there's none to show. */
+    private String whatHappened(EmailKind kind, LocalDate first, LocalDate last) {
+        if (kind == EmailKind.YEARLY || !settings.get().isWhatHappened()) {
+            return null;
+        }
+        return whatHappened.paragraph(kind, first, last).orElse(null);
     }
 
     /** Whether the daily email is due: see {@link #isDue(EmailKind, boolean, String, LocalTime, LocalDate, Instant, LocalDateTime, Instant)}. */

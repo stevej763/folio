@@ -87,6 +87,15 @@ final class EmailWriter {
         return this;
     }
 
+    /** The AI "What happened" paragraph; nothing when null. */
+    EmailWriter whatHappened(String paragraph) {
+        if (paragraph != null) {
+            text.append(EmailFormat.whatHappenedText(paragraph)).append('\n');
+            row(EmailFormat.whatHappenedHtml(paragraph));
+        }
+        return this;
+    }
+
     /** A titled table; {@code note} (may be null) follows the title in grey. Nothing when there are no rows. */
     EmailWriter table(String title, String note, List<List<Cell>> rows) {
         if (rows.isEmpty()) {

@@ -33,7 +33,10 @@ class EmailPreviewsTest {
         assertThat(email("weekly").subject()).doesNotContain("so far");
         assertThat(email("weekly").text()).contains("…and 2 more trades").contains("Dividends expected");
         assertThat(email("weekly-first").text()).contains("since tracking began on Wed 9 Dec");
-        assertThat(email("yearly").text()).contains("Month by month");
+        assertThat(email("yearly").text()).contains("Month by month").doesNotContain("What happened");
+        assertThat(email("daily").text()).contains("What happened (AI generated)");
+        assertThat(email("weekly").text()).contains("What happened (AI generated)");
+        assertThat(email("daily-stale").text()).doesNotContain("What happened");
     }
 
     @Test

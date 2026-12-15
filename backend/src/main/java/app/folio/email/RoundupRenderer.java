@@ -51,6 +51,11 @@ final class RoundupRenderer {
     }
 
     static Email render(PeriodSummary s, String name, String appUrl) {
+        return render(s, name, appUrl, null);
+    }
+
+    /** {@code whatHappened} is the AI paragraph; null leaves it out. */
+    static Email render(PeriodSummary s, String name, String appUrl, String whatHappened) {
         EmailWriter w = new EmailWriter();
         w.paragraph("font-size:15px", plain(greeting(s, name)));
         String quip = RoundupQuips.pick(s.kind(), s.period().end(), s.change().percent());
@@ -58,6 +63,7 @@ final class RoundupRenderer {
             w.paragraph("font-size:15px;font-style:italic;color:" + MUTED + ";padding-top:12px", plain(quip));
         }
         headline(w, s);
+        w.whatHappened(whatHappened);
         if (s.year() == null) {
             markets(w, s);
             days(w, s);

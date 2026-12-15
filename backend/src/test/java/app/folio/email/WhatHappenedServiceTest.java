@@ -49,7 +49,8 @@ class WhatHappenedServiceTest extends IntegrationTest {
     @AfterEach
     void cleanUp() {
         service.use(Clock.systemUTC());
-        jdbc.execute("TRUNCATE filing, article_company, article, blocked_publisher, watchlist_item, company CASCADE");
+        jdbc.execute("TRUNCATE filing, article_company, article, watchlist_item, company CASCADE");
+        jdbc.update("delete from blocked_publisher where name_key = 'spam'");
     }
 
     @Test

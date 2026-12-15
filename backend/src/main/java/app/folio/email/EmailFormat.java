@@ -76,4 +76,16 @@ final class EmailFormat {
     static String esc(String s) {
         return HtmlUtils.htmlEscape(s, "UTF-8");
     }
+
+    /** The AI paragraph in the text part, under its heading and label. */
+    static String whatHappenedText(String paragraph) {
+        return "What happened (AI generated)\n" + paragraph + "\n";
+    }
+
+    /** The AI paragraph as HTML. The "AI generated" label beside the heading is required for AI-written text. */
+    static String whatHappenedHtml(String paragraph) {
+        return "<div style=\"font-size:13px;font-weight:600;padding-top:24px;padding-bottom:4px\">What happened "
+                + "<span style=\"font-weight:400;color:" + MUTED + "\">AI generated</span></div>"
+                + "<div style=\"font-size:14px;line-height:1.5\">" + esc(paragraph) + "</div>";
+    }
 }
