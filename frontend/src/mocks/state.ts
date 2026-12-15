@@ -649,12 +649,12 @@ export class MockApi {
       paidOn: iso(londonAt(this.now, daysAgo, 9, 0)),
     })
     return [
-      paid('VOD.L', 'Vodafone Group Plc', 20, 2.25, 4200),
+      paid('HSBA.L', 'HSBC Holdings plc', 20, 7.6, 600),
       paid('LLOY.L', 'Lloyds Banking Group plc', 75, 1.06, 12000),
-      paid('VOD.L', 'Vodafone Group Plc', 190, 2.25, 4200),
+      paid('HSBA.L', 'HSBC Holdings plc', 190, 7.6, 600),
       paid('AZN.L', 'AstraZeneca PLC', 110, 196.0, 40),
       paid('LLOY.L', 'Lloyds Banking Group plc', 260, 2.11, 12000),
-      paid('VOD.L', 'Vodafone Group Plc', 380, 4.5, 4200),
+      paid('HSBA.L', 'HSBC Holdings plc', 380, 27.0, 600),
     ].sort((a, b) => b.paidOn.localeCompare(a.paidOn))
   }
 

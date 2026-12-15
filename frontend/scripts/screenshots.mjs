@@ -50,7 +50,7 @@ const SCREENSHOT_TIME = '2026-12-14T10:30:00Z'
 const PAGES = [
   { name: 'dashboard', path: '/', source: 'src/pages/DashboardPage.tsx' },
   { name: 'watchlist', path: '/watchlist', source: 'src/pages/WatchlistPage.tsx' },
-  { name: 'company', path: '/company/VOD.L', source: 'src/pages/CompanyPage.tsx' },
+  { name: 'company', path: '/company/HSBA.L', source: 'src/pages/CompanyPage.tsx' },
   { name: 'account', path: '/account', source: 'src/pages/AccountPage.tsx' },
   { name: 'status', path: '/status', source: 'src/pages/StatusPage.tsx' },
   // Signed out: the mock data restarts, so this runs last and signs back in afterwards.
