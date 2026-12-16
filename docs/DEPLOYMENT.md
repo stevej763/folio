@@ -319,12 +319,17 @@ metrics port.
 | `folio_claude_tokens_total` | `model`, `direction` (`input`, `output`) | Tokens used. |
 | `folio_claude_tokens_today`, `_daily_cap` | | Today's use against the daily cap. |
 | `folio_email_sends_total` | `kind`, `outcome` (`sent`, `failed`) | Scheduled emails (not test sends). |
+| `folio_email_what_happened_total` | `kind` (`daily`, `weekly`, `monthly`), `outcome` (`written`, `nothing`, `failed`) | "What happened" paragraphs, including for previews and test sends; a remembered reply isn't counted again. |
 | `folio_trading212_sync_total` | `type` (`holdings`, `orders`, `dividends`, `transactions`), `outcome` | Trading 212 syncs. |
 | `folio_trading212_sync_last_success_seconds` | `type` | Since the last restart. |
 | `http_client_requests_seconds` | `client_name` (the API's host), `status`, `uri`, `method` | Every outbound API call except Claude's. |
 
 The usual JVM, process, database pool, incoming request (`http_server_requests_seconds`), scheduled
 task and log level metrics are there too. Counters start again from zero when the app restarts.
+
+A Grafana dashboard for summaries, triage, Claude usage, the emails and Trading 212 is in
+[grafana/folio-summaries-email-trading212.json](grafana/folio-summaries-email-trading212.json):
+import it and pick your Prometheus data source.
 
 Some queries to start with:
 
