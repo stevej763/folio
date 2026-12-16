@@ -26,6 +26,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.ApplicationEventPublisher;
 
 import app.folio.company.Company;
+import app.folio.ai.AiSettings;
 import app.folio.config.AppProperties;
 import app.folio.ingest.RawArticle;
 import app.folio.ingest.RelevanceScorer;
@@ -140,11 +141,13 @@ class TriageEval {
             return null;
         }).when(store).called(any(), anyInt(), anyLong(), anyLong(), anyString(), any());
 
-        AppProperties props = new AppProperties(null, null, null, List.of(), new AppProperties.Claude(true,
+        AppProperties props = new AppProperties(null, null, null, List.of(), new AppProperties.Claude(
                 System.getenv("ANTHROPIC_API_KEY"), "https://api.anthropic.com", "claude-haiku-5-5", 12000, 300, 100,
-                500_000, 7, new AppProperties.Triage(true, 600_000, 2)));
+                500_000, 7, new AppProperties.Triage(600_000, 2)));
+        AiSettings settings = mock(AiSettings.class);
+        when(settings.get()).thenReturn(new AiSettings.Switches(false, true));
         TriageSweeper sweeper = new TriageSweeper(store, new ClaudeClient(props), props,
-                new TriageMetrics(new SimpleMeterRegistry()), mock(ApplicationEventPublisher.class));
+                new TriageMetrics(new SimpleMeterRegistry()), mock(ApplicationEventPublisher.class), settings);
         sweeper.use(Clock.fixed(NOW, ZoneOffset.UTC));
         sweeper.sweep();
         return new TriageStore.Usage((int) used[0], (int) used[1], used[2], used[3]);

@@ -90,10 +90,10 @@ public record AppProperties(Providers providers, Ingest ingest, MarketData marke
     }
 
     /**
-     * Claude summaries of RNS filings. Off unless {@code enabled} and an API key is set. {@code backfillDays} is
+     * Claude summaries of RNS filings. Needs an API key, and is switched on in the app (see AiSettings). {@code backfillDays} is
      * how old a filing can be and still be summarised; the daily caps bound what a day can cost.
      */
-    public record Claude(boolean enabled, String apiKey, String baseUrl, String model, int maxInputChars,
+    public record Claude(String apiKey, String baseUrl, String model, int maxInputChars,
                          int maxOutputTokens, int dailyItemCap, long dailyTokenCap, int backfillDays,
                          Triage triage) {
 
@@ -103,10 +103,10 @@ public record AppProperties(Providers providers, Ingest ingest, MarketData marke
     }
 
     /**
-     * Claude's relevance judgement and story grouping of news. Off unless {@code enabled} and an API key is set.
+     * Claude's relevance judgement and story grouping of news. Needs the key, and is switched on in the app.
      * {@code backfillDays} is how old an article can be and still be judged.
      */
-    public record Triage(boolean enabled, long dailyTokenCap, int backfillDays) {
+    public record Triage(long dailyTokenCap, int backfillDays) {
     }
 
     /** How often each provider polls, keyed by provider name; providers not listed use the default. */

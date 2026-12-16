@@ -14,10 +14,8 @@ app:
     enabled: false
   claude:
     # ClaudeClient is a mock (IntegrationTest) that reports no key unless a test says otherwise.
-    enabled: true
     scheduler-enabled: false
     triage:
-      enabled: true
       scheduler-enabled: false
   email:
     from: folio@example.test

@@ -48,8 +48,8 @@ class ClaudeClientTest {
     private ClaudeClient client(String key) {
         String url = "http://127.0.0.1:" + server.getAddress().getPort();
         return new ClaudeClient(new AppProperties(null, null, null, List.of(),
-                new AppProperties.Claude(true, key, url, "claude-haiku-5-5", 12000, 300, 100, 500_000, 7,
-                        new AppProperties.Triage(true, 600_000, 2))));
+                new AppProperties.Claude(key, url, "claude-haiku-5-5", 12000, 300, 100, 500_000, 7,
+                        new AppProperties.Triage(600_000, 2))));
     }
 
     @Test

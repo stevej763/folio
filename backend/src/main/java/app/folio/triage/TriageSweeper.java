@@ -24,6 +24,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import app.folio.ai.AiSettings;
 import app.folio.config.AppProperties;
 import app.folio.summary.ClaudeClient;
 
@@ -51,6 +52,7 @@ public class TriageSweeper {
     private final AppProperties.Claude config;
     private final TriageMetrics metrics;
     private final ApplicationEventPublisher events;
+    private final AiSettings settings;
     private final AtomicBoolean running = new AtomicBoolean();
 
     private Clock clock = Clock.systemUTC();
@@ -58,12 +60,13 @@ public class TriageSweeper {
     private LocalDate capLogged;
 
     TriageSweeper(TriageStore store, ClaudeClient claude, AppProperties props, TriageMetrics metrics,
-                  ApplicationEventPublisher events) {
+                  ApplicationEventPublisher events, AiSettings settings) {
         this.store = store;
         this.claude = claude;
         this.config = props.claude();
         this.metrics = metrics;
         this.events = events;
+        this.settings = settings;
         metrics.register(config.triage().dailyTokenCap(), () -> store.pendingCount(oldest()), () -> {
             TriageStore.Usage used = store.usageSince(startOfToday());
             return used.inputTokens() + used.outputTokens();
@@ -78,7 +81,7 @@ public class TriageSweeper {
     }
 
     boolean active() {
-        return config.triage().enabled() && claude.configured();
+        return claude.configured() && settings.get().newsTriage();
     }
 
     /** When triage resumes after running out of credit, or null. */
@@ -156,7 +159,7 @@ public class TriageSweeper {
 
         List<TriageStore.Pending> asking = List.copyOf(toAsk.keySet());
         for (int from = 0; from < asking.size(); from += BATCH) {
-            if (capReached() || pausedUntil() != null) {
+            if (capReached() || pausedUntil() != null || !active()) {
                 return false;
             }
             List<TriageStore.Pending> batch = asking.subList(from, Math.min(asking.size(), from + BATCH));

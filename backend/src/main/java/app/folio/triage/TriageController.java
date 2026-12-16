@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import app.folio.ai.AiSettings;
 import app.folio.config.AppProperties;
 import app.folio.summary.ClaudeClient;
 
@@ -22,12 +23,15 @@ public class TriageController {
     private final TriageSweeper sweeper;
     private final ClaudeClient claude;
     private final AppProperties.Claude config;
+    private final AiSettings settings;
 
-    TriageController(TriageStore store, TriageSweeper sweeper, ClaudeClient claude, AppProperties props) {
+    TriageController(TriageStore store, TriageSweeper sweeper, ClaudeClient claude, AppProperties props,
+            AiSettings settings) {
         this.store = store;
         this.sweeper = sweeper;
         this.claude = claude;
         this.config = props.claude();
+        this.settings = settings;
     }
 
     public record Today(int calls, int articles, long inputTokens, long outputTokens, long tokenCap,
@@ -42,7 +46,7 @@ public class TriageController {
     public Status status() {
         TriageStore.Usage used = store.usageSince(sweeper.startOfToday());
         double cost = (used.inputTokens() * INPUT_PRICE + used.outputTokens() * OUTPUT_PRICE) / 1_000_000;
-        return new Status(config.triage().enabled(), claude.configured(), config.model(),
+        return new Status(settings.get().newsTriage(), claude.configured(), config.model(),
                 store.pendingCount(sweeper.oldest()), store.lastError(), sweeper.pausedUntil(),
                 new Today(used.calls(), used.articles(), used.inputTokens(), used.outputTokens(),
                         config.triage().dailyTokenCap(), cost));
