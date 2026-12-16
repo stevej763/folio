@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- Design reference for the monthly email, exported from the Folio emails design canvas.
+     A visual target only: it uses flex/grid and a web font, which real email HTML must not rely on.
+     See ../email-redesign.md for how to build it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Folio monthly email</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0b55a8}a:hover{color:#08427f}
+.m{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.lbl{font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#525c69;font-weight:500}
+.sec{border:1px solid #d3d8de;background:#fff}
+.sh{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#f3f4f6;border-bottom:1px solid #d3d8de}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+.t td,.t th{padding:7px 16px;border-bottom:1px solid #e6e9ed;vertical-align:baseline}
+.t tbody tr:last-child td{border-bottom:0}
+.t tbody tr:nth-child(even) td{background:#f8f9fa}
+.t th{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:10.5px;letter-spacing:.06em;font-weight:500;color:#525c69;text-align:right;background:#fff}
+.r{text-align:right;white-space:nowrap}
+.t th+th{width:104px}
+.up{color:#08713b}.dn{color:#be1f28}.mu{color:#525c69}
+.tk{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-weight:600;font-size:12px;color:#0b55a8;margin-right:6px}
+</style>
+</head>
+<body>
+<div style="width: 720px; min-height: 2080px; box-sizing: border-box; padding: 40px 40px 48px; background: #eef0f2; font-family: 'IBM Plex Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; color: #0f1216; font-size: 14px; line-height: 1.45">
+<div style="width: 640px; background: #ffffff; border: 1px solid #d3d8de">
+
+<div style="background: #11151a; border-bottom: 2px solid #f5a524; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect width="22" height="22" rx="3" fill="#f5a524"></rect><polyline points="4.5,15 9,10 12.5,13 17.5,7" fill="none" stroke="#11151a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
+<span class="m" style="color: #e8ecf0; font-weight: 600; font-size: 14px; letter-spacing: 0.14em">FOLIO</span>
+</div>
+<span class="m" style="color: #a3adb9; font-size: 11px; letter-spacing: 0.06em">MONTHLY · NOVEMBER 2026</span>
+</div>
+
+<div style="padding: 24px 24px 0">
+<p style="margin: 0">Hi Steve, here's your monthly round-up for November 2026.</p>
+<p style="margin: 4px 0 0; color: #525c69; font-style: italic; font-size: 13px">Red this month. It's not a loss until you sell.</p>
+</div>
+
+<div style="padding: 20px 24px 24px">
+<div class="lbl">Portfolio value</div>
+<div class="m" style="font-size: 34px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; margin-top: 4px">£46,510.92</div>
+<div class="m" style="font-size: 15px; margin-top: 6px"><span class="dn" style="font-weight: 600">−£618.33  −1.31%</span> <span class="mu" style="font-size: 13px">this month, since Fri 30 Oct</span></div>
+<div class="m" style="font-size: 12px; margin-top: 4px"><span class="mu">October</span> <span class="up">+£1,204.55  +2.61%</span><span class="mu">  ·  Nov 2025</span> <span class="up">+£402.10  +1.12%</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 20px; border-top: 1px solid #d3d8de; border-bottom: 1px solid #d3d8de">
+<div style="padding: 10px 12px 10px 0"><div class="lbl">Total gain</div><div class="m up" style="font-size: 14px; font-weight: 600; margin-top: 2px">+£4,510.92</div><div class="m up" style="font-size: 12px">+10.74%</div></div>
+<div style="padding: 10px 12px; border-left: 1px solid #e6e9ed"><div class="lbl">Paid in</div><div class="m" style="font-size: 14px; font-weight: 600; margin-top: 2px">£42,000.00</div></div>
+<div style="padding: 10px 12px; border-left: 1px solid #e6e9ed"><div class="lbl">Cash</div><div class="m" style="font-size: 14px; font-weight: 600; margin-top: 2px">£288.75</div></div>
+</div>
+</div>
+
+<div style="padding: 0 24px; display: flex; flex-direction: column; gap: 20px">
+
+<div class="sec">
+<div class="sh"><span class="lbl" style="color: #0f1216">What happened</span><span class="m" style="font-size: 10.5px; letter-spacing: 0.06em; color: #8a4b00; background: #fff0d6; padding: 2px 6px; border-radius: 2px">AI GENERATED</span></div>
+<div style="padding: 12px 16px 4px; font-weight: 500">Results dominated this month.</div>
+<div style="padding: 0 16px 6px">
+<div style="padding: 8px 0; border-bottom: 1px solid #e6e9ed"><strong style="font-weight: 600">Scottish Mortgage</strong><div style="color: #2b323b; margin-top: 2px">The valuations of its private companies fell.</div></div>
+<div style="padding: 8px 0; border-bottom: 1px solid #e6e9ed"><strong style="font-weight: 600">BP</strong><div style="color: #2b323b; margin-top: 2px">The quarterly buyback has been cut.</div></div>
+<div style="padding: 8px 0"><strong style="font-weight: 600">National Grid</strong><div style="color: #2b323b; margin-top: 2px">A disposal has completed.</div></div>
+</div>
+</div>
+
+<div class="sec">
+<div class="sh"><span class="lbl" style="color: #0f1216">Against the market</span><span class="lbl">You beat 2 of 3</span></div>
+<table class="t"><thead><tr><th style="text-align: left">INDEX</th><th>MONTH</th><th>YOU VS IT</th></tr></thead>
+<tbody>
+<tr><td style="font-weight: 600">Your portfolio</td><td class="r m dn" style="font-weight: 600">−1.31%</td><td class="r m mu">—</td></tr>
+<tr><td>FTSE 100</td><td class="r m dn">−0.95%</td><td class="r m dn">−0.36 pts</td></tr>
+<tr><td>FTSE 250</td><td class="r m dn">−1.60%</td><td class="r m up">+0.29 pts</td></tr>
+<tr><td>S&amp;P 500</td><td class="r m dn">−2.10%</td><td class="r m up">+0.79 pts</td></tr>
+</tbody></table>
+</div>
+
+<div class="sec">
+<div class="sh"><span class="lbl" style="color: #0f1216">Best and worst days</span><span class="lbl">November</span></div>
+<table class="t"><tbody>
+<tr><td><span class="lbl" style="display: inline-block; width: 72px">Best</span>Wed 11 Nov</td><td class="r m up">+£402.75</td><td class="r m up">+0.87%</td></tr>
+<tr><td><span class="lbl" style="display: inline-block; width: 72px">Worst</span>Thu 19 Nov</td><td class="r m dn">−£688.20</td><td class="r m dn">−1.47%</td></tr>
+</tbody></table>
+</div>
+
+<div class="sec">
+<div class="sh"><span class="lbl" style="color: #0f1216">Top movers</span><span class="lbl">This month</span></div>
+<table class="t"><thead><tr><th style="text-align: left; color: #08713b">▲ GAINERS</th><th>%</th><th>£</th></tr></thead>
+<tbody>
+<tr><td><span class="tk">HSBA.L</span>HSBC Holdings</td><td class="r m up">+4.80%</td><td class="r m">+£96.30</td></tr>
+<tr><td><span class="tk">NG.L</span>National Grid</td><td class="r m up">+2.15%</td><td class="r m">+£40.85</td></tr>
+</tbody></table>
+<table class="t" style="border-top: 1px solid #d3d8de"><thead><tr><th style="text-align: left; color: #be1f28">▼ FALLERS</th><th>%</th><th>£</th></tr></thead>
+<tbody>
+<tr><td><span class="tk">SMT.L</span>Scottish Mortgage</td><td class="r m dn">−7.90%</td><td class="r m">−£262.40</td></tr>
+<tr><td><span class="tk">CSP1.L</span>iShares Core S&amp;P 500</td><td class="r m dn">−2.35%</td><td class="r m">−£243.10</td></tr>
+<tr><td><span class="tk">RR.L</span>Rolls-Royce Holdings</td><td class="r m dn">−3.05%</td><td class="r m">−£101.75</td></tr>
+</tbody></table>
+</div>
+
+<div class="sec">
+<div class="sh"><span class="lbl" style="color: #0f1216">Dividends received</span><span class="m" style="font-size: 13px; font-weight: 600">£148.96</span></div>
+<table class="t"><tbody>
+<tr><td>Vodafone</td><td class="r m mu">Fri 6 Nov</td><td class="r m">£22.41</td></tr>
+<tr><td>BP</td><td class="r m mu">Fri 13 Nov</td><td class="r m">£61.35</td></tr>
+<tr><td>Legal &amp; General</td><td class="r m mu">Fri 27 Nov</td><td class="r m">£65.20</td></tr>
+</tbody></table>
+</div>
+
+<div class="sec">
+<div class="sh"><span class="lbl" style="color: #0f1216">Activity</span><span class="lbl">2 trades</span></div>
+<table class="t"><tbody>
+<tr><td><span class="m" style="font-size: 11px; font-weight: 600; color: #525c69; display: inline-block; width: 44px">IN</span>Paid in</td><td class="r m mu"></td><td class="r m">£500.00</td></tr>
+<tr><td><span class="m" style="font-size: 11px; font-weight: 600; color: #525c69; display: inline-block; width: 44px">OUT</span>Withdrawn</td><td class="r m mu"></td><td class="r m">£200.00</td></tr>
+<tr><td><span class="m" style="font-size: 11px; font-weight: 600; color: #0b55a8; display: inline-block; width: 44px">BUY</span>Vanguard FTSE Global All Cap</td><td class="r m mu">Tue 3 Nov</td><td class="r m">£500.00</td></tr>
+<tr><td><span class="m" style="font-size: 11px; font-weight: 600; color: #8a4b00; display: inline-block; width: 44px">SELL</span>Unilever <span class="m up" style="font-size: 12px">+£47.80</span></td><td class="r m mu">Fri 20 Nov</td><td class="r m">£315.00</td></tr>
+</tbody></table>
+</div>
+
+<div class="sec">
+<div class="sh"><span class="lbl" style="color: #0f1216">Dividends expected · December</span><span class="m" style="font-size: 13px; font-weight: 600">~£158.40</span></div>
+<table class="t"><tbody>
+<tr><td>Unilever</td><td class="r m mu">~Fri 11 Dec</td><td class="r m">£41.20</td></tr>
+<tr><td>HSBC Holdings</td><td class="r m mu">~Thu 17 Dec</td><td class="r m">£58.90</td></tr>
+<tr><td>Greencoat UK Wind</td><td class="r m mu">~Tue 22 Dec</td><td class="r m">£58.30</td></tr>
+</tbody></table>
+<div style="padding: 8px 16px; border-top: 1px solid #e6e9ed; font-size: 12px; color: #525c69">Estimated from last year's payments.</div>
+</div>
+
+</div>
+
+<div style="padding: 28px 24px 28px">
+<a href="https://folio.example" class="m" style="display: inline-block; background: #11151a; color: #f5a524; text-decoration: none; font-size: 12px; font-weight: 600; letter-spacing: 0.1em; padding: 12px 20px; border-radius: 2px">OPEN FOLIO →</a>
+</div>
+
+<div style="border-top: 1px solid #d3d8de; padding: 14px 24px; background: #f3f4f6; font-size: 12px; color: #525c69; display: flex; justify-content: space-between">
+<span>Folio · monthly round-up</span>
+<a href="https://folio.example/account">Email settings</a>
+</div>
+
+</div>
+</div>
+</body>
+</html>
