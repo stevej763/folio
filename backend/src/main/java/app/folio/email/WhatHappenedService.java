@@ -27,13 +27,15 @@ import io.micrometer.core.instrument.MeterRegistry;
 
 /**
  * Writes the emails' "What happened" paragraph with Claude, from the filings and headlines for the companies
- * held. One request per email. Anything going wrong leaves the paragraph out: the email still goes.
+ * held. One request per email. Anything going wrong swaps the paragraph for a line saying so: the email still goes.
  */
 @Service
 public class WhatHappenedService {
 
     static final int MAX_PER_COMPANY = 6;
     static final int MAX_ITEMS = 40;
+    /** Well above what the prompt's word limit needs, so a wordy reply isn't cut off and thrown away. */
+    static final int MAX_REPLY_TOKENS = 1000;
     /** For news triage hasn't judged: below this the company is only mentioned in passing. */
     private static final float MIN_MATCH = 0.5f;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM", Locale.UK);
@@ -72,8 +74,8 @@ public class WhatHappenedService {
 
     /**
      * The paragraph for the London dates {@code first} to {@code last}, up to now;
-     * {@link EmailFormat#NOTHING_HAPPENED} when there's no news or Claude finds none worth telling. Empty when
-     * there's no API key or the request fails.
+     * {@link EmailFormat#NOTHING_HAPPENED} when there's no news or Claude finds none worth telling, and
+     * {@link EmailFormat#SUMMARY_FAILED} when it can't be written. Empty when there's no API key.
      */
     Optional<String> paragraph(EmailKind kind, LocalDate first, LocalDate last) {
         if (!claude.configured()) {
@@ -92,22 +94,22 @@ public class WhatHappenedService {
             if (known != null && known.prompt().equals(system + user)) {
                 return known.paragraph();
             }
-            ClaudeClient.Reply reply = claude.complete(system, user);
+            ClaudeClient.Reply reply = claude.complete(system, user, MAX_REPLY_TOKENS);
             tokens(reply.model(), "input", reply.inputTokens());
             tokens(reply.model(), "output", reply.outputTokens());
             Optional<String> paragraph = usable(kind, reply);
             answers.put(kind, new Answer(system + user, paragraph));
             return paragraph;
         } catch (RuntimeException e) {
-            log.warn("The {} email goes without \"What happened\": {}", kind.label(), e.getClass().getSimpleName());
-            return Optional.empty();
+            log.warn("The {} email has no \"What happened\" summary: {}", kind.label(), e.getClass().getSimpleName());
+            return Optional.of(EmailFormat.SUMMARY_FAILED);
         }
     }
 
     private static Optional<String> usable(EmailKind kind, ClaudeClient.Reply reply) {
         if (reply.stop() != ClaudeClient.Stop.COMPLETE || reply.text().isBlank()) {
-            log.warn("The {} email goes without \"What happened\": unusable reply ({})", kind.label(), reply.stop());
-            return Optional.empty();
+            log.warn("The {} email has no \"What happened\" summary: unusable reply ({})", kind.label(), reply.stop());
+            return Optional.of(EmailFormat.SUMMARY_FAILED);
         }
         if (reply.text().startsWith(WhatHappenedPrompt.INSUFFICIENT)) {
             log.info("Claude found nothing worth telling in the {} email's \"What happened\"", kind.label());

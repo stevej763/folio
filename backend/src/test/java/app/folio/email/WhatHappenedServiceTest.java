@@ -1,6 +1,7 @@
 package app.folio.email;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -121,7 +122,7 @@ class WhatHappenedServiceTest extends IntegrationTest {
         when(claude.configured()).thenReturn(false);
         assertThat(paragraph()).isEmpty();
 
-        verify(claude, never()).complete(anyString(), anyString());
+        verify(claude, never()).complete(anyString(), anyString(), anyInt());
     }
 
     @Test
@@ -130,22 +131,22 @@ class WhatHappenedServiceTest extends IntegrationTest {
 
         paragraph();
         paragraph();
-        verify(claude, times(1)).complete(anyString(), anyString());
+        verify(claude, times(1)).complete(anyString(), anyString(), anyInt());
 
         article(vod, "More news", "MAIN", 0.9, null, NOON);
         paragraph();
-        verify(claude, times(2)).complete(anyString(), anyString());
+        verify(claude, times(2)).complete(anyString(), anyString(), anyInt());
     }
 
     @Test
-    void leavesTheParagraphOutWhenClaudeCannotSay() {
+    void saysSoWhenClaudeCannotWriteIt() {
         article(vod, "News", "MAIN", 0.9, null, NOON);
-        when(claude.complete(anyString(), anyString())).thenThrow(new IllegalStateException("overloaded"));
-        assertThat(paragraph()).isEmpty();
+        when(claude.complete(anyString(), anyString(), anyInt())).thenThrow(new IllegalStateException("overloaded"));
+        assertThat(paragraph()).contains(EmailFormat.SUMMARY_FAILED);
 
         // A failure isn't remembered, so the next send asks again.
         reply("Cut off", ClaudeClient.Stop.MAX_TOKENS);
-        assertThat(paragraph()).isEmpty();
+        assertThat(paragraph()).contains(EmailFormat.SUMMARY_FAILED);
 
         service.use(Clock.fixed(Instant.parse("2026-12-15T07:30:00Z"), ZoneOffset.UTC));
         reply("INSUFFICIENT", ClaudeClient.Stop.COMPLETE);
@@ -161,7 +162,7 @@ class WhatHappenedServiceTest extends IntegrationTest {
                 .contains("A quiet week.\nVodafone: Reported.");
 
         ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
-        verify(claude).complete(system.capture(), anyString());
+        verify(claude).complete(system.capture(), anyString(), anyInt());
         assertThat(system.getValue()).contains("the weekly email, covering 14 December 2026 to 15 December 2026");
     }
 
@@ -171,13 +172,13 @@ class WhatHappenedServiceTest extends IntegrationTest {
 
     private String prompt() {
         ArgumentCaptor<String> user = ArgumentCaptor.forClass(String.class);
-        verify(claude).complete(anyString(), user.capture());
+        verify(claude).complete(anyString(), user.capture(), anyInt());
         return user.getValue();
     }
 
     private void reply(String text, ClaudeClient.Stop stop) {
         org.mockito.Mockito.doReturn(new ClaudeClient.Reply(text, 500, 80, "claude-haiku-5-5", stop))
-                .when(claude).complete(anyString(), anyString());
+                .when(claude).complete(anyString(), anyString(), anyInt());
     }
 
     private long company(String name, String status) {
