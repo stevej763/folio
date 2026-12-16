@@ -23,7 +23,9 @@ import org.springframework.stereotype.Service;
 import app.folio.config.AppProperties;
 import app.folio.history.PortfolioSnapshotService;
 import app.folio.summary.ClaudeClient;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 
 /**
  * Writes the emails' "What happened" paragraph with Claude, from the filings and headlines for the companies
@@ -57,6 +59,20 @@ public class WhatHappenedService {
         this.claude = claude;
         this.config = props.claude();
         this.registry = registry;
+        // Registered up front, so the first of each shows as an increase rather than a new series.
+        for (EmailKind kind : EmailKind.values()) {
+            if (kind != EmailKind.YEARLY) {
+                for (Outcome outcome : Outcome.values()) {
+                    paragraphs(kind, outcome);
+                }
+            }
+        }
+        requests("success");
+        requests("error");
+    }
+
+    private enum Outcome {
+        WRITTEN, NOTHING, FAILED
     }
 
     private record Answer(String prompt, Optional<String> paragraph) {
@@ -86,7 +102,7 @@ public class WhatHappenedService {
             if (items.isEmpty()) {
                 log.info("No filings or headlines for the {} email's \"What happened\" ({} to {})", kind.label(),
                         first, last);
-                return Optional.of(EmailFormat.NOTHING_HAPPENED);
+                return counted(kind, Outcome.NOTHING, EmailFormat.NOTHING_HAPPENED);
             }
             String system = WhatHappenedPrompt.system(kind, first, last);
             String user = WhatHappenedPrompt.user(items);
@@ -94,7 +110,7 @@ public class WhatHappenedService {
             if (known != null && known.prompt().equals(system + user)) {
                 return known.paragraph();
             }
-            ClaudeClient.Reply reply = claude.complete(system, user, MAX_REPLY_TOKENS);
+            ClaudeClient.Reply reply = request(system, user);
             tokens(reply.model(), "input", reply.inputTokens());
             tokens(reply.model(), "output", reply.outputTokens());
             Optional<String> paragraph = usable(kind, reply);
@@ -102,22 +118,34 @@ public class WhatHappenedService {
             return paragraph;
         } catch (RuntimeException e) {
             log.warn("The {} email has no \"What happened\" summary: {}", kind.label(), e.getClass().getSimpleName());
-            return Optional.of(EmailFormat.SUMMARY_FAILED);
+            return counted(kind, Outcome.FAILED, EmailFormat.SUMMARY_FAILED);
         }
     }
 
-    private static Optional<String> usable(EmailKind kind, ClaudeClient.Reply reply) {
+    private ClaudeClient.Reply request(String system, String user) {
+        Timer.Sample sample = Timer.start(registry);
+        String outcome = "error";
+        try {
+            ClaudeClient.Reply reply = claude.complete(system, user, MAX_REPLY_TOKENS);
+            outcome = "success";
+            return reply;
+        } finally {
+            sample.stop(requests(outcome));
+        }
+    }
+
+    private Optional<String> usable(EmailKind kind, ClaudeClient.Reply reply) {
         if (reply.stop() != ClaudeClient.Stop.COMPLETE || reply.text().isBlank()) {
             log.warn("The {} email has no \"What happened\" summary: unusable reply ({})", kind.label(), reply.stop());
-            return Optional.of(EmailFormat.SUMMARY_FAILED);
+            return counted(kind, Outcome.FAILED, EmailFormat.SUMMARY_FAILED);
         }
         if (reply.text().startsWith(WhatHappenedPrompt.INSUFFICIENT)) {
             log.info("Claude found nothing worth telling in the {} email's \"What happened\"", kind.label());
-            return Optional.of(EmailFormat.NOTHING_HAPPENED);
+            return counted(kind, Outcome.NOTHING, EmailFormat.NOTHING_HAPPENED);
         }
         // One line for the overview and each company, however the model spaced them.
-        return Optional.of(reply.text().lines().map(WhatHappenedService::oneLine).filter(l -> !l.isEmpty())
-                .collect(Collectors.joining("\n")));
+        return counted(kind, Outcome.WRITTEN, reply.text().lines().map(WhatHappenedService::oneLine)
+                .filter(l -> !l.isEmpty()).collect(Collectors.joining("\n")));
     }
 
     /** Filings first, then headlines about a company, then the rest, newest first within each, to the limits. */
@@ -194,6 +222,25 @@ public class WhatHappenedService {
 
     private static String oneLine(String text) {
         return text.replaceAll("\\s+", " ").strip();
+    }
+
+    /** Counts each paragraph worked out, for previews and test sends too; a remembered reply isn't counted again. */
+    private Optional<String> counted(EmailKind kind, Outcome outcome, String paragraph) {
+        paragraphs(kind, outcome).increment();
+        return Optional.of(paragraph);
+    }
+
+    private Counter paragraphs(EmailKind kind, Outcome outcome) {
+        return registry.counter("folio.email.what.happened", "kind", kind.label(),
+                "outcome", outcome.name().toLowerCase(Locale.ROOT));
+    }
+
+    /** Shared with filing summaries and news triage. */
+    private Timer requests(String outcome) {
+        return Timer.builder("folio.claude.request")
+                .description("Requests to the Claude API")
+                .tag("outcome", outcome)
+                .register(registry);
     }
 
     private void tokens(String model, String direction, long count) {

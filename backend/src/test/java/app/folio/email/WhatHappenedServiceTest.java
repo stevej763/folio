@@ -24,6 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import app.folio.IntegrationTest;
 import app.folio.summary.ClaudeClient;
+import io.micrometer.core.instrument.MeterRegistry;
 
 class WhatHappenedServiceTest extends IntegrationTest {
 
@@ -36,6 +37,9 @@ class WhatHappenedServiceTest extends IntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    MeterRegistry registry;
 
     private long vod;
 
@@ -164,6 +168,40 @@ class WhatHappenedServiceTest extends IntegrationTest {
         ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
         verify(claude).complete(system.capture(), anyString(), anyInt());
         assertThat(system.getValue()).contains("the weekly email, covering 14 December 2026 to 15 December 2026");
+    }
+
+    @Test
+    void countsEachParagraphAndRequestByOutcome() {
+        double written = paragraphs("written");
+        double nothing = paragraphs("nothing");
+        double failed = paragraphs("failed");
+        long succeeded = requests("success");
+        long errored = requests("error");
+
+        paragraph();
+        article(vod, "News", "MAIN", 0.9, null, NOON);
+        when(claude.complete(anyString(), anyString(), anyInt())).thenThrow(new IllegalStateException("overloaded"));
+        paragraph();
+        reply("Cut off", ClaudeClient.Stop.MAX_TOKENS);
+        paragraph();
+        article(vod, "More news", "MAIN", 0.9, null, NOON);
+        reply("Vodafone reported.", ClaudeClient.Stop.COMPLETE);
+        paragraph();
+        paragraph();
+
+        assertThat(paragraphs("nothing") - nothing).isEqualTo(1);
+        assertThat(paragraphs("failed") - failed).isEqualTo(2);
+        assertThat(paragraphs("written") - written).isEqualTo(1);
+        assertThat(requests("error") - errored).isEqualTo(1);
+        assertThat(requests("success") - succeeded).isEqualTo(2);
+    }
+
+    private double paragraphs(String outcome) {
+        return registry.get("folio.email.what.happened").tags("kind", "daily", "outcome", outcome).counter().count();
+    }
+
+    private long requests(String outcome) {
+        return registry.get("folio.claude.request").tag("outcome", outcome).timer().count();
     }
 
     private Optional<String> paragraph() {
