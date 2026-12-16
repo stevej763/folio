@@ -38,6 +38,8 @@ class EmailPreviewsTest {
         assertThat(email("weekly").text()).contains("What happened (AI generated)");
         assertThat(email("daily-stale").text()).doesNotContain("What happened");
         assertThat(email("weekly-first").text()).contains(EmailFormat.NOTHING_HAPPENED).doesNotContain("AI generated");
+        assertThat(EmailFormat.whatHappenedText(EmailFormat.SUMMARY_FAILED)).doesNotContain("AI generated");
+        assertThat(EmailFormat.whatHappenedHtml(EmailFormat.SUMMARY_FAILED)).doesNotContain("AI generated");
         assertThat(email("weekly-first").html()).contains("nothing interesting").doesNotContain("AI generated");
     }
 

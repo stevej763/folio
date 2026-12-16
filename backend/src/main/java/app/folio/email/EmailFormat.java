@@ -86,9 +86,18 @@ final class EmailFormat {
     static final String NOTHING_HAPPENED = "Claude found nothing interesting to tell you. "
             + "Your companies are keeping suspiciously quiet.";
 
+    /** Stands in for the AI section when Claude was asked and couldn't write it. A fixed line, so no label. */
+    static final String SUMMARY_FAILED = "Claude couldn't put this one together. "
+            + "The news is waiting for you in Folio.";
+
+    /** Whether the section is one of our own lines rather than Claude's. */
+    private static boolean fixedLine(String section) {
+        return NOTHING_HAPPENED.equals(section) || SUMMARY_FAILED.equals(section);
+    }
+
     /** The AI section in the text part, under its heading and label, with a blank line between its lines. */
     static String whatHappenedText(String section) {
-        if (NOTHING_HAPPENED.equals(section)) {
+        if (fixedLine(section)) {
             return "What happened\n" + section + "\n";
         }
         return "What happened (AI generated)\n" + String.join("\n\n", section.split("\n")) + "\n";
@@ -101,7 +110,7 @@ final class EmailFormat {
     static String whatHappenedHtml(String section) {
         StringBuilder html = new StringBuilder(
                 "<div style=\"font-size:13px;font-weight:600;padding-top:24px\">What happened");
-        if (!NOTHING_HAPPENED.equals(section)) {
+        if (!fixedLine(section)) {
             html.append(" <span style=\"font-weight:400;color:").append(MUTED).append("\">AI generated</span>");
         }
         html.append("</div>");

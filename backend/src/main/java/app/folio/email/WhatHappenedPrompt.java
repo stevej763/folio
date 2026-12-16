@@ -18,7 +18,12 @@ final class WhatHappenedPrompt {
 
     /** {@code first} to {@code last} are the London dates the email covers. */
     static String system(EmailKind kind, LocalDate first, LocalDate last) {
-        int words = kind == EmailKind.DAILY ? 80 : 120;
+        int words = switch (kind) {
+            case DAILY -> 120;
+            case WEEKLY -> 200;
+            case MONTHLY -> 300;
+            case YEARLY -> throw new IllegalArgumentException("The yearly email has no \"What happened\"");
+        };
         String period = switch (kind) {
             case DAILY -> "This is the daily email, covering the news since " + DATE.format(first) + ".";
             case WEEKLY -> "This is the weekly email, covering " + DATE.format(first) + " to " + DATE.format(last)

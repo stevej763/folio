@@ -59,7 +59,12 @@ public class ClaudeClient {
 
     /** One system prompt and one user message, with thinking off. */
     public Reply complete(String system, String user) {
-        return send(params(system, user, config.maxOutputTokens()).build());
+        return complete(system, user, config.maxOutputTokens());
+    }
+
+    /** As {@link #complete(String, String)}, with its own limit on the reply. */
+    public Reply complete(String system, String user, int maxTokens) {
+        return send(params(system, user, maxTokens).build());
     }
 
     /** As {@link #complete}, but the reply is JSON that matches {@code schema} (a JSON schema object). */
