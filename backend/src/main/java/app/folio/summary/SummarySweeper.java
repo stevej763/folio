@@ -21,8 +21,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
+import org.springframework.context.event.EventListener;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import app.folio.ai.AiSettings;
 import app.folio.config.AppProperties;
 import app.folio.filing.Filing;
 import app.folio.ingest.FilingsIngested;
@@ -43,6 +45,7 @@ public class SummarySweeper {
     private final ClaudeClient claude;
     private final AppProperties.Claude config;
     private final SummaryMetrics metrics;
+    private final AiSettings settings;
     private final Map<Filing.Source, FilingTextSource> sources;
     private final AtomicBoolean running = new AtomicBoolean();
     private final AtomicBoolean requested = new AtomicBoolean();
@@ -53,10 +56,11 @@ public class SummarySweeper {
     private LocalDate capLogged;
 
     public SummarySweeper(SummaryJobs jobs, ClaudeClient claude, AppProperties props,
-                          SummaryMetrics metrics, List<FilingTextSource> sources,
+                          SummaryMetrics metrics, AiSettings settings, List<FilingTextSource> sources,
                           @Qualifier("applicationTaskExecutor") TaskExecutor executor) {
         this.jobs = jobs;
         this.claude = claude;
+        this.settings = settings;
         this.config = props.claude();
         this.sources = sources.stream().collect(Collectors.toMap(FilingTextSource::source, Function.identity()));
         this.executor = executor;
@@ -74,7 +78,7 @@ public class SummarySweeper {
     }
 
     boolean active() {
-        return config.enabled() && claude.configured();
+        return claude.configured() && settings.get().filingSummaries();
     }
 
     /** When summarising resumes after running out of credit, or null. */
@@ -96,6 +100,11 @@ public class SummarySweeper {
         } catch (RuntimeException e) {
             log.warn("Could not queue filings for summaries", e);
         }
+    }
+
+    @EventListener
+    void onSettings(AiSettings.Changed event) {
+        nudge();
     }
 
     /** Sweeps in the background, if summaries are on. */
@@ -132,7 +141,7 @@ public class SummarySweeper {
         List<SummaryJobs.Job> due = jobs.due(oldest(), 1000);
         try (ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor()) {
             int next = 0;
-            while (next < due.size() && pausedUntil() == null) {
+            while (next < due.size() && pausedUntil() == null && active()) {
                 SummaryJobs.Usage used = jobs.usageSince(startOfToday());
                 int room = config.dailyItemCap() - used.items();
                 if (room <= 0 || used.inputTokens() + used.outputTokens() >= config.dailyTokenCap()) {

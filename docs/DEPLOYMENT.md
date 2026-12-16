@@ -191,8 +191,8 @@ notices and PDF-only announcements get none. To switch it on:
 
 1. Create a Claude API key at <https://platform.claude.com> and, there, set a monthly spend limit
    ($5 is plenty).
-2. Set `ANTHROPIC_API_KEY` and `CLAUDE_SUMMARIES_ENABLED=true` in `.env`, then
-   `docker compose up -d`.
+2. Set `ANTHROPIC_API_KEY` in `.env`, then `docker compose up -d`.
+3. Tick *Filing summaries* under *AI features* on the Account page.
 
 The last 7 days of announcements are summarised first. The text of each announcement (public) is sent
 to Anthropic. The app stops at 100 filings or 500,000 tokens a day, and pauses until the next day if
@@ -205,8 +205,8 @@ Claude can also judge each news article against the company it matched, and grou
 story. The feed shows a story once, with the other reports folded under it, and puts its rating under each
 judged item with a sparkle icon ("AI generated" on hover): mainly about the company, affects it, only a passing mention, or
 not about it. The last two are hidden unless you tick "Show off-topic news" under Filters (and dimmed when shown; "Kept only" always shows them), and news still in the queue has a small sparkle-and-clock icon ("Waiting for AI rating" on hover). To
-switch it on, set `ANTHROPIC_API_KEY` and `CLAUDE_TRIAGE_ENABLED=true` in `.env`, then
-`docker compose up -d`. It doesn't need filing summaries to be on.
+switch it on, set `ANTHROPIC_API_KEY` as above, then tick *News triage* under *AI features* on the Account
+page. It doesn't need filing summaries to be on.
 
 Every 10 minutes, new articles from the last 2 days go to Anthropic in batches: company name, headlines,
 publishers and the first 200 characters of each extract (all public). Near-identical headlines are
@@ -377,8 +377,6 @@ pg_dump -Fc -h db-host -U folio folio > /backups/folio-$(date +%F).dump
 | `MARKETAUX_API_KEY` | – | Optional. Marketaux news with per-company sentiment. Free plan: 25 requests/day, 3 articles each, so it polls hourly with all companies in one request. |
 | `GUARDIAN_API_KEY` | – | Optional. Guardian articles searched by company name (free developer key, non-commercial use: 500 calls/day). |
 | `ANTHROPIC_API_KEY` | – | Optional. Claude API key for filing summaries, news triage and the emails' "What happened" paragraph. |
-| `CLAUDE_SUMMARIES_ENABLED` | `false` | Summarise RNS filings (needs the key). See *Filing summaries*. |
-| `CLAUDE_TRIAGE_ENABLED` | `false` | AI relevance and story grouping for news (needs the key). See *News triage*. |
 | `T212_ISA_API_KEY`, `T212_ISA_API_SECRET` | – | Optional. Trading 212 Stocks ISA key pair (Settings → API in the T212 app). Owned holdings then sync from T212 every 15 minutes in UK business hours and every 2 hours outside them, and can't be edited by hand; orders and dividends sync hourly (every 6 hours outside business hours). Give the key only the read scopes `account`, `portfolio`, `metadata`, `history:orders` and `history:dividends`, and restrict it to the server's public IP. A missing history scope shows as an error on the Status page; holdings still sync. |
 | `EDGAR_USER_AGENT` | `Folio contact@example.com` | Contact string the SEC requires for US filings and the US ticker list. Set a real email: the SEC may block the placeholder. |
 

@@ -7,7 +7,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static app.folio.TestCsrf.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,6 +31,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -70,6 +73,7 @@ class SummarySweeperTest extends IntegrationTest {
     void seed() {
         at(NOW);
         when(claude.configured()).thenReturn(true);
+        jdbc.update("update ai_settings set filing_summaries = true");
         when(fcaNsm.artefact(anyString())).thenReturn(
                 ("<p>" + "Revenue rose by ten per cent. ".repeat(600) + "</p>").getBytes(StandardCharsets.UTF_8));
         reply("Revenue rose.");
@@ -78,6 +82,7 @@ class SummarySweeperTest extends IntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("update ai_settings set filing_summaries = false");
         sweeper.use((Executor) executor, Clock.systemUTC());
         jdbc.execute("TRUNCATE filing_summary_job, filing, watchlist_item, company CASCADE");
     }
@@ -207,6 +212,26 @@ class SummarySweeperTest extends IntegrationTest {
         assertThat(job("a")).containsEntry("status", "PENDING");
         verify(claude, never()).complete(any(), any());
         mvc.perform(get("/api/feed")).andExpect(jsonPath("$.items[0].title").value("Half-year Report a"));
+    }
+
+    @Test
+    void sendsNothingWhileSwitchedOffAndStartsWhenSwitchedOn() throws Exception {
+        jdbc.update("update ai_settings set filing_summaries = false");
+        ingest(results("a"));
+        sweeper.sweep();
+        assertThat(nudges).isEmpty();
+        verify(claude, never()).complete(anyString(), anyString());
+
+        mvc.perform(put("/api/settings/ai").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"filingSummaries\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filingSummaries").value(true))
+                .andExpect(jsonPath("$.newsTriage").value(false))
+                .andExpect(jsonPath("$.available").value(true));
+        assertThat(nudges).hasSize(1);
+        nudges.getFirst().run();
+
+        assertThat(job("a")).containsEntry("status", "DONE");
     }
 
     @Test

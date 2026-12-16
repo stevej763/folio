@@ -12,6 +12,7 @@ import type {
   IngestStatus,
   SummaryStatus,
   TriageStatus,
+  AiSettings,
   Portfolio,
   Quote,
   SearchResult,
@@ -58,6 +59,7 @@ export const keys = {
   contributions: ['history', 'contributions'] as const,
   snapshotStatus: ['history', 'status'] as const,
   emailSettings: ['settings', 'email'] as const,
+  aiSettings: ['settings', 'ai'] as const,
   bankHolidays: ['calendar', 'holidays'] as const,
 }
 
@@ -355,6 +357,25 @@ export function useSaveEmailSettings() {
   return useMutation({
     mutationFn: (input: EmailSettingsInput) => apiSend<EmailSettings>('PUT', '/api/settings/email', input),
     onSuccess: (saved) => client.setQueryData(keys.emailSettings, saved),
+  })
+}
+
+export function useAiSettings() {
+  return useQuery({ queryKey: keys.aiSettings, queryFn: () => apiGet<AiSettings>('/api/settings/ai') })
+}
+
+export function useSaveAiSettings() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (input: Partial<Pick<AiSettings, 'filingSummaries' | 'newsTriage'>>) =>
+      apiSend<AiSettings>('PUT', '/api/settings/ai', input),
+    onSuccess: (saved) => {
+      client.setQueryData(keys.aiSettings, saved)
+      // The Status page's blocks, and the feed's waiting-for-rating icons, depend on the switches.
+      void client.invalidateQueries({ queryKey: keys.summaries })
+      void client.invalidateQueries({ queryKey: keys.triage })
+      void client.invalidateQueries({ queryKey: ['feed'] })
+    },
   })
 }
 

@@ -221,6 +221,13 @@ export interface SummaryStatus {
   }
 }
 
+export interface AiSettings {
+  filingSummaries: boolean
+  newsTriage: boolean
+  /** A Claude API key is set; nothing runs without one. */
+  available: boolean
+}
+
 export interface TriageStatus {
   enabled: boolean
   /** An API key is set. */

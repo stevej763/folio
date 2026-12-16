@@ -54,6 +54,7 @@ class TriageSweeperTest extends IntegrationTest {
     void seed() {
         sweeper.use(Clock.fixed(NOW, ZoneOffset.UTC));
         when(claude.configured()).thenReturn(true);
+        jdbc.update("update ai_settings set news_triage = true");
         vod = jdbc.queryForObject("insert into company (symbol, base_symbol, market, country, currency, name)"
                 + " values ('VOD.L', 'VOD', 'UK', 'GB', 'GBX', 'Vodafone Group') returning id", Long.class);
         jdbc.update("insert into watchlist_item (company_id, status) values (?, 'OWNED')", vod);
@@ -61,6 +62,7 @@ class TriageSweeperTest extends IntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("update ai_settings set news_triage = false");
         sweeper.use(Clock.systemUTC());
         jdbc.execute("TRUNCATE triage_call, article_company, article, watchlist_item, company CASCADE");
     }

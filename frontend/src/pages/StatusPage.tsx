@@ -454,6 +454,24 @@ function Problems() {
   )
 }
 
+/** Why an AI block is off, and where to change that. */
+function AiOff({ configured }: { configured: boolean }) {
+  return (
+    <p className="muted">
+      {configured ? (
+        <>
+          Off. Switch it on in <Link to="/account#ai">Account</Link>.
+        </>
+      ) : (
+        <>
+          Off. Add <code>ANTHROPIC_API_KEY</code> to <code>.env</code> and restart, then switch it on in{' '}
+          <Link to="/account#ai">Account</Link>.
+        </>
+      )}
+    </p>
+  )
+}
+
 /** AI summaries of RNS filings: the queue, today's use against its caps, and anything wrong. */
 function Summaries() {
   const { data: s } = useSummaryStatus()
@@ -464,10 +482,7 @@ function Summaries() {
         Summaries
       </h2>
       {!s.enabled || !s.configured ? (
-        <p className="muted">
-          Off. Set <code>ANTHROPIC_API_KEY</code> and <code>CLAUDE_SUMMARIES_ENABLED=true</code> in <code>.env</code>{' '}
-          and restart to summarise RNS filings.
-        </p>
+        <AiOff configured={s.configured} />
       ) : (
         <>
           {s.pausedUntil && (
@@ -513,10 +528,7 @@ function Triage() {
         News triage
       </h2>
       {!s.enabled || !s.configured ? (
-        <p className="muted">
-          Off. Set <code>ANTHROPIC_API_KEY</code> and <code>CLAUDE_TRIAGE_ENABLED=true</code> in <code>.env</code> and
-          restart to have AI rate and group news.
-        </p>
+        <AiOff configured={s.configured} />
       ) : (
         <>
           {s.pausedUntil && (

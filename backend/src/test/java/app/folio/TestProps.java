@@ -31,8 +31,8 @@ public final class TestProps {
                 new AppProperties.Ingest(false, 7, 30, java.time.Duration.ofMinutes(15), java.util.Map.of(), java.util.Map.of()),
                 new AppProperties.MarketData(List.of()),
                 List.of(),
-                new AppProperties.Claude(true, "claude-key", "https://claude.test", "claude-haiku-5-5", 12000, 300,
+                new AppProperties.Claude("claude-key", "https://claude.test", "claude-haiku-5-5", 12000, 300,
                         100, 500_000, 7,
-                        new AppProperties.Triage(true, 600_000, 2)));
+                        new AppProperties.Triage(600_000, 2)));
     }
 }

@@ -135,8 +135,7 @@ app:
           api-key: ${T212_ISA_API_KEY:}
           api-secret: ${T212_ISA_API_SECRET:}
   claude:
-    # AI summaries of FCA RNS filings. Needs both the switch and a key.
-    enabled: ${CLAUDE_SUMMARIES_ENABLED:false}
+    # AI summaries of FCA RNS filings. Needs a key, and is switched on on the Account page.
     api-key: ${ANTHROPIC_API_KEY:}
     base-url: https://api.anthropic.com
     model: claude-haiku-5-5
@@ -147,8 +146,7 @@ app:
     backfill-days: 7
     scheduler-enabled: true
     triage:
-      # AI relevance and story grouping for news. Needs the switch and the key above.
-      enabled: ${CLAUDE_TRIAGE_ENABLED:false}
+      # AI relevance and story grouping for news. Needs the key above; switched on on the Account page.
       daily-token-cap: 600000   # at most about $2.50 a month
       backfill-days: 2
       scheduler-enabled: true

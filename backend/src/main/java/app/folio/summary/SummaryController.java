@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import app.folio.ai.AiSettings;
 import app.folio.config.AppProperties;
 
 /** What the Status page shows about filing summaries. */
@@ -21,12 +22,15 @@ public class SummaryController {
     private final SummarySweeper sweeper;
     private final ClaudeClient claude;
     private final AppProperties.Claude config;
+    private final AiSettings settings;
 
-    public SummaryController(SummaryJobs jobs, SummarySweeper sweeper, ClaudeClient claude, AppProperties props) {
+    public SummaryController(SummaryJobs jobs, SummarySweeper sweeper, ClaudeClient claude, AppProperties props,
+            AiSettings settings) {
         this.jobs = jobs;
         this.sweeper = sweeper;
         this.claude = claude;
         this.config = props.claude();
+        this.settings = settings;
     }
 
     public record Today(int filings, int filingCap, long inputTokens, long outputTokens, long tokenCap,
@@ -42,7 +46,7 @@ public class SummaryController {
         SummaryJobs.Counts counts = jobs.counts();
         SummaryJobs.Usage used = jobs.usageSince(sweeper.startOfToday());
         double cost = (used.inputTokens() * INPUT_PRICE + used.outputTokens() * OUTPUT_PRICE) / 1_000_000;
-        return new Status(config.enabled(), claude.configured(), config.model(), counts.pending(), counts.done(),
+        return new Status(settings.get().filingSummaries(), claude.configured(), config.model(), counts.pending(), counts.done(),
                 counts.skipped(), counts.failed(), jobs.lastError(), sweeper.pausedUntil(),
                 new Today(used.items(), config.dailyItemCap(), used.inputTokens(), used.outputTokens(),
                         config.dailyTokenCap(), cost));
