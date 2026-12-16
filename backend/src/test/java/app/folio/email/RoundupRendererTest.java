@@ -59,8 +59,14 @@ class RoundupRendererTest {
                 .contains("Dividends expected Sat 19 Dec to Fri 25 Dec — about £20.00, going by last year's payments\n"
                         + "  Vodafone  around Tue 22 Dec  £20.00")
                 .endsWith("Open Folio: https://folio.home\n");
-        assertThat(email.html()).contains("£1,120.00").contains("Beat it by 1.00 pts")
-                .contains("href=\"https://folio.home\"");
+        assertThat(email.html()).contains("£1,120.00").contains(">+1.00 pts<").doesNotContain("Beat it by")
+                .contains("Weekly · w/e Fri 18 Dec").contains("this week, ")
+                .contains("ALP.L</span> Alpha plc").contains("▲ Gainers").doesNotContain("▼ Fallers")
+                .contains("Dividends expected · 19–25 Dec").contains("~£20.00").contains("~Tue 22 Dec")
+                .contains("Estimated from last year&#39;s payments.").doesNotContain("around ")
+                .contains("1 trade · £100.00 paid in").contains(">SELL<").contains(">IN<")
+                .contains("href=\"https://folio.home\"").contains("href=\"https://folio.home/account\"")
+                .contains("Folio · weekly round-up");
     }
 
     @Test
@@ -104,6 +110,19 @@ class RoundupRendererTest {
                 .contains("Top dividend payers — £27.00 in all, 3.00% on cost\n  BP  £18.00\n  Vodafone  £9.00")
                 .contains("expect about £9 in dividends in 2027")
                 .contains("Trading — 1 trade");
+    }
+
+    @Test
+    void theYearReviewDrawsTheMonthsAndHighlightsNextYear() {
+        String html = RoundupRenderer.render(yearly(), "steve", null).html();
+
+        assertThat(html).contains("Yearly · 2026 in review").contains("Portfolio value · 31 Dec 2026")
+                .contains("2026 against 2025").contains("Investment return since tracking began on Mon 30 Nov.")
+                .contains("HIGH</span> £1,100").contains("LOW</span> £950")
+                .doesNotContain(" div<").contains("~£9").contains("Expected in 2027")
+                .contains("3.00% on cost").contains("Folio · year in review");
+        // Only December changed, so its bar is the longest there can be.
+        assertThat(html).containsOnlyOnce("width=\"56\" height=\"8\" bgcolor=\"" + EmailFormat.UP);
     }
 
     private static PeriodSummary weekly(boolean complete) {

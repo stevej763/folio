@@ -6,6 +6,8 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,11 +23,30 @@ final class EmailFormat {
     static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM", Locale.UK);
     static final DateTimeFormatter MONTH_YEAR = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK);
     static final DateTimeFormatter SHORT_MONTH = DateTimeFormatter.ofPattern("MMM", Locale.UK);
-    static final String GREEN = "#1a7f37";
-    static final String RED = "#c62828";
-    static final String MUTED = "#6b7280";
-    static final String TEXT = "#1c1917";
-    static final String RULE = "#e7e5e4";
+    /** Colours, from the light palette of the app's design tokens (frontend/src/styles/tokens.css). */
+    static final String TEXT = "#0f1216";
+    static final String TEXT_SOFT = "#2b323b";
+    static final String MUTED = "#525c69";
+    static final String UP = "#08713b";
+    static final String DOWN = "#be1f28";
+    static final String LINK = "#0b55a8";
+    static final String BORDER = "#d3d8de";
+    static final String RULE = "#e6e9ed";
+    static final String AXIS = "#aab2bc";
+    static final String WHITE = "#ffffff";
+    static final String ZEBRA = "#f8f9fa";
+    static final String BAR = "#f3f4f6";
+    static final String PAGE = "#eef0f2";
+    static final String HEADER_BG = "#11151a";
+    static final String HEADER_TEXT = "#e8ecf0";
+    static final String HEADER_MUTED = "#a3adb9";
+    static final String AMBER = "#f5a524";
+    static final String FILING = "#8a4b00";
+    static final String FILING_BG = "#fff0d6";
+    static final String WARNING_TEXT = "#6e4600";
+    static final String WARNING_BG = "#fff4dc";
+    static final String WARNING_BORDER = "#e8c77a";
+    static final String HIGHLIGHT = "#fffaf0";
 
     private EmailFormat() {
     }
@@ -72,7 +93,7 @@ final class EmailFormat {
     }
 
     static String colour(BigDecimal amount) {
-        return amount == null || amount.signum() == 0 ? MUTED : amount.signum() > 0 ? GREEN : RED;
+        return amount == null || amount.signum() == 0 ? MUTED : amount.signum() > 0 ? UP : DOWN;
     }
 
     static String esc(String s) {
@@ -104,24 +125,31 @@ final class EmailFormat {
     }
 
     /**
-     * The AI section as HTML: a block for each line, with company names in bold. The "AI generated" label beside
-     * the heading is required for AI-written text.
+     * The AI section as a panel: a block for each line, with company names in bold. The "AI generated" badge in
+     * the panel's title bar is required for AI-written text.
      */
     static String whatHappenedHtml(String section) {
-        StringBuilder html = new StringBuilder(
-                "<div style=\"font-size:13px;font-weight:600;padding-top:24px\">What happened");
-        if (!fixedLine(section)) {
-            html.append(" <span style=\"font-weight:400;color:").append(MUTED).append("\">AI generated</span>");
-        }
-        html.append("</div>");
+        String badge = fixedLine(section) ? "" : "<span style=\"font-family:" + EmailWriter.MONO
+                + ";font-size:10.5px;letter-spacing:0.06em;text-transform:uppercase;white-space:nowrap;color:" + FILING
+                + ";background:" + FILING_BG + ";padding:2px 6px;border-radius:2px\">AI generated</span>";
+        StringBuilder lead = new StringBuilder();
+        List<String> companies = new ArrayList<>();
         for (String line : section.split("\n")) {
             Matcher company = COMPANY_LINE.matcher(line);
-            html.append("<div style=\"font-size:14px;line-height:1.5;padding-top:8px\">")
-                    .append(company.matches()
-                            ? "<strong>" + esc(company.group(1)) + "</strong><br>" + esc(company.group(2))
-                            : esc(line))
-                    .append("</div>");
+            if (company.matches()) {
+                companies.add("<strong style=\"font-weight:600\">" + esc(company.group(1)) + "</strong>"
+                        + "<div style=\"color:" + TEXT_SOFT + ";padding-top:2px\">" + esc(company.group(2)) + "</div>");
+            } else {
+                lead.append("<div style=\"font-weight:500;padding-bottom:8px\">").append(esc(line)).append("</div>");
+            }
         }
-        return html.toString();
+        StringBuilder body = new StringBuilder("<div class=\"f-cell\" style=\"font-size:14px;line-height:1.5;")
+                .append("padding:12px 16px 6px\">").append(lead);
+        for (int i = 0; i < companies.size(); i++) {
+            body.append("<div style=\"padding:").append(i == 0 ? "0" : "8px").append(" 0 8px")
+                    .append(i == companies.size() - 1 ? "" : ";border-bottom:1px solid " + RULE).append("\">")
+                    .append(companies.get(i)).append("</div>");
+        }
+        return EmailWriter.panelHtml("What happened", badge, body.append("</div>").toString());
     }
 }

@@ -1,17 +1,12 @@
 package app.folio.email;
 
-import static app.folio.email.EmailFormat.MUTED;
-import static app.folio.email.EmailFormat.RED;
-import static app.folio.email.EmailFormat.colour;
 import static app.folio.email.EmailFormat.day;
-import static app.folio.email.EmailFormat.esc;
 import static app.folio.email.EmailFormat.hi;
 import static app.folio.email.EmailFormat.pounds;
 import static app.folio.email.EmailFormat.signedPercent;
 import static app.folio.email.EmailFormat.signedPounds;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -20,9 +15,8 @@ import app.folio.email.DailySummary.IndexMove;
 import app.folio.email.DailySummary.Mover;
 
 /**
- * Turns a {@link DailySummary} into an email: a subject, a plain-text part and an HTML part. The HTML is a
- * table with inline styles, which is what email clients render reliably. No template engine: it is short
- * and fixed.
+ * Turns a {@link DailySummary} into an email: a subject, a plain-text part and an HTML part. The HTML is
+ * built from {@link EmailWriter}'s blocks. No template engine: it is short and fixed.
  */
 public final class DailySummaryRenderer {
 
@@ -30,6 +24,8 @@ public final class DailySummaryRenderer {
     }
 
     private static final DateTimeFormatter SUBJECT_DAY = EmailFormat.LONG_DAY;
+
+    private static final String STALE = "No newer snapshot was taken, so these are the latest figures.";
 
     private DailySummaryRenderer() {
     }
@@ -62,7 +58,7 @@ public final class DailySummaryRenderer {
             out.append(quip).append("\n\n");
         }
         if (s.stale()) {
-            out.append("No newer snapshot was taken, so these are the latest figures.\n\n");
+            out.append(STALE).append("\n\n");
         }
         out.append("Value: ").append(pounds(s.value(), 2)).append('\n');
         if (s.dayChange() != null) {
@@ -99,7 +95,7 @@ public final class DailySummaryRenderer {
         if (s.dayChangePercent() == null || s.indices().isEmpty()) {
             return null;
         }
-        long beaten = s.indices().stream().filter(i -> lead(s, i).signum() > 0).count();
+        long beaten = s.indices().stream().filter(i -> EmailWriter.lead(s.dayChangePercent(), i).signum() > 0).count();
         int n = s.indices().size();
         if (beaten == n) {
             return n == 1 ? "You beat it." : "You beat all " + n + ".";
@@ -110,15 +106,9 @@ public final class DailySummaryRenderer {
         return "You beat " + beaten + " of " + n + ".";
     }
 
-    /** How far the portfolio was ahead of the index, in percentage points, as both are shown (2 dp). */
-    private static BigDecimal lead(DailySummary s, IndexMove i) {
-        return s.dayChangePercent().setScale(2, RoundingMode.HALF_UP)
-                .subtract(i.changePercent().setScale(2, RoundingMode.HALF_UP));
-    }
-
     /** "Beat it by 0.69 pts", "Behind by 0.41 pts" or "Level". */
     static String verdict(DailySummary s, IndexMove i) {
-        BigDecimal lead = lead(s, i);
+        BigDecimal lead = EmailWriter.lead(s.dayChangePercent(), i);
         String pts = lead.abs().toPlainString() + " pts";
         return lead.signum() > 0 ? "Beat it by " + pts : lead.signum() < 0 ? "Behind by " + pts : "Level";
     }
@@ -154,104 +144,21 @@ public final class DailySummaryRenderer {
     }
 
     private static String html(DailySummary s, String name, String appUrl, String whatHappened) {
-        StringBuilder out = new StringBuilder();
-        out.append("<!DOCTYPE html><html><body style=\"margin:0;padding:24px;background:#f5f5f4;")
-                .append("font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;")
-                .append("color:#1c1917\">")
-                .append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" ")
-                .append("style=\"max-width:520px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px\">")
-                .append(EmailLogo.ROW);
-        row(out, "<div style=\"font-size:15px\">" + esc(greeting(s, name)) + "</div>");
-        String quip = DailyQuips.pick(s.asOf(), s.dayChangePercent());
-        if (quip != null) {
-            row(out, "<div style=\"font-size:15px;font-style:italic;color:" + MUTED + ";padding-top:12px\">"
-                    + esc(quip) + "</div>");
-        }
+        EmailWriter w = new EmailWriter("Daily · " + day(s.asOf()));
+        w.greeting(greeting(s, name), DailyQuips.pick(s.asOf(), s.dayChangePercent()));
         if (s.stale()) {
-            row(out, "<div style=\"font-size:13px;color:" + RED + ";padding-top:12px\">No newer snapshot was "
-                    + "taken, so these are the latest figures.</div>");
+            w.warning(STALE);
         }
-        row(out, "<div style=\"font-size:32px;font-weight:600;padding-top:20px\">" + esc(pounds(s.value(), 2))
-                + "</div>");
-        if (s.dayChange() != null) {
-            String pct = s.dayChangePercent() == null ? "" : " (" + signedPercent(s.dayChangePercent(), 2) + ")";
-            row(out, "<div style=\"font-size:16px;font-weight:600;color:" + colour(s.dayChange()) + "\">"
-                    + esc(signedPounds(s.dayChange()) + pct) + " <span style=\"font-weight:400;color:" + MUTED
-                    + "\">since " + esc(day(s.baseline())) + "</span></div>");
-        }
-        StringBuilder facts = new StringBuilder();
-        if (s.totalGain() != null) {
-            String pct = s.totalGainPercent() == null ? "" : " (" + signedPercent(s.totalGainPercent(), 2) + ")";
-            facts.append("Total gain <span style=\"color:").append(colour(s.totalGain())).append("\">")
-                    .append(esc(signedPounds(s.totalGain()) + pct)).append("</span> on ")
-                    .append(esc(pounds(s.netContributed(), 2))).append(" paid in");
-        }
-        if (s.cash() != null) {
-            facts.append(facts.isEmpty() ? "" : " &middot; ").append("Cash ").append(esc(pounds(s.cash(), 2)));
-        }
-        if (!facts.isEmpty()) {
-            row(out, "<div style=\"font-size:13px;color:" + MUTED + ";padding-top:8px\">" + facts + "</div>");
-        }
-        if (whatHappened != null) {
-            row(out, EmailFormat.whatHappenedHtml(whatHappened));
-        }
-        htmlMarkets(out, s);
-        htmlMovers(out, "Top gainers", s.gainers());
-        htmlMovers(out, "Top fallers", s.losers());
-        if (appUrl != null) {
-            row(out, "<div style=\"padding-top:24px\"><a href=\"" + esc(appUrl) + "\" style=\"color:#2563eb\">"
-                    + "Open Folio</a></div>");
-        }
-        out.append("</table></body></html>");
-        return out.toString();
-    }
-
-    private static void htmlMarkets(StringBuilder out, DailySummary s) {
+        String change = s.dayChange() == null ? ""
+                : EmailWriter.changeLine(s.dayChange(), s.dayChangePercent(), null, "since " + day(s.baseline()));
+        w.hero("Portfolio value", s.value(), change, s.totalGain(), s.totalGainPercent(), s.netContributed(),
+                s.cash());
+        w.whatHappened(whatHappened);
         String headline = marketsHeadline(s);
-        if (headline == null) {
-            return;
+        if (headline != null) {
+            w.markets("Today", headline, s.dayChangePercent(), s.indices());
         }
-        StringBuilder table = new StringBuilder("<div style=\"font-size:13px;font-weight:600;padding-top:24px;")
-                .append("padding-bottom:4px\">Against the market <span style=\"font-weight:400;color:")
-                .append(MUTED).append("\">").append(esc(headline)).append("</span></div>")
-                .append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" ")
-                .append("style=\"font-size:14px\">");
-        for (IndexMove i : s.indices()) {
-            table.append("<tr><td style=\"padding:4px 0;border-top:1px solid #e7e5e4\">").append(esc(i.label()))
-                    .append("</td><td align=\"right\" style=\"padding:4px 0;border-top:1px solid #e7e5e4;color:")
-                    .append(colour(i.changePercent())).append("\">")
-                    .append(esc(signedPercent(i.changePercent(), 2)))
-                    .append("</td><td align=\"right\" style=\"padding:4px 0 4px 12px;border-top:1px solid #e7e5e4;")
-                    .append("color:").append(colour(lead(s, i))).append("\">").append(esc(verdict(s, i)))
-                    .append("</td></tr>");
-        }
-        row(out, table.append("</table>").toString());
-    }
-
-    private static void htmlMovers(StringBuilder out, String heading, List<Mover> movers) {
-        if (movers.isEmpty()) {
-            return;
-        }
-        StringBuilder table = new StringBuilder("<div style=\"font-size:13px;font-weight:600;padding-top:24px;")
-                .append("padding-bottom:4px\">").append(esc(heading)).append("</div>")
-                .append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" ")
-                .append("style=\"font-size:14px\">");
-        for (Mover m : movers) {
-            table.append("<tr><td style=\"padding:4px 0;border-top:1px solid #e7e5e4\">").append(esc(m.name()));
-            if (m.symbol() != null) {
-                table.append(" <span style=\"color:").append(MUTED).append("\">").append(esc(m.symbol()))
-                        .append("</span>");
-            }
-            table.append("</td><td align=\"right\" style=\"padding:4px 0;border-top:1px solid #e7e5e4;color:")
-                    .append(colour(m.changePercent())).append("\">").append(esc(signedPercent(m.changePercent(), 2)))
-                    .append("</td><td align=\"right\" style=\"padding:4px 0 4px 12px;border-top:1px solid #e7e5e4;")
-                    .append("color:").append(MUTED).append("\">")
-                    .append(m.impact() == null ? "" : esc(signedPounds(m.impact()))).append("</td></tr>");
-        }
-        row(out, table.append("</table>").toString());
-    }
-
-    private static void row(StringBuilder out, String cell) {
-        out.append("<tr><td>").append(cell).append("</td></tr>");
+        w.movers("Today", s.gainers(), s.losers());
+        return w.footer("daily update", appUrl).html();
     }
 }
