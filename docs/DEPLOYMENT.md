@@ -327,6 +327,10 @@ metrics port.
 The usual JVM, process, database pool, incoming request (`http_server_requests_seconds`), scheduled
 task and log level metrics are there too. Counters start again from zero when the app restarts.
 
+A Grafana dashboard for summaries, triage, Claude usage, the emails and Trading 212 is in
+[grafana/folio-summaries-email-trading212.json](grafana/folio-summaries-email-trading212.json):
+import it and pick your Prometheus data source.
+
 Some queries to start with:
 
 ```promql
