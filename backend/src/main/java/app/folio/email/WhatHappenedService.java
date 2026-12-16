@@ -12,7 +12,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +25,8 @@ import app.folio.summary.ClaudeClient;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Writes the emails' "What happened" paragraph with Claude, from the filings and headlines for the companies
@@ -126,7 +127,8 @@ public class WhatHappenedService {
         Timer.Sample sample = Timer.start(registry);
         String outcome = "error";
         try {
-            ClaudeClient.Reply reply = claude.complete(system, user, MAX_REPLY_TOKENS);
+            ClaudeClient.Reply reply = claude.completeJson(system, user, MAX_REPLY_TOKENS,
+                    WhatHappenedPrompt.SCHEMA);
             outcome = "success";
             return reply;
         } finally {
@@ -139,13 +141,31 @@ public class WhatHappenedService {
             log.warn("The {} email has no \"What happened\" summary: unusable reply ({})", kind.label(), reply.stop());
             return counted(kind, Outcome.FAILED, EmailFormat.SUMMARY_FAILED);
         }
-        if (reply.text().startsWith(WhatHappenedPrompt.INSUFFICIENT)) {
+        String section = section(reply.text());
+        if (section.isEmpty()) {
             log.info("Claude found nothing worth telling in the {} email's \"What happened\"", kind.label());
             return counted(kind, Outcome.NOTHING, EmailFormat.NOTHING_HAPPENED);
         }
-        // One line for the overview and each company, however the model spaced them.
-        return counted(kind, Outcome.WRITTEN, reply.text().lines().map(WhatHappenedService::oneLine)
-                .filter(l -> !l.isEmpty()).collect(Collectors.joining("\n")));
+        return counted(kind, Outcome.WRITTEN, section);
+    }
+
+    /**
+     * The reply as the email takes it: a line for the overview, then a "name: news" line for each company. A
+     * colon in the overview would have it read as a company's line, so it becomes a comma.
+     */
+    private static String section(String json) {
+        JsonNode reply = JsonMapper.shared().readTree(json);
+        List<String> lines = new ArrayList<>();
+        lines.add(oneLine(reply.path("overview").asString("")).replace(": ", ", "));
+        reply.path("companies").forEach(company -> {
+            String name = oneLine(company.path("name").asString("").replace(":", " "));
+            String news = oneLine(company.path("news").asString(""));
+            if (!name.isEmpty() && !news.isEmpty()) {
+                lines.add(name + ": " + news);
+            }
+        });
+        lines.removeIf(String::isEmpty);
+        return String.join("\n", lines);
     }
 
     /** Filings first, then headlines about a company, then the rest, newest first within each, to the limits. */
