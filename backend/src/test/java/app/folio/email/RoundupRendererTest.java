@@ -112,6 +112,19 @@ class RoundupRendererTest {
                 .contains("Trading — 1 trade");
     }
 
+    @Test
+    void theYearReviewDrawsTheMonthsAndHighlightsNextYear() {
+        String html = RoundupRenderer.render(yearly(), "steve", null).html();
+
+        assertThat(html).contains("Yearly · 2026 in review").contains("Portfolio value · 31 Dec 2026")
+                .contains("2026 against 2025").contains("Investment return since tracking began on Mon 30 Nov.")
+                .contains("HIGH</span> £1,100").contains("LOW</span> £950")
+                .doesNotContain(" div<").contains("~£9").contains("Expected in 2027")
+                .contains("3.00% on cost").contains("Folio · year in review");
+        // Only December changed, so its bar is the longest there can be.
+        assertThat(html).containsOnlyOnce("width=\"56\" height=\"8\" bgcolor=\"" + EmailFormat.UP);
+    }
+
     private static PeriodSummary weekly(boolean complete) {
         return new PeriodSummary(EmailKind.WEEKLY, WEEK, complete, FRI, new BigDecimal("1120.00"),
                 new BigDecimal("50.00"), new BigDecimal("1100.00"), new BigDecimal("20.00"), new BigDecimal("1.82"),

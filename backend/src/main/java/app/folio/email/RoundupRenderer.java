@@ -1,7 +1,11 @@
 package app.folio.email;
 
+import static app.folio.email.EmailFormat.AXIS;
+import static app.folio.email.EmailFormat.BORDER;
 import static app.folio.email.EmailFormat.DAY_MONTH;
+import static app.folio.email.EmailFormat.DOWN;
 import static app.folio.email.EmailFormat.FILING;
+import static app.folio.email.EmailFormat.HIGHLIGHT;
 import static app.folio.email.EmailFormat.LINK;
 import static app.folio.email.EmailFormat.LONG_DAY;
 import static app.folio.email.EmailFormat.MONTH;
@@ -9,6 +13,7 @@ import static app.folio.email.EmailFormat.MONTH_YEAR;
 import static app.folio.email.EmailFormat.MUTED;
 import static app.folio.email.EmailFormat.RULE;
 import static app.folio.email.EmailFormat.SHORT_MONTH;
+import static app.folio.email.EmailFormat.UP;
 import static app.folio.email.EmailFormat.WHITE;
 import static app.folio.email.EmailFormat.colour;
 import static app.folio.email.EmailFormat.day;
@@ -20,10 +25,13 @@ import static app.folio.email.EmailFormat.signedPounds;
 import static app.folio.email.EmailFormat.signedPoundsAndPercent;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import app.folio.email.DailySummary.IndexMove;
 import app.folio.email.DailySummary.Mover;
@@ -32,6 +40,7 @@ import app.folio.email.EmailWriter.Cell;
 import app.folio.email.EmailWriter.Table;
 import app.folio.email.PeriodSummary.Activity;
 import app.folio.email.PeriodSummary.Change;
+import app.folio.email.PeriodSummary.Close;
 import app.folio.email.PeriodSummary.MonthRow;
 import app.folio.email.PeriodSummary.Payment;
 import app.folio.email.PeriodSummary.Trade;
@@ -48,6 +57,13 @@ final class RoundupRenderer {
 
     private static final DateTimeFormatter SHORT_MONTH_YEAR = DateTimeFormatter.ofPattern("MMM yyyy", Locale.UK);
     private static final DateTimeFormatter FULL_DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK);
+
+    /** Each side of a month's bar, its longest bar, and the whole with the centre line. */
+    private static final int BAR_HALF = 60;
+    private static final int BAR_LENGTH = 56;
+    private static final int BAR_WIDTH = 2 * BAR_HALF + 1;
+    /** The width of each year's column in the year-on-year table. */
+    private static final int YEAR_COLUMN = 150;
 
     private RoundupRenderer() {
     }
@@ -371,10 +387,10 @@ final class RoundupRenderer {
                 "Dividends  " + pounds(now.dividends(), 2) + "  " + pounds(before.dividends(), 2),
                 "Realised gains  " + signedPounds(now.realisedPl()) + "  " + signedPounds(before.realisedPl()),
                 "Trades  " + now.trades() + "  " + before.trades())));
-        Table t = new Table().header(Cell.of(""), Cell.number(String.valueOf(year)),
-                Cell.number(String.valueOf(year - 1)));
-        t.row(Cell.of("Investment return"), Cell.number(changeText(now.valueChange())),
-                Cell.number(changeText(before.valueChange())));
+        Table t = new Table().header(Cell.of(""), Cell.number(String.valueOf(year)).width(YEAR_COLUMN),
+                Cell.number(String.valueOf(year - 1)).width(YEAR_COLUMN));
+        t.row(Cell.of("Investment return").bold(), changeCell(now.valueChange()).bold(),
+                changeCell(before.valueChange()));
         t.row(Cell.of("Paid in"), Cell.number(pounds(now.paidIn(), 2)), Cell.number(pounds(before.paidIn(), 2)));
         t.row(Cell.of("Dividends"), Cell.number(pounds(now.dividends(), 2)),
                 Cell.number(pounds(before.dividends(), 2)));
@@ -382,7 +398,22 @@ final class RoundupRenderer {
                 Cell.number(signedPounds(before.realisedPl())).colour(colour(before.realisedPl())));
         t.row(Cell.of("Trades"), Cell.number(String.valueOf(now.trades())),
                 Cell.number(String.valueOf(before.trades())));
+        if (note != null) {
+            t.footer(esc(Character.toUpperCase(note.charAt(0)) + note.substring(1) + "."), WHITE,
+                    "border-top:1px solid " + RULE + ";font-size:12px;color:" + MUTED);
+        }
         w.panel(year + " against " + (year - 1), "", t.html());
+    }
+
+    /** The pounds, then the smaller percentage, which drops under them when there isn't room. */
+    private static Cell changeCell(Change c) {
+        if (c == null || c.amount() == null) {
+            return Cell.number("—").colour(MUTED);
+        }
+        String percent = c.percent() == null ? "" : " <span style=\"font-size:12px;white-space:nowrap\">"
+                + esc(signedPercent(c.percent(), 2)) + "</span>";
+        return Cell.numberHtml("<span style=\"white-space:nowrap\">" + esc(signedPounds(c.amount())) + "</span>"
+                + percent).colour(colour(c.amount())).style("white-space:normal;");
     }
 
     private static String changeText(Change c) {
@@ -390,48 +421,108 @@ final class RoundupRenderer {
     }
 
     private static void months(EmailWriter w, YearReview y) {
+        if (y.months().isEmpty()) {
+            return;
+        }
+        BigDecimal largest = y.months().stream().map(MonthRow::changePercent).filter(Objects::nonNull)
+                .map(p -> p.setScale(1, RoundingMode.HALF_UP).abs()).max(Comparator.naturalOrder())
+                .orElse(BigDecimal.ZERO);
         List<String> rows = new ArrayList<>();
-        Table t = new Table();
+        Table t = new Table().header(Cell.of("Month"), Cell.number("End value").width(90),
+                Cell.number("Change").width(70), Cell.number("").width(BAR_WIDTH).css("f-bar"),
+                Cell.number("Dividends").width(90));
         for (MonthRow m : y.months()) {
+            String month = SHORT_MONTH.format(m.month());
             String close = m.close() == null ? "" : pounds(m.close(), 0);
             String change = m.changePercent() == null ? "" : signedPercent(m.changePercent(), 1);
             String dividends = m.dividends() == null ? "" : pounds(m.dividends(), 2) + " div";
-            List<String> parts = new ArrayList<>(List.of(SHORT_MONTH.format(m.month()), close, change, dividends));
+            List<String> parts = new ArrayList<>(List.of(month, close, change, dividends));
             parts.removeIf(String::isEmpty);
             rows.add(String.join("  ", parts));
-            t.row(Cell.of(SHORT_MONTH.format(m.month())), Cell.number(close), Cell.number(change),
-                    Cell.number(dividends));
-        }
-        if (rows.isEmpty()) {
-            return;
+            Cell name = Cell.of(month).style("font-family:" + EmailWriter.MONO + ";");
+            boolean standsOut = y.bestMonth() != null && (m.month().equals(y.bestMonth().month())
+                    || m.month().equals(y.worstMonth().month()));
+            t.row(standsOut ? name.bold() : name, Cell.number(close).width(90),
+                    Cell.number(change).width(70).colour(colour(m.change())),
+                    Cell.numberHtml(bar(m.changePercent(), largest)).width(BAR_WIDTH).css("f-bar"),
+                    Cell.number(m.dividends() == null ? "—" : pounds(m.dividends(), 2)).width(90).colour(MUTED));
         }
         List<String> notes = new ArrayList<>();
+        String bestAndWorst = "";
         if (y.bestMonth() != null) {
-            notes.add("best " + SHORT_MONTH.format(y.bestMonth().month()) + ", worst "
-                    + SHORT_MONTH.format(y.worstMonth().month()));
+            String best = SHORT_MONTH.format(y.bestMonth().month());
+            String worst = SHORT_MONTH.format(y.worstMonth().month());
+            notes.add("best " + best + ", worst " + worst);
+            bestAndWorst = EmailWriter.label("Best " + best + " · worst " + worst);
         }
         if (y.high() != null && !y.high().date().equals(y.low().date())) {
             notes.add("high " + pounds(y.high().value(), 0) + " on " + day(y.high().date()) + ", low "
                     + pounds(y.low().value(), 0) + " on " + day(y.low().date()));
+            t.footer("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td>"
+                    + extreme("High", y.high()) + "</td><td align=\"right\" style=\"padding-left:8px\">"
+                    + extreme("Low", y.low()) + "</td></tr></table>", WHITE,
+                    "border-top:1px solid " + BORDER + ";font-family:" + EmailWriter.MONO + ";font-size:12px");
         }
         w.text(sectionText("Month by month", notes.isEmpty() ? null : String.join("; ", notes), rows));
-        w.panel("Month by month", "", t.html());
+        w.panel("Month by month", bestAndWorst, t.html());
+    }
+
+    /** "HIGH £48,420 Thu 31 Dec". */
+    private static String extreme(String label, Close close) {
+        String muted = "<span style=\"color:" + MUTED + "\">";
+        return muted + label.toUpperCase(Locale.UK) + "</span> " + esc(pounds(close.value(), 0)) + " " + "<span style=\"white-space:nowrap;color:"
+                + MUTED + "\">" + esc(day(close.date())) + "</span>";
+    }
+
+    /**
+     * A month's change as a bar from a centre line, rightwards for a gain and leftwards for a loss, in
+     * proportion to the year's largest.
+     */
+    private static String bar(BigDecimal percent, BigDecimal largest) {
+        BigDecimal change = percent == null ? BigDecimal.ZERO : percent.setScale(1, RoundingMode.HALF_UP);
+        int length = change.signum() == 0 ? 0 : Math.max(2, change.abs().multiply(BigDecimal.valueOf(BAR_LENGTH))
+                .divide(largest, 0, RoundingMode.HALF_UP).intValue());
+        boolean gain = change.signum() > 0;
+        boolean loss = change.signum() < 0;
+        return "<table role=\"presentation\" align=\"right\" cellpadding=\"0\" cellspacing=\"0\"><tr>"
+                + block(BAR_HALF - (loss ? length : 0), null) + (loss ? block(length, DOWN) : "") + block(1, AXIS)
+                + (gain ? block(length, UP) : "") + block(BAR_HALF - (gain ? length : 0), null) + "</tr></table>";
+    }
+
+    private static String block(int width, String colour) {
+        return "<td width=\"" + width + "\" height=\"8\""
+                + (colour == null ? "" : " bgcolor=\"" + colour + "\"") + " style=\"width:" + width
+                + "px;height:8px;font-size:0;line-height:0" + (colour == null ? "" : ";background:" + colour)
+                + "\">&nbsp;</td>";
     }
 
     private static void yearDividends(EmailWriter w, PeriodSummary s, YearReview y) {
-        Table t = new Table();
+        BigDecimal expected = y.expectedNextYear() != null && y.expectedNextYear().signum() > 0
+                ? y.expectedNextYear() : null;
+        String sentence = expected == null ? null : "Going by this year's payments and what you hold now, expect about "
+                + pounds(expected, 0) + " in dividends in " + (y.year() + 1) + ".";
         if (!y.topPayers().isEmpty()) {
-            String note = pounds(s.dividends().total(), 2) + " in all"
-                    + (y.yieldOnCost() == null ? "" : ", " + y.yieldOnCost().toPlainString() + "% on cost");
+            String yield = y.yieldOnCost() == null ? null : y.yieldOnCost().toPlainString() + "% on cost";
+            String note = pounds(s.dividends().total(), 2) + " in all" + (yield == null ? "" : ", " + yield);
             w.text(sectionText("Top dividend payers", note,
                     y.topPayers().stream().map(p -> p.name() + "  " + pounds(p.amount(), 2)).toList()));
+            Table t = new Table();
             y.topPayers().forEach(p -> t.row(Cell.of(p.name()), Cell.number(pounds(p.amount(), 2))));
-            w.panel("Top dividend payers", EmailWriter.total(pounds(s.dividends().total(), 2), null), t.html());
+            if (expected != null) {
+                t.footer("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td>"
+                        + esc("Expected in " + (y.year() + 1) + ", going by this year's payments and what you hold now")
+                        + "</td><td align=\"right\" style=\"padding-left:16px;white-space:nowrap;font-family:"
+                        + EmailWriter.MONO + ";font-weight:600\">" + esc("~" + pounds(expected, 0))
+                        + "</td></tr></table>", HIGHLIGHT,
+                        "padding:10px 16px;border-top:1px solid " + BORDER + ";font-size:13px");
+            }
+            w.panel("Top dividend payers", EmailWriter.total(pounds(s.dividends().total(), 2), yield), t.html());
         }
-        if (y.expectedNextYear() != null && y.expectedNextYear().signum() > 0) {
-            String expected = "Going by this year's payments and what you hold now, expect about "
-                    + pounds(y.expectedNextYear(), 0) + " in dividends in " + (y.year() + 1) + ".";
-            w.text(expected + "\n\n").note(expected);
+        if (sentence != null) {
+            w.text(sentence + "\n\n");
+            if (y.topPayers().isEmpty()) {
+                w.note(sentence);
+            }
         }
     }
 
