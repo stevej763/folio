@@ -39,7 +39,24 @@ class DailySummaryRendererTest {
                 .contains("£123,456.78")
                 .contains("Smith &amp; Nephew &lt;plc&gt;")
                 .doesNotContain("<plc>")
-                .contains("href=\"https://folio.home\"");
+                .contains("href=\"https://folio.home\"")
+                .contains("href=\"https://folio.home/account\"")
+                .contains("Daily · Mon 14 Dec")
+                .contains("+£980.00&nbsp; +0.80%")
+                .contains("Top movers").contains("SN.L</span> Smith &amp; Nephew")
+                .contains("Folio · daily update");
+    }
+
+    @Test
+    void leavesOutWhatIsMissing() {
+        DailySummary first = new DailySummary(MON, null, false, new BigDecimal("1000"), null, null, null, null,
+                null, null, List.of(), List.of(), List.of());
+
+        String html = DailySummaryRenderer.render(first, "steve", null).html();
+
+        assertThat(html).contains("£1,000.00").doesNotContain("Total gain").doesNotContain("Paid in")
+                .doesNotContain("Cash").doesNotContain("Top movers").doesNotContain("Against the market")
+                .doesNotContain("Email settings").doesNotContain("OPEN FOLIO");
     }
 
     @Test
@@ -88,8 +105,8 @@ class DailySummaryRendererTest {
                 .contains("  FTSE 100  +0.40%, beat it by 0.40 pts\n")
                 .contains("  FTSE 250  +1.50%, behind by 0.70 pts\n")
                 .contains("  S&P 500  −0.20%, beat it by 1.00 pts\n");
-        assertThat(email.html()).contains("Against the market").contains("You beat 2 of 3.")
-                .contains("Behind by 0.70 pts");
+        assertThat(email.html()).contains("Against the market").contains("You beat 2 of 3").contains("Your portfolio")
+                .contains(">+0.40 pts<").contains(">−0.70 pts<").doesNotContain("Behind by");
     }
 
     @Test

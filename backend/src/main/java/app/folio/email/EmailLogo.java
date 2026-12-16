@@ -9,7 +9,7 @@ import org.springframework.core.io.ClassPathResource;
 /**
  * The app's mark and name at the top of every email. The mark is a PNG (mail clients don't render SVG) attached
  * to the message and referenced by content id, as Gmail drops {@code data:} images. It's a copy of
- * frontend/public/favicon.svg at 96 px, shown at 32.
+ * frontend/public/favicon.svg at 96 px, shown at 22.
  */
 final class EmailLogo {
 
@@ -17,12 +17,9 @@ final class EmailLogo {
     static final String CONTENT_TYPE = "image/png";
     static final ClassPathResource IMAGE = new ClassPathResource("email/logo.png");
 
-    /** A table row. The mark's alt text is empty: the name beside it says the same. */
-    static final String ROW = "<tr><td style=\"padding-bottom:20px\">"
-            + "<img src=\"cid:" + CONTENT_ID + "\" width=\"32\" height=\"32\" alt=\"\" "
-            + "style=\"vertical-align:middle;border:0\">"
-            + "<span style=\"font-size:18px;font-weight:600;vertical-align:middle;padding-left:10px\">Folio</span>"
-            + "</td></tr>";
+    /** The mark, at the size the header shows it. Its alt text is empty: the name beside it says the same. */
+    static final String IMG = "<img src=\"cid:" + CONTENT_ID + "\" width=\"22\" height=\"22\" alt=\"\" "
+            + "style=\"display:block;border:0\">";
 
     private EmailLogo() {
     }
