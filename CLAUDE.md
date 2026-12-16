@@ -10,6 +10,13 @@ home-server setup.
 Anything an AI wrote must be flagged wherever a user sees it. In the frontend, render it through
 `components/AiText.tsx`; anywhere else (emails, for example) label it "AI generated" beside the text.
 
+## Grafana dashboards
+
+The latest version of each dashboard is a JSON file in `grafana/dashboards/` at the root of the main
+checkout, not of a worktree (ignored files there are lost with the worktree). It's gitignored: never
+commit one. When metrics change, update the dashboard there; if the user pastes a newer export, save
+it over the old file first, as they may have edited it in Grafana.
+
 ## Backend tests
 
 - Integration tests extend `IntegrationTest`, which holds every `@MockitoBean`, so all of them share
