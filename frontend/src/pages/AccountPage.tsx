@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { useMe } from '../api/auth'
+import { AiSettingsForm } from '../components/AiSettingsForm'
 import { ChangePasswordForm } from '../components/ChangePasswordForm'
 import { DailyEmailSettingsForm } from '../components/DailyEmailSettingsForm'
 import { ProjectionSettingsForm } from '../components/ProjectionSettingsForm'
@@ -39,6 +40,12 @@ export function AccountPage() {
           Emails
         </h2>
         <DailyEmailSettingsForm />
+      </section>
+      <section className="panel" id="ai" aria-labelledby="ai-heading">
+        <h2 id="ai-heading" className="panel-title">
+          AI features
+        </h2>
+        <AiSettingsForm />
       </section>
       <section className="panel" aria-labelledby="password-heading">
         <h2 id="password-heading" className="panel-title">

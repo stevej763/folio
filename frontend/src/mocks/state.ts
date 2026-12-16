@@ -12,6 +12,7 @@ import type {
   Storage,
   SummaryStatus,
   TriageStatus,
+  AiSettings,
   Trading212Status,
   BrokerDividend,
   BrokerOrder,
@@ -304,6 +305,7 @@ export class MockApi {
   private password: string | null = MOCK_PASSWORD
   private failedLogins = 0
   private email: EmailSettings = buildEmailSettings()
+  private ai: AiSettings = { filingSummaries: true, newsTriage: true, available: true }
 
   constructor(auth: AuthMode = 'signed-in') {
     this.reset(auth)
@@ -319,6 +321,7 @@ export class MockApi {
     this.cursors = buildCursors(this.now)
     this.failedLogins = 0
     this.email = buildEmailSettings()
+    this.ai = { filingSummaries: true, newsTriage: true, available: true }
     this.password = auth === 'first-run' ? null : MOCK_PASSWORD
     this.signedInState = auth !== 'signed-out'
   }
@@ -508,6 +511,11 @@ export class MockApi {
     if (route === 'GET /api/admin/ingest/status') return json({ providers: this.providers, cursors: this.cursors })
     if (route === 'POST /api/admin/ingest/run') return this.runProvider(params.get('provider') ?? '')
     if (route === 'GET /api/admin/storage') return json(this.storage())
+    if (route === 'GET /api/settings/ai') return json(this.ai)
+    if (route === 'PUT /api/settings/ai') {
+      this.ai = { ...this.ai, ...(body as Partial<AiSettings>) }
+      return json(this.ai)
+    }
     if (route === 'GET /api/admin/summaries') return json(this.summaries())
     if (route === 'GET /api/admin/triage') return json(this.triage())
     if (route === 'GET /api/admin/blocked-publishers') return json(this.blocked)
@@ -836,7 +844,7 @@ export class MockApi {
 
   private summaries(): SummaryStatus {
     return {
-      enabled: true,
+      enabled: this.ai.filingSummaries,
       configured: true,
       model: 'claude-haiku-5-5',
       pending: 1,
@@ -858,7 +866,7 @@ export class MockApi {
 
   private triage(): TriageStatus {
     return {
-      enabled: true,
+      enabled: this.ai.newsTriage,
       configured: true,
       model: 'claude-haiku-5-5',
       pending: 7,
