@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -146,7 +147,9 @@ class EmailSettingsTest extends IntegrationTest {
     @Test
     void addsTheParagraphToTheEmailsOnlyWhenSwitchedOn() throws Exception {
         when(claude.configured()).thenReturn(true);
-        when(claude.complete(anyString(), anyString(), anyInt())).thenReturn(new ClaudeClient.Reply("Vodafone <raised> guidance.",
+        when(claude.completeJson(anyString(), anyString(), anyInt(), anyMap())).thenReturn(new ClaudeClient.Reply(
+                """
+                {"overview": "Vodafone <raised> guidance.", "companies": []}""",
                 500, 40, "claude-haiku-5-5", ClaudeClient.Stop.COMPLETE));
         jdbc.update("""
                 insert into portfolio_snapshot (as_of, account, currency, total_value, cash, taken_at)
@@ -162,7 +165,7 @@ class EmailSettingsTest extends IntegrationTest {
 
         mvc.perform(get("/api/settings/email/preview"))
                 .andExpect(jsonPath("$.text").value(not(containsString("What happened"))));
-        verify(claude, never()).complete(anyString(), anyString(), anyInt());
+        verify(claude, never()).completeJson(anyString(), anyString(), anyInt(), anyMap());
 
         jdbc.update("update email_settings set what_happened = true");
         mvc.perform(get("/api/settings/email/preview"))

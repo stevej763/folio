@@ -2,6 +2,7 @@ package app.folio.email;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -13,6 +14,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
@@ -25,6 +29,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import app.folio.IntegrationTest;
 import app.folio.summary.ClaudeClient;
 import io.micrometer.core.instrument.MeterRegistry;
+import tools.jackson.databind.json.JsonMapper;
 
 class WhatHappenedServiceTest extends IntegrationTest {
 
@@ -47,7 +52,7 @@ class WhatHappenedServiceTest extends IntegrationTest {
     void seed() {
         service.use(Clock.fixed(Instant.parse("2026-12-15T07:30:00Z"), ZoneOffset.UTC));
         when(claude.configured()).thenReturn(true);
-        reply("Vodafone reported.", ClaudeClient.Stop.COMPLETE);
+        reply(json("Vodafone reported."), ClaudeClient.Stop.COMPLETE);
         vod = company("Vodafone", "OWNED");
     }
 
@@ -126,7 +131,7 @@ class WhatHappenedServiceTest extends IntegrationTest {
         when(claude.configured()).thenReturn(false);
         assertThat(paragraph()).isEmpty();
 
-        verify(claude, never()).complete(anyString(), anyString(), anyInt());
+        verify(claude, never()).completeJson(anyString(), anyString(), anyInt(), anyMap());
     }
 
     @Test
@@ -135,17 +140,17 @@ class WhatHappenedServiceTest extends IntegrationTest {
 
         paragraph();
         paragraph();
-        verify(claude, times(1)).complete(anyString(), anyString(), anyInt());
+        verify(claude, times(1)).completeJson(anyString(), anyString(), anyInt(), anyMap());
 
         article(vod, "More news", "MAIN", 0.9, null, NOON);
         paragraph();
-        verify(claude, times(2)).complete(anyString(), anyString(), anyInt());
+        verify(claude, times(2)).completeJson(anyString(), anyString(), anyInt(), anyMap());
     }
 
     @Test
     void saysSoWhenClaudeCannotWriteIt() {
         article(vod, "News", "MAIN", 0.9, null, NOON);
-        when(claude.complete(anyString(), anyString(), anyInt())).thenThrow(new IllegalStateException("overloaded"));
+        when(claude.completeJson(anyString(), anyString(), anyInt(), anyMap())).thenThrow(new IllegalStateException("overloaded"));
         assertThat(paragraph()).contains(EmailFormat.SUMMARY_FAILED);
 
         // A failure isn't remembered, so the next send asks again.
@@ -153,20 +158,21 @@ class WhatHappenedServiceTest extends IntegrationTest {
         assertThat(paragraph()).contains(EmailFormat.SUMMARY_FAILED);
 
         service.use(Clock.fixed(Instant.parse("2026-12-15T07:30:00Z"), ZoneOffset.UTC));
-        reply("INSUFFICIENT", ClaudeClient.Stop.COMPLETE);
+        reply(json(""), ClaudeClient.Stop.COMPLETE);
         assertThat(paragraph()).contains(EmailFormat.NOTHING_HAPPENED);
     }
 
     @Test
-    void tellsClaudeThePeriodAndKeepsALineForEachCompany() {
+    void tellsClaudeThePeriodAndWritesALineForEachCompany() {
         article(vod, "News", "MAIN", 0.9, null, NOON);
-        reply("A quiet week.\n\nVodafone:  Reported.\n", ClaudeClient.Stop.COMPLETE);
+        reply(json("This week: a quiet one.", "Vodafone", "Reported.\nRevenue rose.", "BP", "Cut its buyback."),
+                ClaudeClient.Stop.COMPLETE);
 
         assertThat(service.paragraph(EmailKind.WEEKLY, MONDAY, TUESDAY))
-                .contains("A quiet week.\nVodafone: Reported.");
+                .contains("This week, a quiet one.\nVodafone: Reported. Revenue rose.\nBP: Cut its buyback.");
 
         ArgumentCaptor<String> system = ArgumentCaptor.forClass(String.class);
-        verify(claude).complete(system.capture(), anyString(), anyInt());
+        verify(claude).completeJson(system.capture(), anyString(), anyInt(), anyMap());
         assertThat(system.getValue()).contains("the weekly email, covering 14 December 2026 to 15 December 2026");
     }
 
@@ -180,12 +186,12 @@ class WhatHappenedServiceTest extends IntegrationTest {
 
         paragraph();
         article(vod, "News", "MAIN", 0.9, null, NOON);
-        when(claude.complete(anyString(), anyString(), anyInt())).thenThrow(new IllegalStateException("overloaded"));
+        when(claude.completeJson(anyString(), anyString(), anyInt(), anyMap())).thenThrow(new IllegalStateException("overloaded"));
         paragraph();
         reply("Cut off", ClaudeClient.Stop.MAX_TOKENS);
         paragraph();
         article(vod, "More news", "MAIN", 0.9, null, NOON);
-        reply("Vodafone reported.", ClaudeClient.Stop.COMPLETE);
+        reply(json("Vodafone reported."), ClaudeClient.Stop.COMPLETE);
         paragraph();
         paragraph();
 
@@ -210,13 +216,22 @@ class WhatHappenedServiceTest extends IntegrationTest {
 
     private String prompt() {
         ArgumentCaptor<String> user = ArgumentCaptor.forClass(String.class);
-        verify(claude).complete(anyString(), user.capture(), anyInt());
+        verify(claude).completeJson(anyString(), user.capture(), anyInt(), anyMap());
         return user.getValue();
     }
 
     private void reply(String text, ClaudeClient.Stop stop) {
         org.mockito.Mockito.doReturn(new ClaudeClient.Reply(text, 500, 80, "claude-haiku-5-5", stop))
-                .when(claude).complete(anyString(), anyString(), anyInt());
+                .when(claude).completeJson(anyString(), anyString(), anyInt(), anyMap());
+    }
+
+    /** A reply in the prompt's shape; {@code companies} alternates names and news. */
+    private static String json(String overview, String... companies) {
+        List<Map<String, String>> entries = new ArrayList<>();
+        for (int i = 0; i < companies.length; i += 2) {
+            entries.add(Map.of("name", companies[i], "news", companies[i + 1]));
+        }
+        return JsonMapper.shared().writeValueAsString(Map.of("overview", overview, "companies", entries));
     }
 
     private long company(String name, String status) {
