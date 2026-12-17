@@ -40,7 +40,7 @@ class DailySummaryRendererTest {
                 .contains("Smith &amp; Nephew &lt;plc&gt;")
                 .doesNotContain("<plc>")
                 .contains("href=\"https://folio.home\"")
-                .contains("href=\"https://folio.home/account\"")
+                .contains("href=\"https://folio.home/settings#email\"")
                 .contains("Daily · Mon 14 Dec")
                 .contains("+£980.00&nbsp; +0.80%")
                 .contains("Top movers").contains("SN.L</span> Smith &amp; Nephew")

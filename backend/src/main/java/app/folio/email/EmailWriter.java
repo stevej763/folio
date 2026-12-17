@@ -275,7 +275,7 @@ final class EmailWriter {
                     + "\">OPEN FOLIO →</a></td></tr></table>");
         }
         String settings = appUrl == null ? "" : "<td align=\"right\" style=\"padding-left:12px\"><a href=\""
-                + esc(appUrl + "/account") + "\" style=\"color:" + LINK + "\">Email settings</a></td>";
+                + esc(appUrl + "/settings#email") + "\" style=\"color:" + LINK + "\">Email settings</a></td>";
         row("class=\"f-gutter\" bgcolor=\"" + BAR + "\" style=\"background:" + BAR + ";border-top:1px solid " + BORDER
                         + ";padding:14px 24px\"",
                 TABLE + " style=\"font-size:12px;color:" + MUTED + "\"><tr><td>Folio · " + esc(kind) + "</td>" + settings
