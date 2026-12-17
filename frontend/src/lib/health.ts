@@ -10,7 +10,7 @@ import type {
 } from '../api/types'
 import { ACCOUNT_LABEL } from './broker'
 import { EMAIL_NAMES } from './emails'
-import { formatLondonClock, formatLondonTime } from './format'
+import { formatLondonClock, formatLondonTime, londonDayKey } from './format'
 
 export type ProviderStateKey = 'off' | 'limited' | 'errors' | 'ok' | 'waiting'
 
@@ -26,9 +26,22 @@ export function providerState(p: ProviderInfo): {
   return { key: 'waiting', label: 'Waiting for first run' }
 }
 
-/** When a rate-limited provider resumes, for the Last run cell. */
-export function resumesAt(p: ProviderInfo): string | null {
-  return p.pausedUntil ? formatLondonTime(p.pausedUntil) : null
+/** When a rate-limited provider resumes, for the Last run cell: "12:30", or with the date when it isn't today. */
+export function resumesAt(p: ProviderInfo, now: Date = new Date()): string | null {
+  if (!p.pausedUntil) return null
+  return londonDayKey(p.pausedUntil) === londonDayKey(now)
+    ? formatLondonClock(p.pausedUntil)
+    : formatLondonTime(p.pausedUntil)
+}
+
+const SEVERITY: Record<string, number> = { errors: 5, paused: 4, syncing: 3, waiting: 2, limited: 1, ok: 1, off: 0 }
+
+/** The state a card's pill shows: the worst of its rows'. */
+export function worstState<K extends string>(keys: K[]): K | undefined {
+  return keys.reduce<K | undefined>(
+    (worst, k) => (worst === undefined || (SEVERITY[k] ?? 0) > (SEVERITY[worst] ?? 0) ? k : worst),
+    undefined,
+  )
 }
 
 /** One email's switch and last send: the daily one's, or a round-up's. */

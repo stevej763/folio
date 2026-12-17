@@ -33,5 +33,5 @@ test('the Status page shows the emails are off, and that no bank holidays are kn
   await page.goto('/status')
   const panel = page.getByRole('region', { name: 'Emails' })
   await expect(panel.getByText('Off (not configured)')).toHaveCount(4)
-  await expect(panel).toContainText('none known yet, so only weekends are skipped')
+  await expect(panel).toContainText('No bank holidays known yet.')
 })
