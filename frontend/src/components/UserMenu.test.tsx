@@ -23,7 +23,7 @@ function renderMenu() {
         <p>Outside</p>
         <Routes>
           <Route path="/" element={<p>Home page</p>} />
-          <Route path="/account" element={<p>Account page</p>} />
+          <Route path="/settings" element={<p>Settings page</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -31,7 +31,7 @@ function renderMenu() {
 }
 
 describe('UserMenu', () => {
-  it('shows the initial and name, and opens a menu with Account and Sign out', async () => {
+  it('shows the initial and name, and opens a menu with Settings and Sign out', async () => {
     renderMenu()
     const button = await screen.findByRole('button', { name: 'Account menu' })
     expect(button).toHaveTextContent('Ssteve')
@@ -41,7 +41,7 @@ describe('UserMenu', () => {
     fireEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
     const menu = document.getElementById(button.getAttribute('aria-controls')!)
-    expect(menu).toContainElement(screen.getByRole('link', { name: 'Account' }))
+    expect(menu).toContainElement(screen.getByRole('link', { name: 'Settings' }))
     expect(menu).toContainElement(screen.getByRole('button', { name: 'Sign out' }))
   })
 
@@ -49,10 +49,10 @@ describe('UserMenu', () => {
     renderMenu()
     const button = await screen.findByRole('button', { name: 'Account menu' })
     fireEvent.click(button)
-    screen.getByRole('link', { name: 'Account' }).focus()
+    screen.getByRole('link', { name: 'Settings' }).focus()
 
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(screen.queryByRole('link', { name: 'Account' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
     expect(button).toHaveFocus()
   })
 
@@ -60,14 +60,14 @@ describe('UserMenu', () => {
     renderMenu()
     fireEvent.click(await screen.findByRole('button', { name: 'Account menu' }))
     fireEvent.pointerDown(screen.getByText('Outside'))
-    expect(screen.queryByRole('link', { name: 'Account' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
   })
 
   it('closes when the route changes', async () => {
     renderMenu()
     fireEvent.click(await screen.findByRole('button', { name: 'Account menu' }))
-    fireEvent.click(screen.getByRole('link', { name: 'Account' }))
-    expect(await screen.findByText('Account page')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Account' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
+    expect(await screen.findByText('Settings page')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument()
   })
 })

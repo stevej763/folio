@@ -38,7 +38,7 @@ first. It stays open all day on a desktop, and the job is scanning numbers and s
 | `frontend/src/lib/brand.ts` | The product name (`APP_NAME`) |
 | `frontend/src/hooks/useTheme.ts` | Theme choice: System / Light / Dark |
 | `frontend/src/hooks/useDisclosure.ts` | A button that opens a menu or popover: Escape and outside click close it |
-| `frontend/src/lib/health.ts` | Each source's state, and whether any needs attention (the header's health pill) |
+| `frontend/src/lib/health.ts` | Each source's state, the list of things to fix (`attentionItems`) and the header's health pill |
 | `frontend/src/hooks/useMediaQuery.ts` | Whether a media query matches (`PHONE`, `NO_HOVER`), for parts that render differently on phones |
 | `frontend/src/components/TabBar.tsx`, `PhoneBarTools.tsx`, `PhoneBack.tsx`, `MoreSheet.tsx` | The phone shell: tab bar, top bar's health and account buttons, Back on company pages, the More sheet |
 | `frontend/src/components/icons.tsx` | The phone navigation's stroke icons (24 × 24, `currentColor`) |
@@ -67,7 +67,7 @@ All text and status colours meet WCAG AA (4.5:1) against the surfaces they appea
 
 `tokens.css` defines the light palette on `:root`. The dark palette overrides it in two places that must be
 kept in step: `:root[data-theme='dark']` (chosen manually) and `@media (prefers-color-scheme: dark)` on
-`:root:not([data-theme='light'])` (System). The toggle (`ThemeToggle`, on the Account page under Appearance; the
+`:root:not([data-theme='light'])` (System). The toggle (`ThemeToggle`, on the Settings page under General; the
 theme is set once, so it isn't in the header) stores `folio-theme` in localStorage. A small inline script in `index.html` applies it before first paint,
 so there is no flash of the wrong theme, including on the sign-in screen.
 
@@ -79,11 +79,23 @@ so there is no flash of the wrong theme, including on the sign-in screen.
   get `+` from `formatPercent`. Use `signed()` from `lib/summary.ts` for money (`+£12.40`, `−£3.10`). Never
   show a gain or loss by colour alone.
 - **Header:** wordmark, the main nav, then on the right a health pill and the account menu. The pill
-  (`HealthPill`, `.health-pill[data-level]`) links to Status: "Status" with a green dot when every source is fine,
-  amber "N sources need attention" when a source is paused (rate limited), red when one is failing or the status
-  can't be loaded; grey while loading. The account menu is one button (initial, username, chevron; named
-  "Account menu") opening Account and Sign out. Menus and popovers use `useDisclosure()`: `aria-expanded` and
+  (`HealthPill`, `.health-pill[data-level]`) links to Status: "All running" with a green dot when nothing needs
+  fixing, "N to fix" in amber when there are only warnings (AI out of credit, a skipped snapshot, a bank holiday
+  sync that failed) and in red when there is an error (a source, the broker or an email failing) or the status can't
+  be loaded; grey "Status" while loading. Rate limits never count: they clear on their own, so Status shows them
+  in grey and the pill stays green. The count comes from `attentionItems()` in `lib/health.ts`, which the Status
+  page's To fix list and the More sheet read too. The account menu is one button (initial, username, chevron;
+  named "Account menu") opening Settings and Sign out. Menus and popovers use `useDisclosure()`: `aria-expanded` and
   `aria-controls` on the button, Escape (focus back to the button) and an outside click close them.
+- **Settings and Status:** *Settings is what you choose; Status is what the app is doing.* Settings
+  (`/settings`; `/account` redirects, keeping the hash, because sent emails link to it) holds every form and
+  switch in five sections (General, Portfolio, Emails, News & filings, Account) with a section nav (chips on
+  phones). It shows no errors or delivery results: a section with a health state shows a `.panel-chip` linking to its
+  card on Status (Emails to `/status#emails`, News & filings to `/status#ai`). Status (`/status`) holds every health
+  state, last run, queue and count, plus the actions that fix problems (Run now, Sync now, Sync bank holidays), and
+  no forms. It is a To fix list (`#to-fix`) then the cards Broker sync (`#broker`), Emails (`#emails`), Sources
+  (`#sources`), AI (`#ai`) and Background jobs (`#jobs`), each with a link back to its Settings section. The cards
+  live in `components/status/`.
 - **Prices:** London in pence (`115.50p`), values in pounds. Holdings have one value column, Value (£); US
   rows add the dollar value as a muted second line (`.value-native`), e.g. `£5,178.27` over `US$6,710.00`.
 - **Weight:** each holding's share of the whole portfolio, to one decimal place, after a 32 × 4 px bar (`--link`
@@ -98,7 +110,8 @@ so there is no flash of the wrong theme, including on the sign-in screen.
   Pages start with `<header className="page-header"><h1>`…. Status is an operations page: same parts, but
   plainer (title bars without fill).
 - **Badges:** `.source-badge` / `.ticker-source` (filing source), `.status-badge.owned` / `.watching`,
-  `.state-pill[data-state]` (ok, errors, paused, off, waiting) with dot, colour and text.
+  `.state-pill[data-state]` (ok, errors, paused, limited, off, waiting) with dot, colour and text. `paused` is
+  amber (the AI out of credit); `limited` is grey like `off` (a rate-limited source).
 - **Feed:** one row of controls: Market, Companies and Type selects (each as wide as its chosen option), a
   Filters button, then search taking the rest. Filters opens a popover with Show routine filings, Show off-topic news,
   Weaker matches and Kept only; when any is on, the button takes the accent outline and a count. Items are grouped by London
@@ -120,15 +133,15 @@ so there is no flash of the wrong theme, including on the sign-in screen.
   - **Tab bar** (`TabBar`, `.tab-bar`): fixed to the bottom, `--tabbar-h` plus the home-bar inset, on
     `--header-bg`. Dashboard, Watchlist, Performance, Dividends and More, each a 24 px stroke icon over an 11 px
     sentence-case label; the current one is amber with a 2 px bar along its top and `aria-current="page"`. More
-    counts as current on Status, Account and company pages. The header nav (`.app-nav`) is hidden.
+    counts as current on Status, Settings and company pages. The header nav (`.app-nav`) is hidden.
   - **Top bar**: 48 px over the 28 px market strip (78 px in all), the strip fading at its right edge to show
     it scrolls. Wordmark on the left; on the right a 44 px health button (pulse icon, amber or red dot when a
     source needs attention, linking to Status) and a 44 px account button (the initial) that opens More. On a
     company page, Back and the symbol replace the wordmark. The health pill and account menu are hidden.
   - **More sheet** (`MoreSheet`): a modal `<dialog>` pinned to the bottom, `--sheet-radius` top corners, over a
     60% black backdrop; Escape, a tap on the backdrop or a route change closes it. The user and Trading 212
-    accounts, then 56 px rows: Status (with "N need attention" or "All OK"), Account and password, Projection
-    settings (the low / expected / high returns), Theme (the toggle) and Sign out in `--down`.
+    accounts, then 56 px rows: Status (with "N to fix" or "All running"), Settings, Theme (the toggle) and Sign
+    out in `--down`.
   - **Dashboard**: a sticky Holdings | Latest switch (`?view=`) shows one panel at a time; the panel titles
     are only read out. Latest hides the ticker and shows the value and today's move in one line.
   - **Holdings** are a list (`HoldingsList`), not a table: about 60 px a row, symbol and name (US rows add

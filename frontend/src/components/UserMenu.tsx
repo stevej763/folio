@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { useLogout, useMe } from '../api/auth'
 import { useDisclosure } from '../hooks/useDisclosure'
 
-/** The signed-in user's initial and name, opening a menu with Account and Sign out. */
+/** The signed-in user's initial and name, opening a menu with Settings and Sign out. */
 export function UserMenu() {
   const me = useMe()
   const logout = useLogout()
@@ -29,8 +29,8 @@ export function UserMenu() {
       </button>
       {menu.open && (
         <div className="account-dropdown" {...menu.panelProps}>
-          <Link to="/account" onClick={menu.close}>
-            Account
+          <Link to="/settings" onClick={menu.close}>
+            Settings
           </Link>
           <button type="button" onClick={() => logout.mutate()} disabled={logout.isPending}>
             Sign out
