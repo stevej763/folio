@@ -37,8 +37,12 @@ public class WhatHappenedService {
 
     static final int MAX_PER_COMPANY = 6;
     static final int MAX_ITEMS = 40;
-    /** Well above what the prompt's word limit needs, so a wordy reply isn't cut off and thrown away. */
-    static final int MAX_REPLY_TOKENS = 1000;
+    /**
+     * Well above what the prompt's word limit needs, so a wordy reply isn't cut off and thrown away. The reply is
+     * JSON with a paragraph per company, so it grows with the holdings; 1000 was cut off. Only tokens used are billed,
+     * so even a full 10K reply is about half a penny on Haiku.
+     */
+    static final int MAX_REPLY_TOKENS = 10_000;
     /** For news triage hasn't judged: below this the company is only mentioned in passing. */
     private static final float MIN_MATCH = 0.5f;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM", Locale.UK);
@@ -130,9 +134,30 @@ public class WhatHappenedService {
             ClaudeClient.Reply reply = claude.completeJson(system, user, MAX_REPLY_TOKENS,
                     WhatHappenedPrompt.SCHEMA);
             outcome = "success";
+            store(system, user, reply);
             return reply;
         } finally {
             sample.stop(requests(outcome));
+        }
+    }
+
+    /** Keeps the whole exchange, so a reply that can't be used can be read afterwards. Never fails the email. */
+    private void store(String system, String user, ClaudeClient.Reply reply) {
+        try {
+            jdbc.update("""
+                    insert into claude_exchange (purpose, model, max_tokens, system_prompt, user_prompt, response,
+                                                 stop_reason, input_tokens, output_tokens)
+                    values ('what-happened', :model, :maxTokens, :system, :user, :response, :stop, :in, :out)
+                    """, new MapSqlParameterSource("model", reply.model())
+                    .addValue("maxTokens", MAX_REPLY_TOKENS)
+                    .addValue("system", system)
+                    .addValue("user", user)
+                    .addValue("response", reply.text())
+                    .addValue("stop", reply.stop().name())
+                    .addValue("in", reply.inputTokens())
+                    .addValue("out", reply.outputTokens()));
+        } catch (RuntimeException e) {
+            log.warn("Couldn't keep the \"What happened\" prompt and reply: {}", e.getClass().getSimpleName());
         }
     }
 
