@@ -1234,6 +1234,15 @@
 }
 
 @media (max-width: 720px) {
+  /* Tables keep their columns and scroll sideways in their .table-wrap, rather than wrapping every cell. */
+  .status-card table {
+    white-space: nowrap;
+  }
+
+  .status-card .panel-title span.panel-meta {
+    display: none;
+  }
+
   .status-card .card-footer button,
   .to-fix-action button,
   .status-card td button {
