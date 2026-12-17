@@ -21,6 +21,7 @@ backend/src/main/resources/static/
 # Generated screenshots; images a PR needs to show go in docs/pr-images/
 docs/design/screens/
 docs/design/emails/
+docs/design/email-redesign/
 
 # Grafana dashboards, kept locally in the main checkout (see CLAUDE.md)
 /grafana/
