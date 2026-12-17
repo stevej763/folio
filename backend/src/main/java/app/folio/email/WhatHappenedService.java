@@ -39,9 +39,10 @@ public class WhatHappenedService {
     static final int MAX_ITEMS = 40;
     /**
      * Well above what the prompt's word limit needs, so a wordy reply isn't cut off and thrown away. The reply is
-     * JSON with a paragraph per company, so it grows with the holdings; 1000 was cut off. Only tokens used are billed.
+     * JSON with a paragraph per company, so it grows with the holdings; 1000 was cut off. Only tokens used are billed,
+     * so even a full 10K reply is about half a penny on Haiku.
      */
-    static final int MAX_REPLY_TOKENS = 4000;
+    static final int MAX_REPLY_TOKENS = 10_000;
     /** For news triage hasn't judged: below this the company is only mentioned in passing. */
     private static final float MIN_MATCH = 0.5f;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMMM", Locale.UK);
