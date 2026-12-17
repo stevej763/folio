@@ -90,7 +90,7 @@
   gap: var(--space-3);
 }
 
-/* Link to Status: says when any source needs attention (amber: paused, red: failing). */
+/* Link to Status: says how many problems need fixing (amber: warnings only, red: an error). */
 .health-pill {
   display: inline-flex;
   align-items: center;
@@ -539,7 +539,7 @@
     color: var(--header-text);
   }
 
-  /* Amber: a source is paused; red: one is failing. No dot when all is well. */
+  /* Amber: only warnings; red: an error to fix. No dot when all is well. */
   .phone-health-dot {
     position: absolute;
     top: 9px;

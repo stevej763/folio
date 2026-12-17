@@ -799,12 +799,14 @@
   color: var(--paused);
 }
 
-.state-pill[data-state='off'] {
+.state-pill[data-state='off'],
+.state-pill[data-state='limited'] {
   background: var(--off-bg);
   color: var(--off);
 }
 
 .state-pill[data-state='off']::before,
+.state-pill[data-state='limited']::before,
 .state-pill[data-state='waiting']::before {
   background: transparent;
   border: 1.5px solid currentColor;

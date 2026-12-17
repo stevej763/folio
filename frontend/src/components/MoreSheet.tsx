@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useLogout, useMe } from '../api/auth'
 import { useTrading212Status } from '../api/hooks'
 import { useProjectionSettings } from '../hooks/useProjectionSettings'
-import { useSourceHealth } from '../hooks/useSourceHealth'
+import { useHealth } from '../hooks/useHealth'
 import { accountNames } from '../lib/broker'
 import { ChevronRightIcon, PulseIcon, SignOutIcon, SlidersIcon, ThemeIcon, UserIcon } from './icons'
 import { ThemeToggle } from './ThemeToggle'
@@ -131,7 +131,13 @@ const SETTLE_MS = 200
  * state, so a drag doesn't re-render the sheet.
  */
 function useDragToDismiss(ref: RefObject<HTMLDialogElement | null>): DragHandlers {
-  const drag = useRef<{ id: number; startY: number; lastY: number; lastT: number; velocity: number } | null>(null)
+  const drag = useRef<{
+    id: number
+    startY: number
+    lastY: number
+    lastT: number
+    velocity: number
+  } | null>(null)
   const settling = useRef<{ timer: number; close: boolean } | null>(null)
 
   function settle(dialog: HTMLDialogElement, close: boolean) {
@@ -163,7 +169,13 @@ function useDragToDismiss(ref: RefObject<HTMLDialogElement | null>): DragHandler
       }
       e.currentTarget.setPointerCapture?.(e.pointerId)
       const startY = e.clientY - offset
-      drag.current = { id: e.pointerId, startY, lastY: e.clientY, lastT: e.timeStamp, velocity: 0 }
+      drag.current = {
+        id: e.pointerId,
+        startY,
+        lastY: e.clientY,
+        lastT: e.timeStamp,
+        velocity: 0,
+      }
       dialog.style.transition = 'none'
       dialog.style.transform = offset ? `translateY(${offset}px)` : ''
     },
@@ -202,17 +214,11 @@ function useDragToDismiss(ref: RefObject<HTMLDialogElement | null>): DragHandler
   }
 }
 
-/** "All OK", or "N need attention" in amber (paused) or red (failing). */
+/** "All running", or "N to fix" in amber (warnings only) or red (an error). */
 function HealthBadge() {
-  const { level, count } = useSourceHealth()
-  const text =
-    count > 0
-      ? `${count} need${count === 1 ? 's' : ''} attention`
-      : level === 'error'
-        ? 'Unavailable'
-        : level === 'ok'
-          ? 'All OK'
-          : 'Checking…'
+  const { level, count } = useHealth()
+  if (level === 'unknown') return null
+  const text = count > 0 ? `${count} to fix` : level === 'error' ? 'Unavailable' : 'All running'
   return (
     <span className="sheet-health" data-level={level}>
       <span className="sheet-health-dot" aria-hidden="true" />

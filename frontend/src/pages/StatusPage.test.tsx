@@ -210,7 +210,7 @@ describe('StatusPage', () => {
     await screen.findByText('yahoo-rss')
     const rows = screen.getAllByRole('row').map((r) => r.textContent ?? '')
     expect(rows.find((r) => r.startsWith('yahoo-rss'))).toContain('OK')
-    expect(rows.find((r) => r.startsWith('google-news'))).toContain('Paused until')
+    expect(rows.find((r) => r.startsWith('google-news'))).toContain('Rate limited')
     expect(rows.find((r) => r.startsWith('companies-house'))).toContain('Off (not configured)')
     expect(rows.find((r) => r.startsWith('fca-rns'))).toContain('Errors')
 
