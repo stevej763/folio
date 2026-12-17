@@ -1,19 +1,19 @@
 import { Link } from 'react-router'
 import { useMe } from '../api/auth'
-import { useSourceHealth } from '../hooks/useSourceHealth'
+import { useHealth } from '../hooks/useHealth'
 import { PulseIcon } from './icons'
 
 /** The phone top bar's right-hand side (hidden on wider screens): a health link to Status, and Account. */
 export function PhoneBarTools({ onAccount }: { onAccount: () => void }) {
-  const { level, count } = useSourceHealth()
+  const { level, count } = useHealth()
   const me = useMe().data
   const label =
     count > 0
-      ? `Status: ${count} ${count === 1 ? 'source needs' : 'sources need'} attention`
+      ? `Status: ${count} to fix`
       : level === 'error'
         ? 'Status: unavailable'
         : level === 'ok'
-          ? 'Status: all sources OK'
+          ? 'Status: all running'
           : 'Status'
   return (
     <div className="phone-tools">

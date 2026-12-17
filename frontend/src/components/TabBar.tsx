@@ -2,7 +2,7 @@ import { NavLink, useLocation } from 'react-router'
 import { DashboardIcon, DividendsIcon, MoreIcon, PerformanceIcon, WatchlistIcon } from './icons'
 
 /** Routes reached from the More sheet: More shows as the current tab on them. */
-const MORE_ROUTES = /^\/(status|account|company\/)/
+const MORE_ROUTES = /^\/(status|settings|company\/)/
 
 /** Phone navigation (≤ 720 px; hidden on wider screens): four pages, then More, along the bottom. */
 export function TabBar({ onMore }: { onMore: () => void }) {

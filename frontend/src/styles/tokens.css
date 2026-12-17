@@ -45,6 +45,7 @@
   --strip-h-phone: 28px;
   --tabbar-h: 64px;
   --touch: 44px; /* smallest tap target */
+  --chip-radius: 16px; /* the Settings section chips on phones: another exception to --radius */
   --sheet-radius: 10px; /* the More sheet's top corners: the one exception to --radius */
 
   /* Light palette */

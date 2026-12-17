@@ -102,7 +102,7 @@ export function ProjectionPanel() {
           {montecarlo
             ? `Monte Carlo: ${settings.expected}% a year on average, ${settings.volatility}% volatility, ${settings.runs.toLocaleString('en-GB')} runs.`
             : `Scenarios: ${settings.low}%, ${settings.expected}% and ${settings.high}% a year.`}{' '}
-          <Link to="/account#projection-heading">Change in settings</Link>
+          <Link to="/settings#projection">Change in settings</Link>
         </p>
       </div>
       {!inputs ? (

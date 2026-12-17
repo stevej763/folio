@@ -1,15 +1,21 @@
 import { expect, test } from '@playwright/test'
 
-test('status page lists every source; ones without keys are off', async ({ page }) => {
+test('status page lists the sources that are on; ones without keys are off', async ({ page }) => {
   await page.goto('/status')
   for (const name of ['yahoo-rss', 'google-news', 'uk-feeds', 'fca-rns', 'sec']) {
     await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible()
   }
+  const sources = page.getByRole('region', { name: 'Sources' })
   for (const name of ['companies-house', 'marketaux', 'guardian', 'finnhub']) {
-    await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Off (not configured)')
+    await expect(sources.getByRole('row').filter({ hasText: name })).toHaveCount(0)
+    await expect(sources).toContainText(name)
   }
-  await expect(page.getByText('No source is currently failing.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Stored data' })).toBeVisible()
+  await expect(page.getByText('Everything is running.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Background jobs' })).toBeVisible()
+})
+
+test('settings lists the blocked publishers', async ({ page }) => {
+  await page.goto('/settings')
   await expect(page.locator('.blocked-publishers')).toContainText('StockInvest.us')
 })
 

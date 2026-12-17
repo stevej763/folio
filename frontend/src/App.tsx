@@ -10,11 +10,11 @@ import { TabBar } from './components/TabBar'
 import { UserMenu } from './components/UserMenu'
 import { Wordmark } from './components/Wordmark'
 import { useOpenUntilNavigate } from './hooks/useOpenUntilNavigate'
-import { AccountPage } from './pages/AccountPage'
 import { CompanyPage } from './pages/CompanyPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { DividendsPage } from './pages/DividendsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { AccountRedirect, SettingsPage } from './pages/SettingsPage'
 import { StatusPage } from './pages/StatusPage'
 import { WatchlistPage } from './pages/WatchlistPage'
 
@@ -75,7 +75,8 @@ function Shell() {
           />
           <Route path="/dividends" element={<DividendsPage />} />
           <Route path="/company/:symbol" element={<CompanyPage />} />
-          <Route path="/account" element={<AccountPage />} />
+          <Route path="/account" element={<AccountRedirect />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/status" element={<StatusPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

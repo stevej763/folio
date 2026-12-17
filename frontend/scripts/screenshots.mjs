@@ -40,7 +40,7 @@ const PAGES = [
   { name: 'dashboard', path: '/', source: 'src/pages/DashboardPage.tsx' },
   { name: 'watchlist', path: '/watchlist', source: 'src/pages/WatchlistPage.tsx' },
   { name: 'company', path: '/company/HSBA.L', source: 'src/pages/CompanyPage.tsx' },
-  { name: 'account', path: '/account', source: 'src/pages/AccountPage.tsx' },
+  { name: 'settings', path: '/settings', source: 'src/pages/SettingsPage.tsx' },
   { name: 'status', path: '/status', source: 'src/pages/StatusPage.tsx' },
   // Signed out: the mock data restarts, so this runs last and signs back in afterwards.
   { name: 'login', path: '/', auth: 'signed-out', source: 'src/pages/LoginPage.tsx' },

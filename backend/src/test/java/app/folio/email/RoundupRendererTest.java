@@ -65,7 +65,7 @@ class RoundupRendererTest {
                 .contains("Dividends expected · 19–25 Dec").contains("~£20.00").contains("~Tue 22 Dec")
                 .contains("Estimated from last year&#39;s payments.").doesNotContain("around ")
                 .contains("1 trade · £100.00 paid in").contains(">SELL<").contains(">IN<")
-                .contains("href=\"https://folio.home\"").contains("href=\"https://folio.home/account\"")
+                .contains("href=\"https://folio.home\"").contains("href=\"https://folio.home/settings#email\"")
                 .contains("Folio · weekly round-up");
     }
 

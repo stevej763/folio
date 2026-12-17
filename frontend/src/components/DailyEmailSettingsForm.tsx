@@ -3,13 +3,6 @@ import { useEmailPreview, useEmailSettings, useSaveEmailSettings, useSendTestEma
 import type { EmailKind, EmailPreview, EmailSettings, RoundupKind } from '../api/types'
 import { EMAIL_NAMES, ROUNDUPS } from '../lib/emails'
 
-const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-
-function lastSent(settings: EmailSettings): string | null {
-  if (!settings.lastSentOn) return null
-  return `Last sent ${DAY.format(new Date(`${settings.lastSentOn}T00:00:00Z`))}.`
-}
-
 type RoundupFlags = Record<RoundupKind, boolean>
 
 function roundupFlags(s: EmailSettings): RoundupFlags {
@@ -73,7 +66,6 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
     sendTime !== s.sendTime ||
     whatHappened !== s.whatHappened ||
     ROUNDUPS.some((r) => roundups[r.kind] !== saved[r.kind])
-  const failures = (s.roundups ?? []).filter((r) => r.lastError)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -217,18 +209,6 @@ function EmailForm({ settings: s, save, test, preview }: FormProps) {
           Test {EMAIL_NAMES[kind].toLowerCase()} sent to {s.recipient}.
         </p>
       )}
-      {configured && (s.lastError || s.lastSentOn) && (
-        <p className={s.lastError ? 'error form-error' : 'setting-hint'}>
-          {s.lastError ? `The last send failed: ${s.lastError}` : lastSent(s)}
-          {s.from && !s.lastError && ` Sent from ${s.from}.`}
-        </p>
-      )}
-      {configured &&
-        failures.map((r) => (
-          <p key={r.kind} className="error form-error">
-            The last {EMAIL_NAMES[r.kind].toLowerCase()} failed: {r.lastError}
-          </p>
-        ))}
     </form>
   )
 }

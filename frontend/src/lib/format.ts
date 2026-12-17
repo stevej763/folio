@@ -104,6 +104,17 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
   return `${Math.floor(hours / 24)}d`
 }
 
+/** "just now", "5m ago", "3h ago", "2d ago". */
+export function ago(iso: string, now: Date = new Date()): string {
+  const t = timeAgo(iso, now)
+  return t === 'just now' ? t : `${t} ago`
+}
+
+/** A count with thousands shortened: 950, "18k", "1.5k", "2m". */
+export function formatCompact(n: number): string {
+  return new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 }).format(n).toLowerCase()
+}
+
 /**
  * Whether the London Stock Exchange's continuous trading session is open: weekdays 08:00-16:30 London
  * time. Bank holidays are not accounted for.

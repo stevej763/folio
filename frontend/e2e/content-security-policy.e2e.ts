@@ -20,7 +20,15 @@ test('every page loads without Content-Security-Policy violations', async ({ pag
   await expect(page.getByLabel('Latest news')).toBeVisible()
 
   // Not 'networkidle': the live-ticker stream keeps a request open on every page.
-  for (const path of ['/watchlist', '/performance', '/dividends', '/company/VOD.L', '/account', '/status']) {
+  for (const path of [
+    '/watchlist',
+    '/performance',
+    '/dividends',
+    '/company/VOD.L',
+    '/account',
+    '/settings',
+    '/status',
+  ]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByText('Page not found.')).toHaveCount(0)

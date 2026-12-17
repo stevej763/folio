@@ -14,7 +14,7 @@ test.describe('keeping articles and blocking publishers', () => {
     await expect(feed.getByRole('link', { name: 'Apple unveils new chip' })).toHaveCount(0)
   })
 
-  test('block a publisher from the feed, see it on the status page, then unblock it', async ({ page }) => {
+  test('block a publisher from the feed, see it in Settings, then unblock it', async ({ page }) => {
     await page.goto('/')
     const feed = page.locator('.feed')
     const item = page.locator('.feed-item').filter({ hasText: 'Vodafone shares climb after broker upgrade' })
@@ -22,10 +22,10 @@ test.describe('keeping articles and blocking publishers', () => {
     await item.getByRole('button', { name: 'Block Wisevoter' }).click()
     await expect(feed.getByRole('link', { name: 'Vodafone shares climb after broker upgrade' })).toHaveCount(0)
 
-    await page.getByRole('link', { name: 'Status' }).click()
+    await page.goto('/settings')
     const blocked = page.locator('.blocked-publishers li').filter({ hasText: 'Wisevoter' })
     await expect(blocked).toBeVisible()
-    await blocked.getByRole('button', { name: 'Unblock' }).click()
+    await blocked.getByRole('button', { name: 'Unblock Wisevoter' }).click()
     await expect(blocked).toHaveCount(0)
 
     await page.getByRole('link', { name: 'Dashboard' }).click()
