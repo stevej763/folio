@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BrokerAccountStatus, EmailSettings, IngestStatus, ProviderInfo, Trading212Status } from '../api/types'
 import type { BankHolidayStatus, SnapshotStatus, SummaryStatus, TriageStatus } from '../api/types'
-import { attentionItems, emailState, providerState, resumesAt, summariseHealth } from './health'
+import { aiChip, attentionItems, emailChip, emailState, providerState, resumesAt, summariseHealth } from './health'
 
 const run = (failures: number) => ({
   provider: 'p',
@@ -370,5 +370,27 @@ describe('the daily email', () => {
       count: 0,
     })
     expect(summariseHealth({ ingest: ingest(provider('a')), broker: broker() })).toEqual({ level: 'ok', count: 0 })
+  })
+})
+
+describe('the Settings chips', () => {
+  const weekly = { kind: 'WEEKLY' as const, enabled: true, lastSentOn: null, lastAttemptAt: null, lastError: 'nope' }
+
+  it('says whether the emails are getting out', () => {
+    expect(emailChip(email())).toEqual({ key: 'ok', label: 'All sending' })
+    expect(emailChip(email({ lastError: 'x', roundups: [weekly] }))).toEqual({ key: 'errors', label: '2 failing' })
+    expect(emailChip(email({ enabled: false }))).toEqual({ key: 'off', label: 'Off' })
+    expect(emailChip(email({ mailConfigured: false }))).toEqual({ key: 'off', label: 'Off' })
+  })
+
+  it('says whether the AI features are working', () => {
+    const credit = { pausedUntil: paused }
+    expect(aiChip(summaries(), triage())).toEqual({ key: 'ok', label: 'All OK' })
+    expect(aiChip(summaries(credit), triage())).toEqual({ key: 'paused', label: 'Summaries paused' })
+    expect(aiChip(summaries(), triage(credit))).toEqual({ key: 'paused', label: 'Triage paused' })
+    expect(aiChip(summaries(credit), triage(credit))).toEqual({ key: 'paused', label: 'AI paused' })
+    expect(aiChip(summaries({ lastError: 'x' }), triage())).toEqual({ key: 'errors', label: 'AI error' })
+    expect(aiChip(summaries({ enabled: false }), triage({ configured: false }))).toEqual({ key: 'off', label: 'Off' })
+    expect(aiChip(undefined, undefined)).toEqual({ key: 'off', label: 'Off' })
   })
 })

@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
  * on iPhone that lets the whole page pan sideways. html/body clip horizontal overflow as a safety net,
  * so the check lifts that clip first to see what would leak.
  */
-const ROUTES = ['/', '/watchlist', '/performance', '/dividends', '/company/VOD.L', '/account', '/status']
+const ROUTES = ['/', '/watchlist', '/performance', '/dividends', '/company/VOD.L', '/account', '/settings', '/status']
 
 for (const route of ROUTES) {
   test(`${route} fits the phone screen`, async ({ page }) => {

@@ -2,14 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
-import type {
-  BankHolidayStatus,
-  BlockedPublisher,
-  EmailSettings,
-  IngestStatus,
-  Storage,
-  Trading212Status,
-} from '../api/types'
+import type { BankHolidayStatus, EmailSettings, IngestStatus, Storage, Trading212Status } from '../api/types'
 import { StatusPage } from './StatusPage'
 
 const now = new Date().toISOString()
@@ -59,7 +52,6 @@ const storage: Storage = {
   blockedArticlesStored: 3,
   retention: { months: 6, cutoff: '2026-06-13T12:00:00Z', lastRun: { at: now, cutoff: now, deleted: 42 } },
 }
-const blocked: BlockedPublisher[] = [{ id: 1, name: 'StockInvest.us', blockedAt: now }]
 const trading212: Trading212Status = {
   configured: true,
   running: false,
@@ -137,7 +129,7 @@ function stubServer() {
               ? email
               : url === '/api/calendar/holidays/status'
                 ? holidays
-                : blocked
+                : {}
     return new Response(JSON.stringify(body), { status: 200 })
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -197,7 +189,7 @@ describe('StatusPage', () => {
     expect(within(panel).getByRole('button', { name: 'Sync bank holidays' })).toBeEnabled()
   })
 
-  it('shows each source state, failing companies, storage and the blocklist', async () => {
+  it('shows each source state, failing companies, and storage', async () => {
     stubServer()
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -220,10 +212,9 @@ describe('StatusPage', () => {
 
     expect(await screen.findByText('1,234 (7 kept)')).toBeInTheDocument()
     expect(screen.getByText(/42 deleted/)).toBeInTheDocument()
-    expect(screen.getByText('StockInvest.us')).toBeInTheDocument()
   })
 
-  it('runs a source and blocks a publisher', async () => {
+  it('runs a source', async () => {
     const fetchMock = stubServer()
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -239,13 +230,9 @@ describe('StatusPage', () => {
     const offRow = screen.getAllByRole('row').find((r) => r.textContent?.startsWith('companies-house'))!
     expect(within(offRow).getByRole('button', { name: 'Run now' })).toBeDisabled()
 
-    fireEvent.change(screen.getByLabelText('Publisher to block'), { target: { value: 'Traders Union' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Block' }))
-
     await vi.waitFor(() => {
       const calls = fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url} ${init?.body ?? ''}`)
       expect(calls).toContain('POST /api/admin/ingest/run?provider=yahoo-rss ')
-      expect(calls).toContain('POST /api/admin/blocked-publishers {"name":"Traders Union"}')
     })
   })
 })

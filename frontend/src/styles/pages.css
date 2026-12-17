@@ -70,18 +70,212 @@
   font-size: var(--fs-sm);
 }
 
-/* ---------------------------------------------------------------- Account */
-.account-page {
-  max-width: 640px;
+/* ---------------------------------------------------------------- Settings */
+.settings-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
 }
 
 /* Clear of the sticky header when linked to (#projection). */
-.account-page > .panel {
+.settings-content > .panel {
   scroll-margin-top: calc(var(--header-h) + var(--space-5));
 }
 
-.account-page .change-password {
+.settings-content {
+  display: grid;
+  flex: 999 1 560px;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 880px;
+}
+
+.settings-nav {
+  position: sticky;
+  top: calc(var(--header-h) + var(--space-3));
+  flex: 1 0 180px;
+  max-width: 220px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.settings-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-nav li + li {
+  border-top: 1px solid var(--border);
+}
+
+.settings-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 var(--space-3);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.settings-nav a:hover {
+  background: var(--surface-2);
+}
+
+.settings-nav a[aria-current='true'] {
+  background: var(--surface-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+  font-weight: 600;
+}
+
+.nav-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--paused);
+}
+
+.nav-dot[data-state='errors'] {
+  background: var(--bad);
+}
+
+/* A section's health in its title bar, linking to its card on Status. */
+.panel-chip {
+  margin-left: auto;
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.panel-chip:hover {
+  text-decoration: underline;
+}
+
+.setting-subtitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.setting-divider {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.settings-page .change-password {
   max-width: 360px;
+}
+
+.account-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.account-circle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-num);
+  font-weight: 600;
+}
+
+.account-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.account-username {
+  font-weight: 600;
+}
+
+.account-who .muted {
+  font-size: var(--fs-sm);
+}
+
+.sign-out {
+  color: var(--down);
+}
+
+.password-details summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.password-details[open] summary {
+  margin-bottom: var(--space-2);
+}
+
+@media (max-width: 720px) {
+  .settings-layout {
+    display: block;
+  }
+
+  /* Phones: the nav becomes a row of chips, stuck under the top bar, that scrolls sideways. */
+  .settings-nav {
+    position: sticky;
+    top: calc(var(--topbar-h-phone) + var(--strip-h-phone));
+    z-index: 2;
+    max-width: none;
+    margin: 0 calc(-1 * var(--pad-x)) var(--space-3);
+    padding: var(--space-2) var(--pad-x);
+    overflow-x: auto;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    background: var(--bg);
+    scrollbar-width: none;
+  }
+
+  .settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-nav ul {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .settings-nav li + li {
+    border-top: 0;
+  }
+
+  .settings-nav a {
+    gap: var(--space-2);
+    height: 32px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--chip-radius);
+    white-space: nowrap;
+  }
+
+  .settings-nav a[aria-current='true'] {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: none;
+    color: var(--accent-text);
+  }
+
+  .sign-out,
+  .blocked-publishers .chip-remove {
+    min-height: var(--touch);
+  }
+
+  .blocked-publishers .chip-remove {
+    min-width: var(--touch);
+  }
 }
 
 .setting-row {
@@ -890,11 +1084,17 @@
   font-size: var(--fs-sm);
 }
 
-.blocked-publishers button {
-  min-height: 24px;
+.blocked-publishers .chip-remove {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
   border-width: 0 0 0 1px;
   border-radius: 0;
-  font-size: var(--fs-xs);
+}
+
+.blocked-publishers .chip-remove .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .inline-form {

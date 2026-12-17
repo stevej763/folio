@@ -10,6 +10,10 @@ test('status page lists every source; ones without keys are off', async ({ page 
   }
   await expect(page.getByText('No source is currently failing.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Stored data' })).toBeVisible()
+})
+
+test('settings lists the blocked publishers', async ({ page }) => {
+  await page.goto('/settings')
   await expect(page.locator('.blocked-publishers')).toContainText('StockInvest.us')
 })
 

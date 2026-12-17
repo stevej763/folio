@@ -1,9 +1,7 @@
-import { Fragment, useState, type FormEvent } from 'react'
+import { Fragment } from 'react'
 import { Link } from 'react-router'
 import {
   useBankHolidays,
-  useBlockedPublishers,
-  useBlockPublisher,
   useEmailSettings,
   useIngestStatus,
   useRunProvider,
@@ -14,7 +12,6 @@ import {
   useSyncBankHolidays,
   useTrading212Status,
   useTrading212Sync,
-  useUnblockPublisher,
 } from '../api/hooks'
 import type { ProviderInfo } from '../api/types'
 import { ACCOUNT_LABEL } from '../lib/broker'
@@ -34,7 +31,7 @@ export function StatusPage() {
     <div className="page status-page">
       <header className="page-header">
         <h1>Status</h1>
-        <p>Broker sync, the emails, news and filings sources, what is stored, and blocked publishers.</p>
+        <p>Broker sync, the emails, news and filings sources, and what is stored.</p>
       </header>
       <Broker />
       <Emails />
@@ -42,10 +39,7 @@ export function StatusPage() {
       <Problems />
       <Summaries />
       <Triage />
-      <div className="status-columns">
-        <StorageSection />
-        <Blocklist />
-      </div>
+      <StorageSection />
     </div>
   )
 }
@@ -590,64 +584,6 @@ function StorageSection() {
         <dt>Hidden by blocklist</dt>
         <dd>{s.blockedArticlesStored.toLocaleString('en-GB')} stored articles</dd>
       </dl>
-    </section>
-  )
-}
-
-function Blocklist() {
-  const list = useBlockedPublishers()
-  const block = useBlockPublisher()
-  const unblock = useUnblockPublisher()
-  const [name, setName] = useState('')
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    await block.mutateAsync(name)
-    setName('')
-  }
-
-  return (
-    <section className="panel" aria-labelledby="blocked-heading">
-      <h2 id="blocked-heading" className="panel-title">
-        Blocked publishers
-      </h2>
-      <p className="muted">
-        Articles from these publishers are not stored, and ones already stored are hidden. Names must match the
-        publisher shown in the feed (capitals don’t matter).
-      </p>
-      <ul className="blocked-publishers">
-        {list.data?.map((b) => (
-          <li key={b.id}>
-            {b.name}{' '}
-            <button
-              type="button"
-              className="button-quiet"
-              onClick={() => unblock.mutate(b.id)}
-              disabled={unblock.isPending}
-            >
-              Unblock
-            </button>
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={submit} className="inline-form">
-        <input
-          aria-label="Publisher to block"
-          placeholder="Publisher name, e.g. StockInvest.us"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-        <button type="submit" disabled={block.isPending}>
-          Block
-        </button>
-        {block.isError && (
-          <span className="error" role="alert">
-            {' '}
-            {block.error.message}
-          </span>
-        )}
-      </form>
     </section>
   )
 }

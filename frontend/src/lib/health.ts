@@ -241,3 +241,29 @@ export function summariseHealth(input: AttentionInput): HealthSummary {
   const level = items.some((i) => i.level === 'error') ? 'error' : items.length > 0 ? 'warning' : 'ok'
   return { level, count: items.length }
 }
+
+export interface Chip {
+  key: 'ok' | 'errors' | 'paused' | 'off'
+  label: string
+}
+
+/** The Emails section's chip on Settings: whether the emails that are switched on are getting out. */
+export function emailChip(e: EmailSettings): Chip {
+  const records = [e, ...(e.roundups ?? [])]
+  if (!e.mailConfigured || !records.some((r) => r.enabled)) return { key: 'off', label: 'Off' }
+  const failing = records.filter((r) => emailState(e, r).key === 'errors').length
+  return failing > 0 ? { key: 'errors', label: `${failing} failing` } : { key: 'ok', label: 'All sending' }
+}
+
+/** The News & filings section's chip on Settings: whether the AI features that are switched on are working. */
+export function aiChip(summaries?: SummaryStatus, triage?: TriageStatus): Chip {
+  const active = (s?: SummaryStatus | TriageStatus) => !!s && s.enabled && s.configured
+  const on = { summaries: active(summaries) ? summaries : undefined, triage: active(triage) ? triage : undefined }
+  if (!on.summaries && !on.triage) return { key: 'off', label: 'Off' }
+  if (on.summaries?.lastError && !on.summaries.pausedUntil) return { key: 'errors', label: 'AI error' }
+  if (on.triage?.lastError && !on.triage.pausedUntil) return { key: 'errors', label: 'AI error' }
+  if (on.summaries?.pausedUntil && on.triage?.pausedUntil) return { key: 'paused', label: 'AI paused' }
+  if (on.summaries?.pausedUntil) return { key: 'paused', label: 'Summaries paused' }
+  if (on.triage?.pausedUntil) return { key: 'paused', label: 'Triage paused' }
+  return { key: 'ok', label: 'All OK' }
+}

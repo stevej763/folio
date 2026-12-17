@@ -51,14 +51,13 @@ function renderForm() {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('DailyEmailSettingsForm', () => {
-  it('shows the saved settings and when it last went out', async () => {
+  it('shows the saved settings', async () => {
     serve(base)
     renderForm()
 
     expect(await screen.findByLabelText('Send to')).toHaveValue('me@example.com')
     expect(screen.getByLabelText('At (London time)')).toHaveValue('07:30')
     expect(screen.getByLabelText('Daily update')).toBeChecked()
-    expect(screen.getByText(/Last sent Mon 14 Dec\./)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Send test email' })).toBeEnabled()
   })
@@ -118,16 +117,16 @@ describe('DailyEmailSettingsForm', () => {
     expect(screen.getByText('ANTHROPIC_API_KEY')).toBeInTheDocument()
   })
 
-  it('shows why a test send failed, and the last scheduled failure', async () => {
+  it('shows why a test send failed, but not the last scheduled failure (that is on Status)', async () => {
     serve(
       { ...base, lastError: '535 Authentication failed' },
       () => new Response(JSON.stringify({ detail: "Couldn't send: 535 Authentication failed" }), { status: 502 }),
     )
     renderForm()
 
-    expect(await screen.findByText('The last send failed: 535 Authentication failed')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Send test email' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send test email' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't send: 535 Authentication failed")
+    expect(screen.queryByText(/The last send failed/)).not.toBeInTheDocument()
   })
 
   it('switches a round-up on, and previews or tests whichever email is picked', async () => {
@@ -149,13 +148,6 @@ describe('DailyEmailSettingsForm', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Test end of year review sent to me@example.com.')
     const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST')
     expect(post![0]).toContain('/test?kind=yearly')
-  })
-
-  it('shows a failed round-up', async () => {
-    serve({ ...base, roundups: [{ ...base.roundups[0], enabled: true, lastError: '421 Try later' }] })
-    renderForm()
-
-    expect(await screen.findByText('The last weekly round-up failed: 421 Try later')).toBeInTheDocument()
   })
 
   it('previews today’s email without sending it, even before SMTP is set up', async () => {
