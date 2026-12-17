@@ -59,6 +59,7 @@ class WhatHappenedServiceTest extends IntegrationTest {
     @AfterEach
     void cleanUp() {
         service.use(Clock.systemUTC());
+        jdbc.execute("TRUNCATE claude_exchange");
         jdbc.execute("TRUNCATE filing, article_company, article, watchlist_item, company CASCADE");
         jdbc.update("delete from blocked_publisher where name_key = 'spam'");
     }
@@ -132,6 +133,23 @@ class WhatHappenedServiceTest extends IntegrationTest {
         assertThat(paragraph()).isEmpty();
 
         verify(claude, never()).completeJson(anyString(), anyString(), anyInt(), anyMap());
+    }
+
+    @Test
+    void keepsThePromptAndReplyEvenWhenItIsCutOff() {
+        article(vod, "News", "MAIN", 0.9, null, NOON);
+        reply("{\"overview\": \"Cut o", ClaudeClient.Stop.MAX_TOKENS);
+
+        assertThat(paragraph()).contains(EmailFormat.SUMMARY_FAILED);
+
+        Map<String, Object> row = jdbc.queryForMap("select * from claude_exchange");
+        assertThat(row).containsEntry("purpose", "what-happened")
+                .containsEntry("response", "{\"overview\": \"Cut o")
+                .containsEntry("stop_reason", "MAX_TOKENS")
+                .containsEntry("max_tokens", WhatHappenedService.MAX_REPLY_TOKENS)
+                .containsEntry("output_tokens", 80L);
+        assertThat((String) row.get("user_prompt")).contains("Vodafone");
+        assertThat((String) row.get("system_prompt")).isNotBlank();
     }
 
     @Test

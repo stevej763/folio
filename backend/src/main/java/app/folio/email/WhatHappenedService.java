@@ -130,9 +130,30 @@ public class WhatHappenedService {
             ClaudeClient.Reply reply = claude.completeJson(system, user, MAX_REPLY_TOKENS,
                     WhatHappenedPrompt.SCHEMA);
             outcome = "success";
+            store(system, user, reply);
             return reply;
         } finally {
             sample.stop(requests(outcome));
+        }
+    }
+
+    /** Keeps the whole exchange, so a reply that can't be used can be read afterwards. Never fails the email. */
+    private void store(String system, String user, ClaudeClient.Reply reply) {
+        try {
+            jdbc.update("""
+                    insert into claude_exchange (purpose, model, max_tokens, system_prompt, user_prompt, response,
+                                                 stop_reason, input_tokens, output_tokens)
+                    values ('what-happened', :model, :maxTokens, :system, :user, :response, :stop, :in, :out)
+                    """, new MapSqlParameterSource("model", reply.model())
+                    .addValue("maxTokens", MAX_REPLY_TOKENS)
+                    .addValue("system", system)
+                    .addValue("user", user)
+                    .addValue("response", reply.text())
+                    .addValue("stop", reply.stop().name())
+                    .addValue("in", reply.inputTokens())
+                    .addValue("out", reply.outputTokens()));
+        } catch (RuntimeException e) {
+            log.warn("Couldn't keep the \"What happened\" prompt and reply: {}", e.getClass().getSimpleName());
         }
     }
 
